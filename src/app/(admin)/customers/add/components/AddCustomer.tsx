@@ -121,18 +121,25 @@ function toFormValues(d: CustomerInitialData | null): Partial<FormValues> {
 const AddCustomer = ({
   editId = null,
   initialData = null,
+  loadError = false,
 }: {
   editId?: string | null
   initialData?: CustomerInitialData | null
+  loadError?: boolean
 }) => {
   const router = useRouter()
   const isEdit = Boolean(initialData?.id)
   useEffect(() => {
+    if (editId && loadError) {
+      toast.error('Müşteri bilgisi yüklenemedi. Lütfen tekrar deneyin.')
+      router.replace('/customers/list-view')
+      return
+    }
     if (editId && !initialData) {
-      toast.error('Müşteri bulunamadı.')
+      toast.error('Müşteri bulunamadı veya silinmiş olabilir.')
       router.replace('/customers/list-view')
     }
-  }, [editId, initialData, router])
+  }, [editId, initialData, loadError, router])
   const [talepler, setTalepler] = useState<TalepItem[]>(() =>
     Array.isArray(initialData?.talepler) ? (initialData!.talepler as TalepItem[]) : []
   )

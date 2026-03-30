@@ -15,9 +15,18 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 const CustomerAddPage = async ({ searchParams }: Props) => {
   const params = await searchParams
   const editId = typeof params?.edit === 'string' ? params.edit.trim() : null
-  const initialData = editId
-    ? await prisma.customer.findUnique({ where: { id: editId } })
-    : null
+  let initialData = null
+  let loadError = false
+
+  if (editId) {
+    try {
+      initialData = await prisma.customer.findUnique({ where: { id: editId } })
+    } catch (error) {
+      // Prevent hard server crash on transient DB/network issues.
+      console.error('Customer edit preload failed:', error)
+      loadError = true
+    }
+  }
 
   return (
     <>
@@ -37,7 +46,7 @@ const CustomerAddPage = async ({ searchParams }: Props) => {
         <Row>
           <CustomerAddCard />
           <Col xl={9} lg={12}>
-            <AddCustomer editId={editId} initialData={initialData} />
+            <AddCustomer editId={editId} initialData={initialData} loadError={loadError} />
           </Col>
         </Row>
       </CustomerAddPreviewProvider>
