@@ -1,0 +1,44 @@
+import { type InputHTMLAttributes } from 'react'
+import { FormGroup, FormLabel, FormSelect, type FormControlProps } from 'react-bootstrap'
+import Feedback from 'react-bootstrap/esm/Feedback'
+import { Controller, type FieldPath, type FieldValues, type PathValue } from 'react-hook-form'
+
+import type { FormInputProps } from '@/types/component-props'
+
+const SelectFormInput = <TFieldValues extends FieldValues = FieldValues, TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>>({
+  name,
+  containerClassName: containerClass,
+  control,
+  id,
+  label,
+  noValidate,
+  labelClassName: labelClass,
+  children,
+  ...other
+}: FormInputProps<TFieldValues> & FormControlProps & InputHTMLAttributes<HTMLSelectElement>) => {
+  return (
+    <Controller<TFieldValues, TName>
+      name={name as TName}
+      defaultValue={'' as PathValue<TFieldValues, TName>}
+      control={control}
+      render={({ field, fieldState }) => (
+        <FormGroup className={containerClass}>
+          {label &&
+            (typeof label === 'string' ? (
+              <FormLabel htmlFor={id ?? name} className={labelClass}>
+                {label}
+              </FormLabel>
+            ) : (
+              <>{label}</>
+            ))}
+          <FormSelect id={id ?? name} {...other} {...field} isInvalid={Boolean(fieldState.error?.message)}>
+            {children}
+          </FormSelect>
+          {!noValidate && fieldState.error?.message && <Feedback type="invalid">{fieldState.error?.message}</Feedback>}
+        </FormGroup>
+      )}
+    />
+  )
+}
+
+export default SelectFormInput

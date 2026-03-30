@@ -1,0 +1,228 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/db'
+
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params
+    const property = await prisma.property.findUnique({
+      where: { id },
+      include: { images: true, documents: true, features: true },
+    })
+    if (!property) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
+    return NextResponse.json(property)
+  } catch (error) {
+    console.error('Get property error:', error)
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+  }
+}
+
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params
+    const body = await req.json()
+    const existing = await prisma.property.findUnique({ where: { id } })
+    if (!existing) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
+
+    const {
+      name,
+      description,
+      zipCode,
+      propertyType,
+      type,
+      status,
+      price,
+      bedrooms,
+      bathrooms,
+      sqftGross,
+      floor,
+      buildingAge,
+      totalFloors,
+      heating,
+      facade,
+      country,
+      city,
+      district,
+      neighborhood,
+      address,
+      latitude,
+      longitude,
+      ownerName,
+      ownerPhone,
+      ownerEmail,
+      deedStatus,
+      legalNotes,
+      commissionRate,
+      commissionAmount,
+      financialNote,
+      currency,
+      coverPhotoName,
+      imageUrls,
+      extra,
+    } = body as Record<string, unknown>
+
+    const property = await prisma.property.update({
+      where: { id },
+      data: {
+        ...(name != null && { title: String(name) }),
+        ...(description !== undefined && { description: description ? String(description) : null }),
+        ...(zipCode !== undefined && { zipCode: zipCode ? String(zipCode) : null }),
+        ...(type !== undefined && { type: type ? String(type) : existing.type }),
+        ...(propertyType !== undefined && { propertyType: propertyType ? String(propertyType) : existing.propertyType }),
+        ...(status !== undefined && { status: status ? String(status) : existing.status }),
+        ...(price !== undefined && { price: price != null ? Number(price) : null }),
+        ...(bedrooms !== undefined && { bedrooms: bedrooms != null ? Number(bedrooms) : null }),
+        ...(bathrooms !== undefined && { bathrooms: bathrooms != null ? Number(bathrooms) : null }),
+        ...(sqftGross !== undefined && { sqftGross: sqftGross != null ? Number(sqftGross) : null }),
+        ...(floor !== undefined && { floor: floor != null ? Number(floor) : null }),
+        ...(buildingAge !== undefined && { buildingAge: buildingAge != null ? Number(buildingAge) : null }),
+        ...(totalFloors !== undefined && { totalFloors: totalFloors != null ? Number(totalFloors) : null }),
+        ...(heating !== undefined && { heating: heating ? String(heating) : null }),
+        ...(facade !== undefined && { facade: facade ? String(facade) : null }),
+        ...(country !== undefined && { country: country ? String(country) : null }),
+        ...(city !== undefined && { city: city ? String(city) : null }),
+        ...(district !== undefined && { district: district ? String(district) : null }),
+        ...(neighborhood !== undefined && { neighborhood: neighborhood ? String(neighborhood) : null }),
+        ...(address !== undefined && { address: address ? String(address) : null }),
+        ...(latitude !== undefined && { latitude: latitude != null ? Number(latitude) : null }),
+        ...(longitude !== undefined && { longitude: longitude != null ? Number(longitude) : null }),
+        ...(ownerName !== undefined && { ownerName: ownerName ? String(ownerName) : null }),
+        ...(ownerPhone !== undefined && { ownerPhone: ownerPhone ? String(ownerPhone) : null }),
+        ...(ownerEmail !== undefined && { ownerEmail: ownerEmail ? String(ownerEmail) : null }),
+        ...(deedStatus !== undefined && { deedStatus: deedStatus ? String(deedStatus) : null }),
+        ...(legalNotes !== undefined && { legalNotes: legalNotes ? String(legalNotes) : null }),
+        ...(commissionRate !== undefined && { commissionRate: commissionRate != null ? Number(commissionRate) : null }),
+        ...(commissionAmount !== undefined && { commissionAmount: commissionAmount != null ? Number(commissionAmount) : null }),
+        ...(financialNote !== undefined && { financialNote: financialNote ? String(financialNote) : null }),
+        ...(currency !== undefined && { currency: currency ? String(currency) : existing.currency }),
+        ...(coverPhotoName !== undefined && { mainimage: coverPhotoName ? String(coverPhotoName) : null }),
+        ...(extra !== undefined && { extra: extra as object }),
+      },
+    })
+
+    if (imageUrls !== undefined && Array.isArray(imageUrls)) {
+      const urls = imageUrls.filter((u: unknown) => typeof u === 'string') as string[]
+      await prisma.propertyImage.deleteMany({ where: { propertyId: id } })
+      if (urls.length > 0) {
+        await prisma.propertyImage.createMany({
+          data: urls.map((url) => ({ propertyId: id, url })),
+        })
+      }
+    }
+
+    const updated = await prisma.property.findUnique({
+      where: { id },
+      include: { images: true, documents: true, features: true },
+    })
+    return NextResponse.json(updated ?? property)
+  } catch (error) {
+    console.error('Update property error:', error)
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+  }
+}
+
+export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params
+    await prisma.property.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        status: 'Deleted',
+      },
+    })
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('Delete property error:', error)
+    return NextResponse.json({ error: 'İlan silinemedi' }, { status: 500 })
+  }
+}
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params
+    const body = (await req.json().catch(() => ({}))) as {
+      action?: string
+      soldTo?: string
+      soldToCustomerId?: string
+      contractUrl?: string
+      contractOriginalName?: string
+    }
+
+    if (body.action === 'restore_from_archive') {
+      const restored = await prisma.property.update({
+        where: { id },
+        data: { deletedAt: null, status: 'Active' },
+      })
+      return NextResponse.json({ success: true, property: restored })
+    }
+
+    if (body.action === 'hard_delete') {
+      await prisma.$transaction(async (tx) => {
+        await tx.propertyImage.deleteMany({ where: { propertyId: id } })
+        await tx.propertyDocument.deleteMany({ where: { propertyId: id } })
+        await tx.propertyFeature.deleteMany({ where: { propertyId: id } })
+        await tx.property.delete({ where: { id } })
+      })
+      return NextResponse.json({ success: true })
+    }
+
+    if (body.action !== 'mark_sold') {
+      return NextResponse.json({ error: 'Geçersiz işlem' }, { status: 400 })
+    }
+
+    const soldTo = (body.soldTo || '').trim()
+    if (!soldTo) {
+      return NextResponse.json({ error: 'Alıcı adı zorunludur' }, { status: 400 })
+    }
+
+    const existing = await prisma.property.findUnique({ where: { id }, select: { extra: true } })
+    if (!existing) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
+
+    const existingExtra =
+      existing.extra && typeof existing.extra === 'object' && !Array.isArray(existing.extra)
+        ? (existing.extra as Record<string, unknown>)
+        : {}
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const property = await tx.property.update({
+        where: { id },
+        data: {
+          status: 'Sold',
+          deletedAt: new Date(),
+          extra: {
+            ...existingExtra,
+            soldTo,
+            soldToCustomerId: body.soldToCustomerId || null,
+            soldAt: new Date().toISOString(),
+          },
+        },
+      })
+
+      const contractUrl = (body.contractUrl || '').trim()
+      if (contractUrl) {
+        await tx.propertyDocument.create({
+          data: {
+            propertyId: id,
+            title: 'Satis Sozlesmesi',
+            description: body.contractOriginalName || 'Satista eklenen sozlesme',
+            url: contractUrl,
+          },
+        })
+      }
+
+      return property
+    })
+
+    return NextResponse.json({ success: true, property: updated })
+  } catch (error) {
+    console.error('Patch property error:', error)
+    const message = error instanceof Error ? error.message : ''
+    if (message.toLowerCase().includes('foreign key')) {
+      return NextResponse.json(
+        { error: 'Bu ilan baska kayitlarla iliskili oldugu icin kalici silinemez. Once bagli kayitlari temizleyin.' },
+        { status: 400 }
+      )
+    }
+    return NextResponse.json({ error: 'İşlem başarısız oldu' }, { status: 500 })
+  }
+}

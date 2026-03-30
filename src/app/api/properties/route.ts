@@ -1,0 +1,118 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/db'
+
+export async function GET() {
+  try {
+    const list = await prisma.property.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    })
+    return NextResponse.json(list)
+  } catch (error) {
+    console.error('List properties error:', error)
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json()
+
+    const {
+      name,
+      description,
+      zipCode,
+      propertyType,
+      type,
+      status,
+      price,
+      bedrooms,
+      bathrooms,
+      sqftGross,
+      floor,
+      buildingAge,
+      totalFloors,
+      heating,
+      facade,
+      country,
+      city,
+      district,
+      neighborhood,
+      address,
+      latitude,
+      longitude,
+      ownerName,
+      ownerPhone,
+      ownerEmail,
+      deedStatus,
+      legalNotes,
+      commissionRate,
+      commissionAmount,
+      financialNote,
+      currency,
+      coverPhotoName,
+      imageUrls,
+      extra,
+    } = body as Record<string, any>
+
+    if (!name) {
+      return NextResponse.json({ error: 'Title (name) is required' }, { status: 400 })
+    }
+
+    const urls = Array.isArray(imageUrls) ? imageUrls.filter((u: unknown) => typeof u === 'string') : []
+    const mainImage = coverPhotoName && typeof coverPhotoName === 'string'
+      ? coverPhotoName
+      : urls[0] ?? null
+
+    const property = await prisma.property.create({
+      data: {
+        title: name,
+        description: description ?? null,
+        zipCode: zipCode ?? null,
+        type: type ?? 'Sale',
+        propertyType: propertyType ?? 'Daire',
+        status: status ?? 'Active',
+        price: typeof price === 'number' ? price : price ? Number(price) : null,
+        bedrooms: typeof bedrooms === 'number' ? bedrooms : bedrooms ? Number(bedrooms) : null,
+        bathrooms: typeof bathrooms === 'number' ? bathrooms : bathrooms ? Number(bathrooms) : null,
+        sqftGross: typeof sqftGross === 'number' ? sqftGross : sqftGross ? Number(sqftGross) : null,
+        floor: typeof floor === 'number' ? floor : floor ? Number(floor) : null,
+        buildingAge: typeof buildingAge === 'number' ? buildingAge : buildingAge ? Number(buildingAge) : null,
+        totalFloors: typeof totalFloors === 'number' ? totalFloors : totalFloors ? Number(totalFloors) : null,
+        heating: heating ?? null,
+        facade: facade ?? null,
+        country: country ?? null,
+        city: city ?? null,
+        district: district ?? null,
+        neighborhood: neighborhood ?? null,
+        address: address ?? null,
+        latitude: typeof latitude === 'number' ? latitude : latitude ? Number(latitude) : null,
+        longitude: typeof longitude === 'number' ? longitude : longitude ? Number(longitude) : null,
+        ownerName: ownerName ?? null,
+        ownerPhone: ownerPhone ?? null,
+        ownerEmail: ownerEmail ?? null,
+        deedStatus: deedStatus ?? null,
+        legalNotes: legalNotes ?? null,
+        commissionRate: typeof commissionRate === 'number' ? commissionRate : commissionRate ? Number(commissionRate) : null,
+        commissionAmount: typeof commissionAmount === 'number' ? commissionAmount : commissionAmount ? Number(commissionAmount) : null,
+        financialNote: financialNote ?? null,
+        currency: currency ?? 'USD',
+        mainimage: mainImage,
+        extra: extra ?? null,
+      },
+    })
+
+    if (urls.length > 0) {
+      await prisma.propertyImage.createMany({
+        data: urls.map((url: string) => ({ propertyId: property.id, url })),
+      })
+    }
+
+    return NextResponse.json({ success: true, property }, { status: 201 })
+  } catch (error) {
+    console.error('Create property error:', error)
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
+  }
+}
+

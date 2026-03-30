@@ -1,0 +1,33 @@
+// React-toastify: sağda küçük popup, 2sn kapanır, tik ikonu normal boyut
+.Toastify__toast-container {
+  width: 320px;
+  max-width: calc(100vw - 24px);
+}
+
+.Toastify__toast-container--top-right {
+  top: 16px;
+  right: 16px;
+}
+
+.Toastify__toast.toast-compact,
+.Toastify__toast {
+  min-height: 48px;
+  padding: 10px 14px;
+  font-size: 0.875rem;
+}
+
+.Toastify__toast-icon {
+  width: 20px;
+  min-width: 20px;
+  margin-inline-end: 10px;
+}
+
+.Toastify__toast-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.Toastify__toast-body {
+  padding: 0;
+  margin: 0;
+}

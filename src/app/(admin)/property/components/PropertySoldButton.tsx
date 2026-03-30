@@ -1,0 +1,181 @@
+'use client'
+
+import IconifyIcon from '@/components/wrappers/IconifyIcon'
+import { useRouter } from 'next/navigation'
+import { useEffect, useMemo, useState } from 'react'
+import { Button, Form, Modal } from 'react-bootstrap'
+import { toast } from 'react-toastify'
+
+type Props = {
+  propertyId: string
+  variant?: string
+  size?: 'sm' | 'lg'
+  className?: string
+  onSold?: () => void
+}
+
+type CustomerOption = {
+  id: string
+  adSoyad: string
+  firmaAdi?: string | null
+}
+
+export default function PropertySoldButton({
+  propertyId,
+  variant = 'soft-success',
+  size = 'sm',
+  className = '',
+  onSold,
+}: Props) {
+  const router = useRouter()
+  const [loading, setLoading] = useState(false)
+  const [showModal, setShowModal] = useState(false)
+  const [customers, setCustomers] = useState<CustomerOption[]>([])
+  const [loadingCustomers, setLoadingCustomers] = useState(false)
+  const [selectedCustomerId, setSelectedCustomerId] = useState('')
+  const [contractFile, setContractFile] = useState<File | null>(null)
+
+  const selectedCustomer = useMemo(
+    () => customers.find((c) => c.id === selectedCustomerId) ?? null,
+    [customers, selectedCustomerId]
+  )
+
+  useEffect(() => {
+    if (!showModal) return
+    let mounted = true
+    const loadCustomers = async () => {
+      setLoadingCustomers(true)
+      try {
+        const res = await fetch('/api/customers', { cache: 'no-store' })
+        const data = (await res.json().catch(() => [])) as CustomerOption[]
+        if (!mounted) return
+        setCustomers(Array.isArray(data) ? data : [])
+      } catch {
+        if (!mounted) return
+        setCustomers([])
+        toast.error('Musteri listesi alinamadi.')
+      } finally {
+        if (mounted) setLoadingCustomers(false)
+      }
+    }
+    loadCustomers()
+    return () => {
+      mounted = false
+    }
+  }, [showModal])
+
+  const handleSold = async () => {
+    if (!selectedCustomer) {
+      toast.error('Lutfen bir alici secin.')
+      return
+    }
+
+    setLoading(true)
+    try {
+      let contractUrl: string | undefined
+      let contractOriginalName: string | undefined
+      if (contractFile) {
+        if (contractFile.type !== 'application/pdf') {
+          toast.error('Satis sozlesmesi PDF olmalidir.')
+          return
+        }
+        const fd = new FormData()
+        fd.append('file', contractFile)
+        const uploadRes = await fetch('/api/upload', { method: 'POST', body: fd })
+        const uploadData = (await uploadRes.json().catch(() => ({}))) as {
+          files?: Array<{ url: string; originalName: string }>
+          error?: string
+        }
+        if (!uploadRes.ok || !uploadData.files?.[0]?.url) {
+          toast.error(uploadData.error || 'PDF yuklenemedi.')
+          return
+        }
+        contractUrl = uploadData.files[0].url
+        contractOriginalName = uploadData.files[0].originalName
+      }
+
+      const res = await fetch(`/api/properties/${propertyId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'mark_sold',
+          soldTo: selectedCustomer.adSoyad,
+          soldToCustomerId: selectedCustomer.id,
+          contractUrl,
+          contractOriginalName,
+        }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        toast.error((data as { error?: string }).error || 'Satildi olarak isaretlenemedi')
+        return
+      }
+      toast.success('Ilan satildi olarak arsive alindi.')
+      setShowModal(false)
+      setSelectedCustomerId('')
+      setContractFile(null)
+      onSold?.()
+      router.refresh()
+    } catch {
+      toast.error('Bir hata olustu.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <>
+      <Button
+        variant={variant}
+        size={size}
+        className={className}
+        onClick={() => setShowModal(true)}
+        disabled={loading}
+        title="Satildi olarak isaretle"
+      >
+        <IconifyIcon icon="solar:check-circle-broken" className="align-middle fs-18" />
+      </Button>
+
+      <Modal show={showModal} onHide={() => !loading && setShowModal(false)} centered>
+        <Modal.Header closeButton={!loading}>
+          <Modal.Title>Ilani satildi olarak isaretle</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <Form.Group className="mb-3">
+            <Form.Label>Alici (Musteri)</Form.Label>
+            <Form.Select
+              value={selectedCustomerId}
+              onChange={(e) => setSelectedCustomerId(e.target.value)}
+              disabled={loading || loadingCustomers}
+            >
+              <option value="">{loadingCustomers ? 'Yukleniyor...' : 'Musteri seciniz'}</option>
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.adSoyad}
+                  {c.firmaAdi ? ` (${c.firmaAdi})` : ''}
+                </option>
+              ))}
+            </Form.Select>
+          </Form.Group>
+          <Form.Group>
+            <Form.Label>Satis sozlesmesi (PDF, opsiyonel)</Form.Label>
+            <Form.Control
+              type="file"
+              accept="application/pdf,.pdf"
+              disabled={loading}
+              onChange={(e) => setContractFile(e.target.files?.[0] || null)}
+            />
+          </Form.Group>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowModal(false)} disabled={loading}>
+            Vazgec
+          </Button>
+          <Button variant="success" onClick={handleSold} disabled={loading || loadingCustomers}>
+            {loading ? 'Kaydediliyor...' : 'Satildi ve arsivle'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+    </>
+  )
+}

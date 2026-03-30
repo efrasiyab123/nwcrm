@@ -1,0 +1,356 @@
+import IconifyIcon from '@/components/wrappers/IconifyIcon'
+import Link from 'next/link'
+import { Button, Card, CardBody, Col, Row } from 'react-bootstrap'
+import type { Property } from '@prisma/client'
+import PropertyDetailGallery from './PropertyDetailGallery'
+import PropertyDeleteButton from '../../components/PropertyDeleteButton'
+import PropertyFieldInspectionBand from './PropertyFieldInspectionBand'
+
+type InspectionSummary = {
+  id: string
+  status: string
+  debtFlag: boolean
+  lienFlag: boolean
+  riskLevel: string
+  riskScore: number
+  totalIssuesCount: number
+  publicReport: { publicSlug: string } | null
+} | null
+
+type Props = {
+  property: Property & { images: { id: string; url: string }[]; documents: { id: string; title: string; description: string | null; url: string }[] }
+  latestInspection?: InspectionSummary
+  lienAlert?: { activeCount: number; remainingAmount: number; blockingCount: number }
+}
+
+function typeLabel(type: string | null) {
+  switch (type) {
+    case 'Kiralik':
+    case 'Rent':
+      return 'Kiralık'
+    case 'Satilik':
+    case 'Sale':
+      return 'Satılık'
+    case 'Gunluk Kiralik':
+      return 'Günlük Kiralık'
+    case 'Devren':
+      return 'Devren'
+    default:
+      return type || 'İlan'
+  }
+}
+
+export default function PropertyDetailView({ property, latestInspection = null, lienAlert }: Props) {
+  const location = [property.address, property.neighborhood, property.district, property.city]
+    .filter(Boolean)
+    .join(', ') || 'Konum girilmedi'
+  const priceStr =
+    property.price != null
+      ? `${Number(property.price).toLocaleString('tr-TR')} ${property.currency && property.currency !== 'USD' ? property.currency : 'TL'}`
+      : 'Fiyat sorulur'
+
+  const extra = (property.extra ?? {}) as Record<string, unknown>
+  const isSold = property.status === 'Sold' || property.deletedAt != null
+  const soldTo = typeof extra.soldTo === 'string' ? extra.soldTo : null
+  const soldAtRaw = typeof extra.soldAt === 'string' ? extra.soldAt : null
+  const soldAtText = soldAtRaw ? new Date(soldAtRaw).toLocaleString('tr-TR') : null
+
+  const detailItems: { label: string; value: unknown }[] = [
+    { label: 'İlan türü', value: typeLabel(property.type) },
+    { label: 'Gayrimenkul tipi', value: property.propertyType },
+    { label: 'Durum', value: property.status },
+    { label: 'Oda', value: property.bedrooms },
+    { label: 'Banyo', value: property.bathrooms },
+    { label: 'm² (Brüt)', value: property.sqftGross != null ? Math.round(property.sqftGross) : null },
+    { label: 'm² (Net)', value: property.sqftNet },
+    { label: 'Kat', value: property.floor },
+    { label: 'Toplam kat', value: property.totalFloors },
+    { label: 'Bina yaşı', value: property.buildingAge },
+    { label: 'Isıtma', value: property.heating },
+    { label: 'Cephe', value: property.facade },
+    { label: 'Ülke', value: property.country },
+    { label: 'İl', value: property.city },
+    { label: 'İlçe', value: property.district },
+    { label: 'Mahalle', value: property.neighborhood },
+    { label: 'Adres', value: property.address },
+    { label: 'Posta kodu', value: property.zipCode },
+    { label: 'Tapu durumu', value: property.deedStatus },
+    { label: 'Hukuki notlar', value: property.legalNotes },
+    { label: 'Komisyon oranı (%)', value: property.commissionRate },
+    { label: 'Komisyon tutarı', value: property.commissionAmount },
+    { label: 'Finansal not', value: property.financialNote },
+    { label: 'Malik adı', value: property.ownerName },
+    { label: 'Malik telefon', value: property.ownerPhone },
+    { label: 'Malik e-posta', value: property.ownerEmail },
+  ]
+
+  const extraLabels: Record<string, string> = {
+    adaNo: 'Ada No',
+    parselNo: 'Parsel No',
+    paftaNo: 'Pafta No',
+    authorityStatus: 'Yetki Durumu',
+    authorityEndDate: 'Yetki Bitiş Tarihi',
+    contractType: 'Sözleşme Tipi',
+    authorityDocumentNo: 'Yetki Belgesi No',
+    acquisitionDate: 'Edinim/Alış Tarihi',
+    deedPrice: 'Tapu Bedeli (Alış)',
+    ownershipStatus: 'Mülkiyet Durumu',
+    parcelLink: 'Parsel Sorgu Linki',
+    zoningLink: 'E-İmar Linki',
+    gmapsLink: 'Google Maps Linki',
+    declaration: 'Beyan Var',
+    rayicValue: 'Rayiç Bedel',
+    taxDebt: 'Vergi Borcu',
+    permitStatus: 'Ruhsat Durumu',
+    hasEnergyCert: 'Enerji Kimlik',
+    energyCertificateNo: 'Enerji Kimlik No',
+    energyClass: 'Enerji Sınıfı',
+    energyDate: 'Enerji Belge Tarihi',
+    energyIssuer: 'Enerji Belge Düzenleyen',
+    contractorNotes: 'Müteahhitlik Notları',
+    tenantStatus: 'Kiracı Durumu',
+    tenantMoveIn: 'Kiracı Giriş Tarihi',
+    tenantName: 'Kiracı Adı',
+    tenantPhone: 'Kiracı Telefon',
+    tenantRent: 'Aylık Kira',
+    tenantContractStart: 'Kiracı Sözleşme Başlangıç',
+    tenantContractEnd: 'Kiracı Sözleşme Bitiş',
+    tenantDeposit: 'Kiracı Depozito',
+    tenantNote: 'Kiracı Notu',
+    mortgageAmount: 'İpotek Tutarı',
+    hasLien: 'Haciz Durumu',
+    lienAmount: 'Haciz Tutarı',
+    lienCreditor: 'Haciz Alacaklı/Kurum',
+    lienFileNo: 'Haciz Dosya No',
+    lienDetails: 'Haciz Detayı',
+    duesDebt: 'Site/Aidat Borcu',
+    valuationStatus: 'Eksper Raporu Var mı',
+    valuationAmount: 'Değerleme Tutarı',
+    soldTo: 'Satılan Kişi',
+    soldAt: 'Satış Tarihi',
+    soldToCustomerId: 'Satın Alan Müşteri ID',
+  }
+
+  const skippedExtraKeys = new Set([
+    'coverPhotoName',
+    'addressQuery',
+    'featuresFacade',
+    'featuresView',
+    'featuresInterior',
+    'featuresAccessibility',
+    'featuresExterior',
+    'featuresNeighborhood',
+    'featuresRestrictions',
+  ])
+
+  const featuresFromExtra: { label: string; values: string[] }[] = [
+    { label: 'Cephe', values: Array.isArray(extra.featuresFacade) ? (extra.featuresFacade as string[]) : [] },
+    { label: 'Manzara', values: Array.isArray(extra.featuresView) ? (extra.featuresView as string[]) : [] },
+    { label: 'İç Özellikler', values: Array.isArray(extra.featuresInterior) ? (extra.featuresInterior as string[]) : [] },
+    { label: 'Engelli Uygunluk', values: Array.isArray(extra.featuresAccessibility) ? (extra.featuresAccessibility as string[]) : [] },
+    { label: 'Dış Özellikler', values: Array.isArray(extra.featuresExterior) ? (extra.featuresExterior as string[]) : [] },
+    { label: 'Muhit', values: Array.isArray(extra.featuresNeighborhood) ? (extra.featuresNeighborhood as string[]) : [] },
+    { label: 'Kısıtlama/Şerhler', values: Array.isArray(extra.featuresRestrictions) ? (extra.featuresRestrictions as string[]) : [] },
+  ]
+
+  const formatDetailValue = (value: unknown) => {
+    if (value == null) return null
+    if (typeof value === 'boolean') return value ? 'Evet' : 'Hayır'
+    if (typeof value === 'number') return Number.isFinite(value) ? value.toLocaleString('tr-TR') : null
+    if (Array.isArray(value)) return value.length ? value.join(', ') : null
+    if (typeof value === 'object') return JSON.stringify(value)
+    const t = String(value).trim()
+    return t || null
+  }
+
+  return (
+    <Col xl={9} lg={8}>
+      <Card>
+        <CardBody>
+          <div className="position-relative">
+            <PropertyDetailGallery
+              mainimage={property.mainimage}
+              images={property.images}
+              alt={property.title}
+            />
+            <span className="position-absolute top-0 start-0 p-2" style={{ zIndex: 2 }}>
+              <span className="badge bg-primary text-light px-2 py-1 fs-13">
+                {typeLabel(property.type)}
+              </span>
+            </span>
+          </div>
+          <div className="d-flex flex-wrap justify-content-between align-items-start my-3 gap-2">
+            <div>
+              <h4 className="text-dark fw-medium mb-1">{property.title}</h4>
+              <p className="d-flex align-items-center gap-1 mt-1 mb-0 text-muted">
+                <IconifyIcon icon="solar:map-point-wave-bold-duotone" className="fs-18 text-primary" />
+                {location}
+              </p>
+            </div>
+            <div className="d-flex gap-2">
+              <Link href={`/property/edit/${property.id}`}>
+                <Button variant="primary" size="sm">
+                  <IconifyIcon icon="solar:pen-2-broken" className="me-1" /> Düzenle
+                </Button>
+              </Link>
+              <PropertyDeleteButton propertyId={property.id} variant="danger" size="sm" />
+            </div>
+          </div>
+          {isSold && (
+            <div className="alert alert-warning py-2 mb-3">
+              <strong>Satıldı / Arşivde</strong>
+              {soldTo ? ` | Alan: ${soldTo}` : ''}
+              {soldAtText ? ` | Tarih: ${soldAtText}` : ''}
+            </div>
+          )}
+          <div className="d-flex align-items-center gap-2 mb-3">
+            <div className="avatar-sm bg-success-subtle rounded flex-centered">
+              <IconifyIcon icon="solar:wallet-money-bold-duotone" width={24} height={24} className="fs-24 text-success" />
+            </div>
+            <p className="fw-medium text-dark fs-18 mb-0">{priceStr}</p>
+          </div>
+
+          <PropertyFieldInspectionBand propertyId={property.id} latestInspection={latestInspection} />
+          {(lienAlert?.activeCount || 0) > 0 ? (
+            <div className="alert alert-danger py-2 mt-2 mb-3">
+              <strong>Uyarı:</strong> Bu taşınmaz üzerinde aktif haciz var. ({lienAlert?.activeCount} kayıt)
+              {' '}Kalan risk: {Number(lienAlert?.remainingAmount || 0).toLocaleString('tr-TR')} TL
+              {lienAlert?.blockingCount ? ` | Satışa engel kayıt: ${lienAlert.blockingCount}` : ''}
+            </div>
+          ) : null}
+
+          <div className="bg-light-subtle p-2 rounded border border-dashed">
+            <Row className="align-items-center text-center g-2">
+              <Col xl={2} lg={3} md={6} xs={6} className="border-end">
+                <p className="text-muted mb-0 fs-15 fw-medium d-flex align-items-center justify-content-center gap-1">
+                  <IconifyIcon icon="solar:bed-broken" className="fs-18 text-primary" /> {property.bedrooms ?? '-'} Oda
+                </p>
+              </Col>
+              <Col xl={2} lg={3} md={6} xs={6} className="border-end">
+                <p className="text-muted mb-0 fs-15 fw-medium d-flex align-items-center justify-content-center gap-1">
+                  <IconifyIcon icon="solar:bath-broken" className="fs-18 text-primary" /> {property.bathrooms ?? '-'} Banyo
+                </p>
+              </Col>
+              <Col xl={2} lg={3} md={6} xs={6} className="border-end">
+                <p className="text-muted mb-0 fs-15 fw-medium d-flex align-items-center justify-content-center gap-1">
+                  <IconifyIcon icon="solar:scale-broken" className="fs-18 text-primary" /> {property.sqftGross != null ? Math.round(property.sqftGross) : '-'} m²
+                </p>
+              </Col>
+              <Col xl={2} lg={3} md={6} xs={6} className="border-end">
+                <p className="text-muted mb-0 fs-15 fw-medium d-flex align-items-center justify-content-center gap-1">
+                  <IconifyIcon icon="solar:double-alt-arrow-up-broken" className="fs-18 text-primary" /> {property.floor ?? '-'}. Kat
+                </p>
+              </Col>
+              <Col xl={2} lg={3} md={6} xs={6}>
+                <p className="text-muted mb-0 fs-15 fw-medium d-flex align-items-center justify-content-center gap-1">
+                  <IconifyIcon icon="solar:home-2-bold-duotone" className="fs-18 text-primary" /> {property.propertyType || '-'}
+                </p>
+              </Col>
+            </Row>
+          </div>
+          {property.description && (
+            <>
+              <h5 className="text-dark fw-medium mt-4">Açıklama</h5>
+              <p className="mt-2 text-muted">{property.description}</p>
+            </>
+          )}
+
+          {/* Tüm doldurulan alanlar */}
+          <Card className="mt-4">
+            <CardBody>
+              <h5 className="text-dark fw-medium mb-3">Tüm Detaylar</h5>
+              <Row className="g-2">
+                {detailItems.map((item) => {
+                  const v = formatDetailValue(item.value)
+                  if (!v) return null
+                  return (
+                    <Col md={6} lg={4} key={item.label}>
+                      <div className="border-bottom pb-1 mb-1">
+                        <span className="text-muted small">{item.label}</span>
+                        <div className="fw-medium">{v}</div>
+                      </div>
+                    </Col>
+                  )
+                })}
+                {Object.entries(extra).map(([key, val]) => {
+                  if (val == null || skippedExtraKeys.has(key)) return null
+                  const v = formatDetailValue(val)
+                  if (!v) return null
+                  const label = extraLabels[key] || key
+                  return (
+                    <Col md={6} lg={4} key={`extra-${key}`}>
+                      <div className="border-bottom pb-1 mb-1">
+                        <span className="text-muted small">{label}</span>
+                        <div className="fw-medium">{v}</div>
+                      </div>
+                    </Col>
+                  )
+                })}
+              </Row>
+            </CardBody>
+          </Card>
+          <Card className="mt-3">
+            <CardBody>
+              <h5 className="text-dark fw-medium mb-3">Özellikler</h5>
+              <Row className="g-3">
+                {featuresFromExtra.map((group) =>
+                  group.values.length ? (
+                    <Col lg={6} key={group.label}>
+                      <div className="border rounded p-2 h-100">
+                        <div className="fw-semibold mb-2">{group.label}</div>
+                        <div className="d-flex flex-wrap gap-1">
+                          {group.values.map((value) => (
+                            <span key={`${group.label}-${value}`} className="badge bg-light-subtle text-dark border">
+                              {value}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </Col>
+                  ) : null
+                )}
+              </Row>
+            </CardBody>
+          </Card>
+          <Card className="mt-3">
+            <CardBody>
+              <h5 className="text-dark fw-medium mb-3">Resmi Belgeler / Dosyalar</h5>
+              {property.documents.length === 0 ? (
+                <div className="text-muted">Yuklenmis belge bulunmuyor.</div>
+              ) : (
+                <div className="d-flex flex-column gap-2">
+                  {property.documents.map((doc) => (
+                    <div key={doc.id} className="d-flex align-items-center justify-content-between border rounded p-2">
+                      <div>
+                        <div className="fw-medium">{doc.title || 'Belge'}</div>
+                        {doc.description ? <div className="text-muted small">{doc.description}</div> : null}
+                      </div>
+                      <a
+                        href={doc.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-sm btn-outline-primary"
+                      >
+                        Goruntule
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardBody>
+          </Card>
+
+          <div className="d-flex align-items-center justify-content-between mt-4 flex-wrap gap-2">
+            <Link href="/property/grid" className="link-primary fw-medium">
+              <IconifyIcon icon="ri:arrow-left-line" className="me-1" /> İlan listesine dön
+            </Link>
+            <p className="mb-0 text-muted small">
+              <IconifyIcon icon="solar:calendar-date-broken" className="fs-18 text-primary me-1" />
+              {new Date(property.createdAt).toLocaleDateString('tr-TR')}
+            </p>
+          </div>
+        </CardBody>
+      </Card>
+    </Col>
+  )
+}

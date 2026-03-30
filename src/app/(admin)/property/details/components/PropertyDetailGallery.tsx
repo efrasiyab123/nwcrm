@@ -1,0 +1,175 @@
+'use client'
+
+import { useState } from 'react'
+import Image from 'next/image'
+import { Modal } from 'react-bootstrap'
+import IconifyIcon from '@/components/wrappers/IconifyIcon'
+import placeholder from '@/assets/images/properties/p-1.jpg'
+
+function toSrc(url: string | null): string | null {
+  if (!url) return null
+  if (url.startsWith('/')) return url
+  return `/uploads/${url}`
+}
+
+type Props = {
+  mainimage: string | null
+  images: { id: string; url: string }[]
+  alt: string
+}
+
+export default function PropertyDetailGallery({ mainimage, images, alt }: Props) {
+  const allUrls = [
+    ...(mainimage ? [mainimage] : []),
+    ...images.map((i) => i.url).filter((u) => u !== mainimage),
+  ].filter(Boolean) as string[]
+
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+  const [imgError, setImgError] = useState<Record<number, boolean>>({})
+
+  const displayUrls = allUrls.length ? allUrls : []
+  const mainSrc = displayUrls[0] ? toSrc(displayUrls[0]) : null
+
+  const openLightbox = (index: number) => setLightboxIndex(index)
+  const closeLightbox = () => setLightboxIndex(null)
+  const goPrev = () => setLightboxIndex((i) => (i == null ? null : i === 0 ? displayUrls.length - 1 : i - 1))
+  const goNext = () => setLightboxIndex((i) => (i == null ? null : i === displayUrls.length - 1 ? 0 : i + 1))
+
+  return (
+    <>
+      {/* Sabit çerçeve: 16:9 */}
+      <div
+        className="position-relative rounded overflow-hidden bg-light"
+        style={{ aspectRatio: '16/9', cursor: displayUrls.length ? 'pointer' : 'default' }}
+        onClick={() => displayUrls.length && openLightbox(0)}
+        role={displayUrls.length ? 'button' : undefined}
+      >
+        {mainSrc ? (
+          <Image
+            src={imgError[0] ? placeholder : mainSrc}
+            alt={alt}
+            fill
+            className="object-fit-cover"
+            sizes="(max-width: 768px) 100vw, 900px"
+            onError={() => setImgError((e) => ({ ...e, 0: true }))}
+            unoptimized={String(mainSrc).startsWith('/uploads/')}
+          />
+        ) : (
+          <Image src={placeholder} alt={alt} fill className="object-fit-cover" />
+        )}
+        {displayUrls.length > 1 && (
+          <span className="position-absolute bottom-0 end-0 m-2 badge bg-dark bg-opacity-75 px-2 py-1">
+            <IconifyIcon icon="solar:gallery-bold-duotone" className="me-1" />
+            {displayUrls.length} fotoğraf – tıklayın
+          </span>
+        )}
+      </div>
+
+      {/* Küçük önizleme şeridi (isteğe bağlı) */}
+      {displayUrls.length > 1 && displayUrls.length <= 12 && (
+        <div className="d-flex gap-2 mt-2 flex-wrap">
+          {displayUrls.slice(0, 8).map((url, idx) => {
+            const src = toSrc(url)
+            return (
+              <button
+                key={url}
+                type="button"
+                className="border rounded overflow-hidden flex-shrink-0 p-0"
+                style={{ width: 72, height: 48 }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  openLightbox(idx)
+                }}
+              >
+                {src ? (
+                  <img
+                    src={src}
+                    alt=""
+                    className="w-100 h-100 object-fit-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none'
+                    }}
+                  />
+                ) : null}
+              </button>
+            )
+          })}
+          {displayUrls.length > 8 && (
+            <button
+              type="button"
+              className="border rounded d-flex align-items-center justify-content-center flex-shrink-0 text-muted small"
+              style={{ width: 72, height: 48 }}
+              onClick={() => openLightbox(0)}
+            >
+              +{displayUrls.length - 8}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Lightbox modal */}
+      <Modal
+        show={lightboxIndex !== null}
+        onHide={closeLightbox}
+        centered
+        size="lg"
+        className="modal-lightbox"
+      >
+        <Modal.Body className="p-0 position-relative bg-dark">
+          {lightboxIndex !== null && displayUrls[lightboxIndex] && (
+            <div className="position-relative" style={{ minHeight: '70vh' }}>
+              <img
+                src={toSrc(displayUrls[lightboxIndex]) ?? ''}
+                alt={`${alt} ${lightboxIndex + 1}`}
+                className="img-fluid w-100 d-block mx-auto"
+                style={{ maxHeight: '85vh', objectFit: 'contain' }}
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = placeholder.src
+                }}
+              />
+            </div>
+          )}
+          {lightboxIndex !== null && displayUrls.length > 1 && (
+            <>
+              <button
+                type="button"
+                className="position-absolute top-50 start-0 translate-middle-y btn btn-light btn-icon rounded-circle shadow ms-2"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  goPrev()
+                }}
+              >
+                <IconifyIcon icon="solar:alt-arrow-left-bold" width={24} height={24} />
+              </button>
+              <button
+                type="button"
+                className="position-absolute top-50 end-0 translate-middle-y btn btn-light btn-icon rounded-circle shadow me-2"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  goNext()
+                }}
+              >
+                <IconifyIcon icon="solar:alt-arrow-right-bold" width={24} height={24} />
+              </button>
+            </>
+          )}
+          <div className="position-absolute top-0 end-0 m-2">
+            <button
+              type="button"
+              className="btn btn-light btn-icon rounded-circle"
+              onClick={closeLightbox}
+              aria-label="Kapat"
+            >
+              <IconifyIcon icon="solar:close-circle-bold" width={28} height={28} />
+            </button>
+          </div>
+          {lightboxIndex !== null && displayUrls.length > 1 && (
+            <div className="position-absolute bottom-0 start-0 end-0 text-center py-2 text-white small">
+              {lightboxIndex + 1} / {displayUrls.length}
+            </div>
+          )}
+        </Modal.Body>
+      </Modal>
+    </>
+  )
+}

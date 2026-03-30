@@ -1,0 +1,492 @@
+'use client'
+
+import { Card, CardBody, CardHeader, CardTitle, Col, Row, Button, Form } from 'react-bootstrap'
+import { useMemo, useState } from 'react'
+import type { TalepItem, TalepOzellik } from '../types/talep'
+import { TURKEY_CITIES, CITY_DISTRICTS } from '../data/cities'
+import IconifyIcon from '@/components/wrappers/IconifyIcon'
+import { searchAddress as nominatimSearch, reverseGeocode as nominatimReverse, parseAddressToForm } from '@/lib/nominatim'
+import { toast } from 'react-toastify'
+import dynamic from 'next/dynamic'
+
+const PropertyMapOSM = dynamic(() => import('@/app/(admin)/property/add/components/PropertyMapOSM'), { ssr: false })
+
+const OZELLIK_LIST: TalepOzellik[] = ['Site içi', 'Akıllı ev', 'Asansör', 'Otopark', 'Güvenlik', 'Havuz', 'Bahçe']
+
+const formatMoneyInput = (value: string) => {
+  const digits = value.replace(/\D/g, '')
+  if (!digits) return ''
+  return Number(digits).toLocaleString('tr-TR')
+}
+
+type TalepCardProps = {
+  index: number
+  talep: TalepItem
+  onChange: (t: TalepItem) => void
+  onRemove: () => void
+  canRemove: boolean
+}
+
+export default function TalepCard({ index, talep, onChange, onRemove, canRemove }: TalepCardProps) {
+  const [mapCenter, setMapCenter] = useState({ lat: talep.lat ?? 37.8714, lng: talep.lng ?? 32.4846 })
+  const [mapLoading, setMapLoading] = useState(false)
+  const [addressQuery, setAddressQuery] = useState(talep.adresAra)
+
+  const ilceSecenekleri = useMemo(() => CITY_DISTRICTS[talep.sehir] ?? [], [talep.sehir])
+
+  const butceAralik = useMemo(() => {
+    const a = talep.butceMin?.trim()
+    const b = talep.butceMax?.trim()
+    if (!a && !b) return ''
+    return a && b ? `${a} - ${b}` : a || b || ''
+  }, [talep.butceMin, talep.butceMax])
+
+  const m2Aralik = useMemo(() => {
+    const a = talep.minM2?.trim()
+    const b = talep.maxM2?.trim()
+    if (!a && !b) return ''
+    return a && b ? `${a} - ${b}` : a || b || ''
+  }, [talep.minM2, talep.maxM2])
+
+  const katAralik = useMemo(() => {
+    const a = talep.katMin?.trim()
+    const b = talep.katMax?.trim()
+    if (!a && !b) return ''
+    return a && b ? `${a} - ${b}` : a || b || ''
+  }, [talep.katMin, talep.katMax])
+
+  const update = (part: Partial<TalepItem>) => onChange({ ...talep, ...part })
+
+  const toggleOzellik = (o: TalepOzellik) => {
+    const next = talep.ozellikler.includes(o) ? talep.ozellikler.filter((x) => x !== o) : [...talep.ozellikler, o]
+    update({ ozellikler: next })
+  }
+
+  const fillAddressFromParsed = (parsed: { address: string; city?: string; district?: string; neighborhood?: string }, adresAraText?: string) => {
+    const semtBolge = [parsed.district, parsed.neighborhood].filter(Boolean).join(' / ')
+    update({
+      ...(parsed.city && { sehir: parsed.city }),
+      ...(parsed.district && { ilce: parsed.district }),
+      ...(parsed.neighborhood && { mahalle: parsed.neighborhood }),
+      semtBolge: semtBolge || undefined,
+      ...(adresAraText != null && { adresAra: adresAraText }),
+    })
+  }
+
+  const handleMapClick = async (lat: number, lng: number) => {
+    setMapCenter({ lat, lng })
+    update({ lat, lng })
+    setMapLoading(true)
+    try {
+      const result = await nominatimReverse(lat, lng)
+      if (result) {
+        const parsed = parseAddressToForm(result)
+        fillAddressFromParsed(parsed, result.display_name)
+      }
+    } catch {
+      toast.error('Adres bilgisi alınamadı.')
+    } finally {
+      setMapLoading(false)
+    }
+  }
+
+  const handleAddressSearch = async () => {
+    if (!addressQuery.trim()) return
+    setMapLoading(true)
+    try {
+      const results = await nominatimSearch(addressQuery)
+      if (!results?.length) {
+        toast.error('Adres bulunamadı.')
+        return
+      }
+      const first = results[0]
+      const lat = parseFloat(first.lat)
+      const lng = parseFloat(first.lon)
+      setMapCenter({ lat, lng })
+      const parsed = parseAddressToForm({ display_name: first.display_name, address: first.address })
+      const semtBolge = [parsed.district, parsed.neighborhood].filter(Boolean).join(' / ')
+      update({
+        lat,
+        lng,
+        adresAra: addressQuery,
+        sehir: parsed.city ?? talep.sehir,
+        ilce: parsed.district ?? talep.ilce,
+        mahalle: parsed.neighborhood ?? talep.mahalle,
+        semtBolge: semtBolge || talep.semtBolge,
+      })
+    } catch {
+      toast.error('Arama sırasında hata oluştu.')
+    } finally {
+      setMapLoading(false)
+    }
+  }
+
+  const handleMyLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error('Konum desteklenmiyor.')
+      return
+    }
+    setMapLoading(true)
+    navigator.geolocation.getCurrentPosition(
+      async (p) => {
+        const lat = p.coords.latitude
+        const lng = p.coords.longitude
+        setMapCenter({ lat, lng })
+        update({ lat, lng })
+        try {
+          const result = await nominatimReverse(lat, lng)
+          if (result) {
+            const parsed = parseAddressToForm(result)
+            fillAddressFromParsed(parsed, result.display_name)
+          }
+        } catch {
+          // ignore
+        } finally {
+          setMapLoading(false)
+        }
+      },
+      () => {
+        setMapLoading(false)
+        toast.error('Konum alınamadı.')
+      }
+    )
+  }
+
+  const markerPosition = talep.lat != null && talep.lng != null ? { lat: talep.lat, lng: talep.lng } : null
+
+  return (
+    <Card className="border">
+      <CardHeader className="d-flex justify-content-between align-items-center bg-light-subtle">
+        <CardTitle as="h5" className="mb-0">Talep {index + 1}</CardTitle>
+        {canRemove && (
+          <Button variant="outline-danger" size="sm" onClick={onRemove}>
+            <IconifyIcon icon="solar:trash-bin-2-broken" /> Kaldır
+          </Button>
+        )}
+      </CardHeader>
+      <CardBody>
+        {/* 1. SATIR - 4 dropdown */}
+        <Row className="g-2 mb-3">
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Durum</Form.Label>
+              <Form.Select value={talep.durum} onChange={(e) => update({ durum: e.target.value })}>
+                <option value="Aktif">Aktif</option>
+                <option value="Pasif">Pasif</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Kategori</Form.Label>
+              <Form.Select value={talep.kategori} onChange={(e) => update({ kategori: e.target.value })}>
+                <option value="Konut">Konut</option>
+                <option value="Ticari">Ticari</option>
+                <option value="Arsa">Arsa</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>İşlem Tipi</Form.Label>
+              <Form.Select value={talep.islemTipi} onChange={(e) => update({ islemTipi: e.target.value })}>
+                <option value="Satılık">Satılık</option>
+                <option value="Kiralık">Kiralık</option>
+                <option value="Günlük Kiralık">Günlük Kiralık</option>
+                <option value="Devren">Devren</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Para Birimi</Form.Label>
+              <Form.Select value={talep.paraBirimi} onChange={(e) => update({ paraBirimi: e.target.value })}>
+                <option value="TRY">TRY</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
+        </Row>
+
+        {/* 2. SATIR - Bütçe & m² */}
+        <Row className="g-2 mb-3">
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Bütçe Min</Form.Label>
+              <Form.Control value={talep.butceMin} onChange={(e) => update({ butceMin: formatMoneyInput(e.target.value) })} placeholder="" inputMode="numeric" />
+            </Form.Group>
+          </Col>
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Bütçe Max</Form.Label>
+              <Form.Control value={talep.butceMax} onChange={(e) => update({ butceMax: formatMoneyInput(e.target.value) })} placeholder="" inputMode="numeric" />
+            </Form.Group>
+          </Col>
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Aralık (otomatik)</Form.Label>
+              <Form.Control readOnly className="bg-light" value={butceAralik} />
+              <Form.Text className="text-muted">Min/Max girince otomatik &quot;min - max&quot; şeklinde görünür.</Form.Text>
+            </Form.Group>
+          </Col>
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Min m²</Form.Label>
+              <Form.Control value={talep.minM2} onChange={(e) => update({ minM2: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+        </Row>
+
+        {/* 3. SATIR - Max m², Oda, Banyo */}
+        <Row className="g-2 mb-3">
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Max m²</Form.Label>
+              <Form.Control value={talep.maxM2} onChange={(e) => update({ maxM2: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Aralık (otomatik)</Form.Label>
+              <Form.Control readOnly className="bg-light" value={m2Aralik} />
+            </Form.Group>
+          </Col>
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Oda Min</Form.Label>
+              <Form.Control value={talep.odaMin} onChange={(e) => update({ odaMin: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Oda Max</Form.Label>
+              <Form.Control value={talep.odaMax} onChange={(e) => update({ odaMax: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Banyo Min</Form.Label>
+              <Form.Control value={talep.banyoMin} onChange={(e) => update({ banyoMin: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+        </Row>
+
+        {/* 4. SATIR - Kat, Bina Yaşı, Ülke */}
+        <Row className="g-2 mb-3">
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Aralık (otomatik)</Form.Label>
+              <Form.Control readOnly className="bg-light" value={katAralik} />
+            </Form.Group>
+          </Col>
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Kat Min</Form.Label>
+              <Form.Control value={talep.katMin} onChange={(e) => update({ katMin: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Kat Max</Form.Label>
+              <Form.Control value={talep.katMax} onChange={(e) => update({ katMax: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Bina Yaşı Max</Form.Label>
+              <Form.Control value={talep.binaYasiMax} onChange={(e) => update({ binaYasiMax: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+          <Col md={2}>
+            <Form.Group>
+              <Form.Label>Ülke</Form.Label>
+              <Form.Control value={talep.ulke} onChange={(e) => update({ ulke: e.target.value })} placeholder="Türkiye" />
+            </Form.Group>
+          </Col>
+        </Row>
+
+        {/* 5. SATIR - Şehir, İlçe, Mahalle */}
+        <Row className="g-2 mb-3">
+          <Col md={4}>
+            <Form.Group>
+              <Form.Label>Şehir</Form.Label>
+              <Form.Select value={talep.sehir} onChange={(e) => update({ sehir: e.target.value, ilce: '', mahalle: '' })}>
+                <option value="">Seçiniz</option>
+                {TURKEY_CITIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+          </Col>
+          <Col md={4}>
+            <Form.Group>
+              <Form.Label>İlçe</Form.Label>
+              <Form.Select
+                value={talep.ilce}
+                onChange={(e) => {
+                  const ilce = e.target.value
+                  const semt = [ilce, talep.mahalle].filter(Boolean).join(' / ')
+                  update({ ilce, semtBolge: semt || talep.semtBolge })
+                }}
+                disabled={!talep.sehir}
+              >
+                <option value="">{talep.sehir ? 'İlçe seçiniz' : 'Önce şehir seç'}</option>
+                {ilceSecenekleri.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+          </Col>
+          <Col md={4}>
+            <Form.Group>
+              <Form.Label>Mahalle</Form.Label>
+              <Form.Control
+                value={talep.mahalle}
+                onChange={(e) => {
+                  const mahalle = e.target.value
+                  const semt = [talep.ilce, mahalle].filter(Boolean).join(' / ')
+                  update({ mahalle, semtBolge: semt || talep.semtBolge })
+                }}
+                placeholder="Önce ilçe seç"
+              />
+            </Form.Group>
+          </Col>
+          <Col xs={12}>
+            <Form.Text className="text-muted">Şehir/ilçe/mahalle + harita lokasyonu birlikte çalışır.</Form.Text>
+          </Col>
+        </Row>
+
+        {/* Talep Lokasyonu (Harita) */}
+        <div className="mb-3">
+          <h6 className="mb-2">Talep Lokasyonu (Harita)</h6>
+          <p className="text-muted small mb-2">Müşterinin adres aldığı istediği bölge. Haritadan tıkla. 5 km çapla arayalım.</p>
+          <Row className="g-2 mb-2">
+            <Col md={5}>
+              <Form.Control
+                placeholder="Adres / yer ara (örn: Novaland AVM, Selçuklu) – Enter"
+                value={addressQuery}
+                onChange={(e) => setAddressQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddressSearch())}
+              />
+            </Col>
+            <Col md={1}>
+              <Button variant="outline-primary" size="sm" onClick={handleAddressSearch} className="w-100">Ara</Button>
+            </Col>
+            <Col md={1}>
+              <Form.Group>
+                <Form.Label className="small mb-0">Yarıçap (km)</Form.Label>
+                <Form.Control type="number" value={talep.radiusKm} onChange={(e) => update({ radiusKm: Number(e.target.value) || 5 })} />
+              </Form.Group>
+            </Col>
+            <Col md={2}>
+              <Form.Control placeholder="Lat" value={talep.lat ?? ''} readOnly className="bg-light" />
+            </Col>
+            <Col md={2}>
+              <Form.Control placeholder="Lng" value={talep.lng ?? ''} readOnly className="bg-light" />
+            </Col>
+            <Col md={2} className="d-flex gap-1 align-items-end">
+              <Button variant="outline-primary" size="sm" onClick={handleMyLocation} title="Bulunduğum konum">
+                <IconifyIcon icon="solar:map-point-wave-bold-duotone" />
+              </Button>
+              <Button variant="outline-secondary" size="sm" onClick={() => { update({ lat: null, lng: null }); setMapCenter({ lat: 37.8714, lng: 32.4846 }) }} title="Temizle">
+                <IconifyIcon icon="solar:eraser-bold-duotone" />
+              </Button>
+            </Col>
+          </Row>
+          <p className="text-muted small mb-2">Arama ve ters-geocoding Nominatim ile çalışır (internet gerekir).</p>
+          <div className="border rounded overflow-hidden">
+            <PropertyMapOSM center={mapCenter} markerPosition={markerPosition} onMapClick={handleMapClick} height={260} />
+            {mapLoading && <div className="small text-muted p-1 bg-light">Aranıyor...</div>}
+          </div>
+        </div>
+
+        {/* Semt / Bölge */}
+        <Form.Group className="mb-3">
+          <Form.Label>Semt / Bölge</Form.Label>
+          <Form.Control value={talep.semtBolge} onChange={(e) => update({ semtBolge: e.target.value })} placeholder="Otomatik dolar (istersen düzenleyebilirsin)" />
+          <Form.Text className="text-muted">Mahalle seçince burası otomatik ilçe / mahalle olarak dolar. İstersen üzerine ek yapabilirsin.</Form.Text>
+        </Form.Group>
+
+        {/* Bölge Fiyatı */}
+        <Form.Group className="mb-3">
+          <Form.Label>Bölge Fiyatı (opsiyonel)</Form.Label>
+          <Form.Control value={talep.bolgeFiyati} onChange={(e) => update({ bolgeFiyati: formatMoneyInput(e.target.value) })} placeholder="Orn: 3.200.000" inputMode="numeric" />
+          <Form.Text className="text-muted">İstersen bölge ortalamasını buraya gir; detay ekranında &quot;Bölge fiyatı&quot; olarak görünür.</Form.Text>
+        </Form.Group>
+
+        {/* Özellikler */}
+        <Form.Group className="mb-3">
+          <Form.Label>Özellikler</Form.Label>
+          <div className="d-flex flex-wrap gap-3">
+            {OZELLIK_LIST.map((o) => (
+              <Form.Check key={o} type="checkbox" id={`${talep.id}-${o}`} label={o} checked={talep.ozellikler.includes(o)} onChange={() => toggleOzellik(o)} />
+            ))}
+          </div>
+        </Form.Group>
+
+        {/* Manzara & Aciliyet */}
+        <Row className="g-2 mb-3">
+          <Col md={4}>
+            <Form.Group>
+              <Form.Label>Manzara</Form.Label>
+              <Form.Select value={talep.manzara} onChange={(e) => update({ manzara: e.target.value })}>
+                <option value="yok">yok</option>
+                <option value="deniz">deniz</option>
+                <option value="doğa">doğa</option>
+                <option value="şehir">şehir</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
+          <Col md={4}>
+            <Form.Group>
+              <Form.Label>Aciliyet</Form.Label>
+              <Form.Select value={talep.aciliyet} onChange={(e) => update({ aciliyet: e.target.value })}>
+                <option value="normal">normal</option>
+                <option value="acil">acil</option>
+                <option value="çok acil">çok acil</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
+        </Row>
+
+        {/* Hedef Tarih */}
+        <Form.Group className="mb-3">
+          <Form.Label>Hedef Tarih</Form.Label>
+          <Form.Control type="date" value={talep.hedefTarih} onChange={(e) => update({ hedefTarih: e.target.value })} placeholder="gg.aa.yyyy" />
+        </Form.Group>
+
+        {/* Ek Cephe, Isıtma, Özel Kriterler */}
+        <Row className="g-2 mb-3">
+          <Col md={4}>
+            <Form.Group>
+              <Form.Label>Ek Cephe (virgüllü)</Form.Label>
+              <Form.Control value={talep.ekCephe} onChange={(e) => update({ ekCephe: e.target.value })} placeholder="güney, batı" />
+            </Form.Group>
+          </Col>
+          <Col md={4}>
+            <Form.Group>
+              <Form.Label>Isıtma</Form.Label>
+              <Form.Control value={talep.isitma} onChange={(e) => update({ isitma: e.target.value })} placeholder="yerden / kombi" />
+            </Form.Group>
+          </Col>
+          <Col md={4}>
+            <Form.Group>
+              <Form.Label>Özel Kriterler (virgüllü)</Form.Label>
+              <Form.Control value={talep.ozelKriterler} onChange={(e) => update({ ozelKriterler: e.target.value })} placeholder="jeneratör, deprem izolatörü" />
+            </Form.Group>
+          </Col>
+          <Col xs={12}>
+            <Form.Text className="text-muted">Bu alanlar kriter_json içine kaydedilir; filtre/sıralama/AI eşleşme için uygundur.</Form.Text>
+          </Col>
+        </Row>
+
+        {/* Açıklama (kısa) */}
+        <Form.Group>
+          <Form.Label>Açıklama (kısa)</Form.Label>
+          <Form.Control as="textarea" rows={3} value={talep.aciklama} onChange={(e) => update({ aciklama: e.target.value })} placeholder="Serbest metin" />
+        </Form.Group>
+      </CardBody>
+    </Card>
+  )
+}

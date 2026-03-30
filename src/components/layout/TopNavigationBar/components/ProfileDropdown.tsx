@@ -1,0 +1,71 @@
+'use client'
+import avatar1 from '@/assets/images/users/avatar-1.jpg'
+import IconifyIcon from '@/components/wrappers/IconifyIcon'
+import Image from 'next/image'
+import Link from 'next/link'
+import { signOut } from 'next-auth/react'
+import { Dropdown, DropdownHeader, DropdownItem, DropdownMenu, DropdownToggle } from 'react-bootstrap'
+import { useSession } from 'next-auth/react'
+import { useEffect, useState } from 'react'
+
+const ProfileDropdown = () => {
+  const { data: session } = useSession()
+  const displayName = session?.user?.name ?? session?.user?.email ?? 'Kullanıcı'
+  const [liveAvatar, setLiveAvatar] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetch('/api/profile', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { avatar?: string | null } | null) => {
+        if (!d?.avatar) return
+        setLiveAvatar(d.avatar.startsWith('/') ? d.avatar : `/uploads/${d.avatar}`)
+      })
+      .catch(() => undefined)
+  }, [])
+
+  const avatarSrc = liveAvatar || session?.user?.image || avatar1
+
+  return (
+    <Dropdown className="topbar-item" drop="down">
+      <DropdownToggle
+        as={'a'}
+        type="button"
+        className="topbar-button content-none"
+        id="page-header-user-dropdown "
+        data-bs-toggle="dropdown"
+        aria-haspopup="true"
+        aria-expanded="false">
+        <span className="d-flex align-items-center">
+          <Image className="rounded-circle" width={32} height={32} src={avatarSrc} alt="avatar" />
+        </span>
+      </DropdownToggle>
+      <DropdownMenu className="dropdown-menu-end">
+        <DropdownHeader as={'h6'} className="dropdown-header">
+          {displayName}
+        </DropdownHeader>
+        <DropdownItem as={Link} href="/profile">
+          <IconifyIcon icon="solar:user-circle-broken" className="align-middle me-2 fs-18" />
+          <span className="align-middle">Profili Düzenle</span>
+        </DropdownItem>
+        <DropdownItem as={Link} href="/support/faqs">
+          <IconifyIcon icon="solar:help-broken" className="align-middle me-2 fs-18" />
+          <span className="align-middle">Yardım</span>
+        </DropdownItem>
+        <DropdownItem as={Link} href="/auth/lock-screen">
+          <IconifyIcon icon="solar:lock-keyhole-broken" className="align-middle me-2 fs-18" />
+          <span className="align-middle">Ekranı Kilitle</span>
+        </DropdownItem>
+        <div className="dropdown-divider my-1" />
+        <DropdownItem
+          as="button"
+          className="text-danger"
+          onClick={() => signOut({ callbackUrl: '/auth/sign-in' })}>
+          <IconifyIcon icon="solar:logout-3-broken" className="align-middle me-2 fs-18" />
+          <span className="align-middle">Çıkış</span>
+        </DropdownItem>
+      </DropdownMenu>
+    </Dropdown>
+  )
+}
+
+export default ProfileDropdown
