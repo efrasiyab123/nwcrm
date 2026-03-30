@@ -1,4 +1,3 @@
-dockercompose 
 services:
   s_nwcrm:
     image: nwcrm
@@ -8,7 +7,7 @@ services:
       dockerfile: ./Dockerfile
     restart: unless-stopped
     ports:
-      - 127.0.0.1:3001:3001
+      - 3001:3001
     networks:
       - bridge_network
 networks:
