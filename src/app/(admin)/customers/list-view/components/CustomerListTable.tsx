@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useRouter } from 'next/navigation'
@@ -93,6 +93,19 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
   const printHref = `/customers/list-view/print?${searchParams.toString()}`
   const [detailCustomer, setDetailCustomer] = useState<CustomerRow | null>(null)
   const [showModal, setShowModal] = useState(false)
+  const [quickSearch, setQuickSearch] = useState('')
+
+  const filteredCustomerData = useMemo(() => {
+    const query = quickSearch.trim().toLocaleLowerCase('tr-TR')
+    if (!query) return customerData
+
+    return customerData.filter((item) => {
+      const name = (item.adSoyad ?? '').toLocaleLowerCase('tr-TR')
+      const phone = (item.telefon ?? '').toLocaleLowerCase('tr-TR')
+      const phone2 = (item.telefon2 ?? '').toLocaleLowerCase('tr-TR')
+      return name.includes(query) || phone.includes(query) || phone2.includes(query)
+    })
+  }, [customerData, quickSearch])
 
   const openDetail = (c: CustomerRow) => {
     setDetailCustomer(c)
@@ -123,8 +136,25 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
             <CardHeader className="d-flex justify-content-between align-items-center border-bottom">
               <div>
                 <CardTitle as="h4">Tüm Müşteriler</CardTitle>
+                <div className="small text-muted mt-1">{filteredCustomerData.length} kayıt gösteriliyor</div>
               </div>
-              <div className="d-flex gap-2">
+              <div className="d-flex gap-2 align-items-center flex-wrap justify-content-end">
+                <div style={{ minWidth: 280, maxWidth: 360, width: '100%' }}>
+                  <div className="position-relative">
+                    <IconifyIcon
+                      icon="ri:search-line"
+                      className="position-absolute text-muted"
+                      style={{ left: 10, top: '50%', transform: 'translateY(-50%)' }}
+                    />
+                    <input
+                      type="text"
+                      className="form-control form-control-sm ps-4"
+                      placeholder="İsim veya telefon ile hızlı ara..."
+                      value={quickSearch}
+                      onChange={(e) => setQuickSearch(e.target.value)}
+                    />
+                  </div>
+                </div>
                 <Button variant="primary" size="sm" as={Link} href="/customers/add">
                   Yeni Müşteri
                 </Button>
@@ -177,14 +207,20 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
                     </tr>
                   </thead>
                   <tbody>
-                    {customerData.length === 0 ? (
+                    {filteredCustomerData.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="text-center text-muted py-5">
-                          Henüz müşteri yok. <Link href="/customers/add">Yeni müşteri ekleyin</Link>.
+                          {customerData.length === 0 ? (
+                            <>
+                              Henüz müşteri yok. <Link href="/customers/add">Yeni müşteri ekleyin</Link>.
+                            </>
+                          ) : (
+                            'Aramaya uygun müşteri bulunamadı.'
+                          )}
                         </td>
                       </tr>
                     ) : (
-                      customerData.map((item) => (
+                      filteredCustomerData.map((item) => (
                         <tr key={item.id}>
                           <td>
                             <div className="form-check">
@@ -248,7 +284,7 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
                 </table>
               </div>
             </CardBody>
-            {customerData.length > 0 && (
+            {filteredCustomerData.length > 0 && (
               <CardFooter>
                 <nav aria-label="Sayfa">
                   <ul className="pagination justify-content-end mb-0">
