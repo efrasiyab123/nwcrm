@@ -1,0 +1,16 @@
+dockercompose 
+services:
+  s_nwcrm:
+    image: nwcrm
+    container_name: c_nwcrm 
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:3001:3001
+    networks:
+      - bridge_network
+networks:
+  bridge_network:
+    external: true
