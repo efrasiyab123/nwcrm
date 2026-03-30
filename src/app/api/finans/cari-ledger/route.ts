@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-import { Decimal } from '@prisma/client/runtime/library'
+import { Prisma } from '@prisma/client'
 
 /** Manuel cari hareket (düzeltme, kur farkı, virman) */
 export async function POST(req: NextRequest) {
@@ -36,8 +36,8 @@ export async function POST(req: NextRequest) {
         docType: type,
         docNo: docNo?.trim() || null,
         description: description?.trim() || null,
-        debit: new Decimal(d),
-        credit: new Decimal(c),
+        debit: new Prisma.Decimal(d),
+        credit: new Prisma.Decimal(c),
       },
     })
     return NextResponse.json({

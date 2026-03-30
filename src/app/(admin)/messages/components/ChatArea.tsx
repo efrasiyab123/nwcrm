@@ -800,5 +800,3 @@ const ChatArea = ({
 }
 
 export default ChatArea
-
-export default ChatArea

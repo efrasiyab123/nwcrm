@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-import { Decimal } from '@prisma/client/runtime/library'
+import { Prisma } from '@prisma/client'
 
 /** Cari detay + bakiye (invoices ve payments üzerinden hesaplanır) */
 export async function GET(
@@ -103,10 +103,10 @@ export async function PATCH(
     if (status !== undefined) update.status = validStatus.includes(status) ? status : cari.status
     if (iban !== undefined) update.iban = iban?.trim() || null
     if (defaultCurrency !== undefined) update.defaultCurrency = defaultCurrency || null
-    if (riskLimit !== undefined) update.riskLimit = riskLimit == null ? null : new Decimal(Number(riskLimit))
+    if (riskLimit !== undefined) update.riskLimit = riskLimit == null ? null : new Prisma.Decimal(Number(riskLimit))
     if (defaultDueDays !== undefined) update.defaultDueDays = defaultDueDays == null ? null : Number(defaultDueDays)
     if (defaultVatProfile !== undefined) update.defaultVatProfile = defaultVatProfile || null
-    if (defaultTevkifat !== undefined) update.defaultTevkifat = defaultTevkifat == null ? null : new Decimal(Number(defaultTevkifat))
+    if (defaultTevkifat !== undefined) update.defaultTevkifat = defaultTevkifat == null ? null : new Prisma.Decimal(Number(defaultTevkifat))
 
     const updated = await prisma.cashCari.update({
       where: { id },
