@@ -9,6 +9,8 @@ services:
       - .env
     environment:
       - NODE_ENV=production
+      - DATABASE_URL=${DATABASE_URL:-postgresql://admin:f1Z2enLE7UH%24%267da@46.224.211.72:5432/nw}
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:-kvwLrfri/MBznUCofIoRH9+NvGu6GqvVdqO3mor1GuA=}
     restart: unless-stopped
     ports:
       - 3001:3001
