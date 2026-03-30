@@ -2,7 +2,7 @@ import PageTitle from '@/components/PageTitle'
 import CustomerAddCard from './components/CustomerAddCard'
 import AddCustomer from './components/AddCustomer'
 import { CustomerAddPreviewProvider } from './context/CustomerAddPreviewContext'
-import { Button, Col, Row } from 'react-bootstrap'
+import { Col, Row } from 'react-bootstrap'
 import Link from 'next/link'
 import { Metadata } from 'next'
 import { prisma } from '@/lib/db'
@@ -32,15 +32,15 @@ const CustomerAddPage = async ({ searchParams }: Props) => {
     <>
       <PageTitle title="Müşteriler" subName="Firma: New World Emlak" />
       <div className="d-flex justify-content-end gap-2 mb-3 flex-wrap">
-        <Button variant="primary" as={Link} href="/customers/add">
+        <Link className="btn btn-primary" href="/customers/add">
           Yeni Müşteri
-        </Button>
-        <Button variant="outline-secondary" as={Link} href="/customers/list-view">
+        </Link>
+        <Link className="btn btn-outline-secondary" href="/customers/list-view">
           Çöp Kutusu
-        </Button>
-        <Button variant="outline-secondary" as={Link} href="/customers/list-view">
+        </Link>
+        <Link className="btn btn-outline-secondary" href="/customers/list-view">
           Listeye dön
-        </Button>
+        </Link>
       </div>
       <CustomerAddPreviewProvider>
         <Row>
