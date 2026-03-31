@@ -436,7 +436,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
 
             if (isEdit && propertyId) {
               toast.success('İlan güncellendi.')
-              router.push(`/property/details/${propertyId}`)
+              router.push(`/property/details/${propertyId}?r=${Date.now()}`)
               router.refresh()
             } else {
               const data = await res.json().catch(() => ({})) as { property?: { id?: string } }
@@ -459,7 +459,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                 toast.success('İlan başarıyla oluşturuldu.')
               }
               if (newId) {
-                router.push(requestFieldInspectionAfterSave ? '/panel/saha/kontrol' : `/property/details/${newId}`)
+                router.push(requestFieldInspectionAfterSave ? '/panel/saha/kontrol' : `/property/details/${newId}?r=${Date.now()}`)
                 router.refresh()
               } else {
                 reset()
