@@ -540,6 +540,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                 >
                   {/* Genel */}
                   <option value="Daire">Daire</option>
+                  <option value="Arsa">Arsa</option>
                   <option value="Villa">Villa</option>
                   <option value="Rezidans">Rezidans</option>
                   <option value="Penthouse">Penthouse</option>
