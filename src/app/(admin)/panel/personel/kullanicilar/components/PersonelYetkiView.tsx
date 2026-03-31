@@ -159,6 +159,9 @@ export default function PersonelYetkiView() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
   const [selectedRoleName, setSelectedRoleName] = useState<string | null>(null)
   const [rolePermissionSearch, setRolePermissionSearch] = useState('')
+  const [passwordModalUserId, setPasswordModalUserId] = useState<string | null>(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [passwordSaving, setPasswordSaving] = useState(false)
 
   useEffect(() => {
     const stored = loadStored()
@@ -172,6 +175,7 @@ export default function PersonelYetkiView() {
 
   const roleNames = useMemo(() => Object.keys(roleTemplates), [roleTemplates])
   const selectedUser = useMemo(() => users.find((u) => u.id === selectedUserId) || null, [selectedUserId, users])
+  const passwordModalUser = useMemo(() => users.find((u) => u.id === passwordModalUserId) || null, [passwordModalUserId, users])
   const selectedRolePermissions = useMemo(
     () => (selectedRoleName ? roleTemplates[selectedRoleName] || [] : []),
     [selectedRoleName, roleTemplates]
@@ -253,6 +257,56 @@ export default function PersonelYetkiView() {
     const ok = await patchUser(user.id, { role })
     if (!ok) return
     setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, role } : u)))
+  }
+
+  const handleDeleteUser = async (user: UserItem) => {
+    const fullName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email
+    if (!confirm(`"${fullName}" kullanicisini silmek istiyor musunuz? Bu islem geri alinmaz.`)) return
+    try {
+      const res = await fetch(`/api/users/${user.id}`, { method: 'DELETE' })
+      const data = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok) {
+        toast.error(data.error || 'Kullanici silinemedi.')
+        return
+      }
+      setUsers((prev) => prev.filter((u) => u.id !== user.id))
+      setPerUserPermissions((prev) => {
+        const next = { ...prev }
+        delete next[user.id]
+        return next
+      })
+      toast.success('Kullanici silindi.')
+    } catch {
+      toast.error('Baglanti hatasi olustu.')
+    }
+  }
+
+  const handleResetPassword = async () => {
+    if (!passwordModalUser) return
+    if (newPassword.trim().length < 6) {
+      toast.error('Yeni sifre en az 6 karakter olmalidir.')
+      return
+    }
+    setPasswordSaving(true)
+    try {
+      const res = await fetch(`/api/users/${passwordModalUser.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPassword: newPassword.trim() }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok) {
+        toast.error(data.error || 'Sifre guncellenemedi.')
+        return
+      }
+      toast.success('Yeni sifre kaydedildi.')
+      setPasswordModalUserId(null)
+      setNewPassword('')
+    } catch {
+      toast.error('Baglanti hatasi olustu.')
+    } finally {
+      setPasswordSaving(false)
+    }
   }
 
   const handleAddRole = () => {
@@ -382,6 +436,7 @@ export default function PersonelYetkiView() {
                 <th>Rol</th>
                 <th>Ozel Yetki</th>
                 <th>Efektif Yetki Ozeti</th>
+                <th>Islem</th>
               </tr>
             </thead>
             <tbody>
@@ -427,11 +482,21 @@ export default function PersonelYetkiView() {
                       {!effectivePermissions(u).length && <span className="small text-muted">Yetki yok</span>}
                     </div>
                   </td>
+                  <td>
+                    <div className="d-flex gap-2">
+                      <Button variant="outline-warning" size="sm" onClick={() => setPasswordModalUserId(u.id)}>
+                        Sifre Sifirla
+                      </Button>
+                      <Button variant="outline-danger" size="sm" onClick={() => handleDeleteUser(u)}>
+                        Sil
+                      </Button>
+                    </div>
+                  </td>
                 </tr>
               ))}
               {newUsers.length > 0 && (
                 <tr>
-                  <td colSpan={6} className="bg-light fw-semibold">
+                  <td colSpan={7} className="bg-light fw-semibold">
                     Yeni Kullanıcılar ({newUsers.length})
                   </td>
                 </tr>
@@ -476,6 +541,16 @@ export default function PersonelYetkiView() {
                         <Badge bg="secondary">+{effectivePermissions(u).length - 4}</Badge>
                       )}
                       {!effectivePermissions(u).length && <span className="small text-muted">Yetki yok</span>}
+                    </div>
+                  </td>
+                  <td>
+                    <div className="d-flex gap-2">
+                      <Button variant="outline-warning" size="sm" onClick={() => setPasswordModalUserId(u.id)}>
+                        Sifre Sifirla
+                      </Button>
+                      <Button variant="outline-danger" size="sm" onClick={() => handleDeleteUser(u)}>
+                        Sil
+                      </Button>
                     </div>
                   </td>
                 </tr>
@@ -581,6 +656,52 @@ export default function PersonelYetkiView() {
               </Card>
             ))}
         </Modal.Body>
+      </Modal>
+
+      <Modal
+        show={!!passwordModalUser}
+        onHide={() => {
+          if (passwordSaving) return
+          setPasswordModalUserId(null)
+          setNewPassword('')
+        }}
+        centered
+      >
+        <Modal.Header closeButton={!passwordSaving}>
+          <Modal.Title>Sifre Sifirla</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <div className="mb-2">
+            <strong>
+              {[passwordModalUser?.firstName, passwordModalUser?.lastName].filter(Boolean).join(' ') || passwordModalUser?.email}
+            </strong>
+          </div>
+          <Form.Group>
+            <Form.Label>Yeni Sifre</Form.Label>
+            <Form.Control
+              type="text"
+              placeholder="En az 6 karakter"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              disabled={passwordSaving}
+            />
+          </Form.Group>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setPasswordModalUserId(null)
+              setNewPassword('')
+            }}
+            disabled={passwordSaving}
+          >
+            Vazgec
+          </Button>
+          <Button variant="warning" onClick={handleResetPassword} disabled={passwordSaving}>
+            {passwordSaving ? 'Kaydediliyor...' : 'Sifreyi Guncelle'}
+          </Button>
+        </Modal.Footer>
       </Modal>
     </div>
   )
