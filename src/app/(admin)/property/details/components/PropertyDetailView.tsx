@@ -58,6 +58,13 @@ export default function PropertyDetailView({ property, latestInspection = null, 
   const extra = (property.extra ?? {}) as Record<string, unknown>
   const isSold = property.status === 'Sold' || property.deletedAt != null
   const soldTo = typeof extra.soldTo === 'string' ? extra.soldTo : null
+  const archiveReasonLabel =
+    typeof extra.archiveReasonLabel === 'string'
+      ? extra.archiveReasonLabel
+      : property.status === 'Sold'
+      ? 'Satıldı'
+      : 'Arşive alındı'
+  const archiveNote = typeof extra.archiveNote === 'string' ? extra.archiveNote : null
   const soldAtRaw = typeof extra.soldAt === 'string' ? extra.soldAt : null
   const soldAtText = soldAtRaw ? new Date(soldAtRaw).toLocaleString('tr-TR') : null
 
@@ -211,9 +218,10 @@ export default function PropertyDetailView({ property, latestInspection = null, 
           </div>
           {isSold && (
             <div className="alert alert-warning py-2 mb-3">
-              <strong>Satıldı / Arşivde</strong>
-              {soldTo ? ` | Alan: ${soldTo}` : ''}
+              <strong>Arşiv Nedeni: {archiveReasonLabel}</strong>
+              {soldTo ? ` | Alıcı: ${soldTo}` : ''}
               {soldAtText ? ` | Tarih: ${soldAtText}` : ''}
+              {archiveNote ? ` | Not: ${archiveNote}` : ''}
             </div>
           )}
           <div className="d-flex align-items-center gap-2 mb-3">

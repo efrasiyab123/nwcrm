@@ -20,6 +20,8 @@ type CustomerOption = {
   firmaAdi?: string | null
 }
 
+type ArchiveReason = 'SOLD' | 'OWNER_WITHDREW' | 'SOLD_BY_OTHER'
+
 export default function PropertySoldButton({
   propertyId,
   variant = 'soft-success',
@@ -34,6 +36,8 @@ export default function PropertySoldButton({
   const [loadingCustomers, setLoadingCustomers] = useState(false)
   const [selectedCustomerId, setSelectedCustomerId] = useState('')
   const [contractFile, setContractFile] = useState<File | null>(null)
+  const [archiveReason, setArchiveReason] = useState<ArchiveReason>('SOLD')
+  const [archiveNote, setArchiveNote] = useState('')
 
   const selectedCustomer = useMemo(
     () => customers.find((c) => c.id === selectedCustomerId) ?? null,
@@ -65,7 +69,7 @@ export default function PropertySoldButton({
   }, [showModal])
 
   const handleSold = async () => {
-    if (!selectedCustomer) {
+    if (archiveReason === 'SOLD' && !selectedCustomer) {
       toast.error('Lutfen bir alici secin.')
       return
     }
@@ -99,8 +103,10 @@ export default function PropertySoldButton({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'mark_sold',
-          soldTo: selectedCustomer.adSoyad,
-          soldToCustomerId: selectedCustomer.id,
+          archiveReason,
+          archiveNote: archiveNote.trim() || undefined,
+          soldTo: selectedCustomer?.adSoyad,
+          soldToCustomerId: selectedCustomer?.id,
           contractUrl,
           contractOriginalName,
         }),
@@ -114,6 +120,8 @@ export default function PropertySoldButton({
       setShowModal(false)
       setSelectedCustomerId('')
       setContractFile(null)
+      setArchiveReason('SOLD')
+      setArchiveNote('')
       onSold?.()
       router.refresh()
     } catch {
@@ -142,7 +150,19 @@ export default function PropertySoldButton({
         </Modal.Header>
         <Modal.Body>
           <Form.Group className="mb-3">
-            <Form.Label>Alici (Musteri)</Form.Label>
+            <Form.Label>Arsiv Nedeni</Form.Label>
+            <Form.Select
+              value={archiveReason}
+              onChange={(e) => setArchiveReason(e.target.value as ArchiveReason)}
+              disabled={loading}
+            >
+              <option value="SOLD">Satildi</option>
+              <option value="OWNER_WITHDREW">Mulk sahibi satmaktan vazgecti</option>
+              <option value="SOLD_BY_OTHER">Baskasi (diger emlakci) satti</option>
+            </Form.Select>
+          </Form.Group>
+          <Form.Group className="mb-3">
+            <Form.Label>Alici (Musteri) {archiveReason === 'SOLD' ? '*' : '(opsiyonel)'}</Form.Label>
             <Form.Select
               value={selectedCustomerId}
               onChange={(e) => setSelectedCustomerId(e.target.value)}
@@ -156,6 +176,17 @@ export default function PropertySoldButton({
                 </option>
               ))}
             </Form.Select>
+          </Form.Group>
+          <Form.Group className="mb-3">
+            <Form.Label>Not (opsiyonel)</Form.Label>
+            <Form.Control
+              as="textarea"
+              rows={2}
+              value={archiveNote}
+              onChange={(e) => setArchiveNote(e.target.value)}
+              disabled={loading}
+              placeholder="Orn: Malik fiyat yukselttigi icin vazgecti."
+            />
           </Form.Group>
           <Form.Group>
             <Form.Label>Satis sozlesmesi (PDF, opsiyonel)</Form.Label>
@@ -172,7 +203,7 @@ export default function PropertySoldButton({
             Vazgec
           </Button>
           <Button variant="success" onClick={handleSold} disabled={loading || loadingCustomers}>
-            {loading ? 'Kaydediliyor...' : 'Satildi ve arsivle'}
+            {loading ? 'Kaydediliyor...' : 'Arsive Al'}
           </Button>
         </Modal.Footer>
       </Modal>

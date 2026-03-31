@@ -142,6 +142,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const { id } = await params
     const body = (await req.json().catch(() => ({}))) as {
       action?: string
+      archiveReason?: 'SOLD' | 'OWNER_WITHDREW' | 'SOLD_BY_OTHER'
+      archiveNote?: string
       soldTo?: string
       soldToCustomerId?: string
       contractUrl?: string
@@ -170,9 +172,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: 'Geçersiz işlem' }, { status: 400 })
     }
 
+    const archiveReason = body.archiveReason || 'SOLD'
     const soldTo = (body.soldTo || '').trim()
-    if (!soldTo) {
-      return NextResponse.json({ error: 'Alıcı adı zorunludur' }, { status: 400 })
+    const reasonLabels: Record<string, string> = {
+      SOLD: 'Satıldı',
+      OWNER_WITHDREW: 'Satmaktan vazgeçti',
+      SOLD_BY_OTHER: 'Başkası sattı',
+    }
+    if (archiveReason === 'SOLD' && !soldTo) {
+      return NextResponse.json({ error: 'Satıldı için alıcı adı zorunludur' }, { status: 400 })
     }
 
     const existing = await prisma.property.findUnique({ where: { id }, select: { extra: true } })
@@ -187,12 +195,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       const property = await tx.property.update({
         where: { id },
         data: {
-          status: 'Sold',
+          status: archiveReason === 'SOLD' ? 'Sold' : 'Archived',
           deletedAt: new Date(),
           extra: {
             ...existingExtra,
-            soldTo,
+            soldTo: soldTo || null,
             soldToCustomerId: body.soldToCustomerId || null,
+            archiveReason,
+            archiveReasonLabel: reasonLabels[archiveReason] || reasonLabels.SOLD,
+            archiveNote: (body.archiveNote || '').trim() || null,
             soldAt: new Date().toISOString(),
           },
         },
