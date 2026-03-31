@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 
+function normalizeUploadRef(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const raw = value.trim()
+  if (!raw) return null
+  const noQuery = raw.split('?')[0].split('#')[0]
+  const fileName = noQuery.split('/').pop()
+  return fileName || null
+}
+
 export async function GET() {
   try {
     const list = await prisma.property.findMany({
@@ -60,9 +69,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Title (name) is required' }, { status: 400 })
     }
 
-    const urls = Array.isArray(imageUrls) ? imageUrls.filter((u: unknown) => typeof u === 'string') : []
-    const mainImage = coverPhotoName && typeof coverPhotoName === 'string'
-      ? coverPhotoName
+    const urls = Array.isArray(imageUrls)
+      ? imageUrls.map(normalizeUploadRef).filter((u): u is string => Boolean(u))
+      : []
+    const normalizedCover = normalizeUploadRef(coverPhotoName)
+    const mainImage = normalizedCover && urls.includes(normalizedCover)
+      ? normalizedCover
       : urls[0] ?? null
 
     const property = await prisma.property.create({

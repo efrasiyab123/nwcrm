@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 
+function normalizeUploadRef(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const raw = value.trim()
+  if (!raw) return null
+  const noQuery = raw.split('?')[0].split('#')[0]
+  const fileName = noQuery.split('/').pop()
+  return fileName || null
+}
+
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
@@ -60,6 +69,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       extra,
     } = body as Record<string, unknown>
 
+    const normalizedUrls = Array.isArray(imageUrls)
+      ? imageUrls.map(normalizeUploadRef).filter((u): u is string => Boolean(u))
+      : undefined
+    const normalizedCover = normalizeUploadRef(coverPhotoName)
+
     const property = await prisma.property.update({
       where: { id },
       data: {
@@ -94,17 +108,21 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         ...(commissionAmount !== undefined && { commissionAmount: commissionAmount != null ? Number(commissionAmount) : null }),
         ...(financialNote !== undefined && { financialNote: financialNote ? String(financialNote) : null }),
         ...(currency !== undefined && { currency: currency ? String(currency) : existing.currency }),
-        ...(coverPhotoName !== undefined && { mainimage: coverPhotoName ? String(coverPhotoName) : null }),
+        ...(coverPhotoName !== undefined && {
+          mainimage:
+            normalizedCover && (normalizedUrls ? normalizedUrls.includes(normalizedCover) : true)
+              ? normalizedCover
+              : normalizedUrls?.[0] ?? null,
+        }),
         ...(extra !== undefined && { extra: extra as object }),
       },
     })
 
     if (imageUrls !== undefined && Array.isArray(imageUrls)) {
-      const urls = imageUrls.filter((u: unknown) => typeof u === 'string') as string[]
       await prisma.propertyImage.deleteMany({ where: { propertyId: id } })
-      if (urls.length > 0) {
+      if (normalizedUrls && normalizedUrls.length > 0) {
         await prisma.propertyImage.createMany({
-          data: urls.map((url) => ({ propertyId: id, url })),
+          data: normalizedUrls.map((url) => ({ propertyId: id, url })),
         })
       }
     }
