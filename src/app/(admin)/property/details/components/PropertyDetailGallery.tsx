@@ -8,8 +8,12 @@ import placeholder from '@/assets/images/properties/p-1.jpg'
 
 function toSrc(url: string | null): string | null {
   if (!url) return null
-  if (url.startsWith('/')) return url
-  return `/uploads/${url}`
+  const normalized = url.trim().split('?')[0].split('#')[0]
+  if (!normalized) return null
+  if (normalized.startsWith('http://') || normalized.startsWith('https://')) return normalized
+  if (normalized.startsWith('/')) return normalized
+  if (normalized.startsWith('uploads/')) return `/${normalized}`
+  return `/uploads/${normalized}`
 }
 
 type Props = {
@@ -51,12 +55,14 @@ export default function PropertyDetailGallery({ mainimage, images, alt }: Props)
       >
         {mainSrc ? (
           <Image
+            key={mainSrc}
             src={imgError[0] ? placeholder : mainSrc}
             alt={alt}
             fill
             className="object-fit-cover"
             sizes="(max-width: 768px) 100vw, 900px"
             onError={() => setImgError((e) => ({ ...e, 0: true }))}
+            onLoad={() => setImgError((e) => ({ ...e, 0: false }))}
             unoptimized={String(mainSrc).startsWith('/uploads/')}
           />
         ) : (

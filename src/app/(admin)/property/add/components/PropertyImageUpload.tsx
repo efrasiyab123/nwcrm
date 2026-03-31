@@ -18,8 +18,11 @@ type PropertyImageUploadProps = {
 }
 
 function toFilename(url: string): string {
-  if (url.startsWith('/')) return url.split('/').pop() ?? url
-  return url
+  const value = (url || '').trim()
+  if (!value) return ''
+  const noQuery = value.split('?')[0].split('#')[0]
+  if (noQuery.startsWith('/')) return noQuery.split('/').pop() ?? noQuery
+  return noQuery
 }
 
 function toDisplayUrl(filename: string): string {
