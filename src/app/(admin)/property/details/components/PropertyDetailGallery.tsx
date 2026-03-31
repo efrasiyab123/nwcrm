@@ -26,9 +26,14 @@ export default function PropertyDetailGallery({ mainimage, images, alt }: Props)
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [imgError, setImgError] = useState<Record<number, boolean>>({})
+  const [cacheBuster] = useState<number>(() => Date.now())
 
   const displayUrls = allUrls.length ? allUrls : []
-  const mainSrc = displayUrls[0] ? toSrc(displayUrls[0]) : null
+  const mainSrcRaw = displayUrls[0] ? toSrc(displayUrls[0]) : null
+  const mainSrc =
+    mainSrcRaw && mainSrcRaw.startsWith('/uploads/')
+      ? `${mainSrcRaw}?v=${cacheBuster}`
+      : mainSrcRaw
 
   const openLightbox = (index: number) => setLightboxIndex(index)
   const closeLightbox = () => setLightboxIndex(null)
@@ -69,7 +74,8 @@ export default function PropertyDetailGallery({ mainimage, images, alt }: Props)
       {displayUrls.length > 1 && displayUrls.length <= 12 && (
         <div className="d-flex gap-2 mt-2 flex-wrap">
           {displayUrls.slice(0, 8).map((url, idx) => {
-            const src = toSrc(url)
+            const srcRaw = toSrc(url)
+            const src = srcRaw && srcRaw.startsWith('/uploads/') ? `${srcRaw}?v=${cacheBuster}` : srcRaw
             return (
               <button
                 key={url}
@@ -119,7 +125,13 @@ export default function PropertyDetailGallery({ mainimage, images, alt }: Props)
           {lightboxIndex !== null && displayUrls[lightboxIndex] && (
             <div className="position-relative" style={{ minHeight: '70vh' }}>
               <img
-                src={toSrc(displayUrls[lightboxIndex]) ?? ''}
+                src={
+                  (() => {
+                    const srcRaw = toSrc(displayUrls[lightboxIndex])
+                    if (!srcRaw) return ''
+                    return srcRaw.startsWith('/uploads/') ? `${srcRaw}?v=${cacheBuster}` : srcRaw
+                  })()
+                }
                 alt={`${alt} ${lightboxIndex + 1}`}
                 className="img-fluid w-100 d-block mx-auto"
                 style={{ maxHeight: '85vh', objectFit: 'contain' }}

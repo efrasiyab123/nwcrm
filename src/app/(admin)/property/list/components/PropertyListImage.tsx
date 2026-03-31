@@ -14,8 +14,14 @@ type Props = {
 
 export default function PropertyListImage({ src, alt, className = '', width = 48, height = 48 }: Props) {
   const [useFallback, setUseFallback] = useState(false)
+  const [cacheBuster] = useState<number>(() => Date.now())
   const usePlaceholder = !src || useFallback
-  const effectiveSrc = usePlaceholder ? placeholder : src
+  const effectiveSrc =
+    usePlaceholder
+      ? placeholder
+      : typeof src === 'string' && src.startsWith('/uploads/')
+      ? `${src}?v=${cacheBuster}`
+      : src
 
   return (
     <Image

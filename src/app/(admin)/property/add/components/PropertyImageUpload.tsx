@@ -37,6 +37,7 @@ export default function PropertyImageUpload({
 }: PropertyImageUploadProps) {
   const [uploading, setUploading] = useState(false)
   const MAX_UPLOAD_SIZE = 25 * 1024 * 1024 // 25MB
+  const [cacheBuster, setCacheBuster] = useState<number>(() => Date.now())
 
   const handleDrop = async (acceptedFiles: File[]) => {
     if (!acceptedFiles.length || disabled) return
@@ -54,6 +55,7 @@ export default function PropertyImageUpload({
       const names = (data.files || []).map((f) => f.name)
       onImageUrlsChange([...imageUrls, ...names])
       if (!coverPhotoName && names[0]) onCoverSelect(names[0])
+      setCacheBuster(Date.now())
       toast.success(`${names.length} resim yüklendi`)
     } catch {
       toast.error('Yükleme sırasında hata oluştu')
@@ -95,7 +97,7 @@ export default function PropertyImageUpload({
           <Row className="g-2 mb-3">
             {imageUrls.map((url) => {
               const name = toFilename(url)
-              const displaySrc = toDisplayUrl(name)
+              const displaySrc = `${toDisplayUrl(name)}?v=${cacheBuster}`
               const isCover = coverPhotoName ? toFilename(coverPhotoName) === name : false
               return (
                 <Col xs={6} md={4} lg={3} key={name}>
