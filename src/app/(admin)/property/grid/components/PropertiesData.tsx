@@ -9,6 +9,7 @@ import PropertyGridImage from './PropertyGridImage'
 import PropertyDeleteButton from '../../components/PropertyDeleteButton'
 import PropertySoldButton from '../../components/PropertySoldButton'
 import PropertyArchiveActionsButton from '../../components/PropertyArchiveActionsButton'
+import { resolveMediaUrl } from '@/lib/mediaRef'
 
 type PropertyCardItem = {
   id: string
@@ -215,7 +216,7 @@ const PropertiesData = async ({ filter, city, district, minPrice, maxPrice }: Pr
       p.price != null
         ? `${Number(p.price).toLocaleString('tr-TR')} ${p.currency && p.currency !== 'USD' ? p.currency : 'TL'}`
         : 'Fiyat sorulur'
-    const imageSrc = !p.mainimage ? null : p.mainimage.startsWith('/') ? p.mainimage : `/uploads/${p.mainimage}`
+    const imageSrc = resolveMediaUrl(p.mainimage)
     return {
       id: p.id,
       name: p.title,

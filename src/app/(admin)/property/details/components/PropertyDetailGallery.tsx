@@ -5,15 +5,10 @@ import Image from 'next/image'
 import { Modal } from 'react-bootstrap'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import placeholder from '@/assets/images/properties/p-1.jpg'
+import { isManagedMediaUrl, resolveMediaUrl } from '@/lib/mediaRef'
 
 function toSrc(url: string | null): string | null {
-  if (!url) return null
-  const normalized = url.trim().split('?')[0].split('#')[0]
-  if (!normalized) return null
-  if (normalized.startsWith('http://') || normalized.startsWith('https://')) return normalized
-  if (normalized.startsWith('/')) return normalized
-  if (normalized.startsWith('uploads/')) return `/${normalized}`
-  return `/uploads/${normalized}`
+  return resolveMediaUrl(url)
 }
 
 type Props = {
@@ -35,7 +30,7 @@ export default function PropertyDetailGallery({ mainimage, images, alt }: Props)
   const displayUrls = allUrls.length ? allUrls : []
   const mainSrcRaw = displayUrls[0] ? toSrc(displayUrls[0]) : null
   const mainSrc =
-    mainSrcRaw && mainSrcRaw.startsWith('/uploads/')
+    mainSrcRaw && isManagedMediaUrl(mainSrcRaw)
       ? `${mainSrcRaw}?v=${cacheBuster}`
       : mainSrcRaw
 
@@ -63,7 +58,7 @@ export default function PropertyDetailGallery({ mainimage, images, alt }: Props)
             sizes="(max-width: 768px) 100vw, 900px"
             onError={() => setImgError((e) => ({ ...e, 0: true }))}
             onLoad={() => setImgError((e) => ({ ...e, 0: false }))}
-            unoptimized={String(mainSrc).startsWith('/uploads/')}
+            unoptimized={isManagedMediaUrl(String(mainSrc))}
           />
         ) : (
           <Image src={placeholder} alt={alt} fill className="object-fit-cover" />
@@ -81,7 +76,7 @@ export default function PropertyDetailGallery({ mainimage, images, alt }: Props)
         <div className="d-flex gap-2 mt-2 flex-wrap">
           {displayUrls.slice(0, 8).map((url, idx) => {
             const srcRaw = toSrc(url)
-            const src = srcRaw && srcRaw.startsWith('/uploads/') ? `${srcRaw}?v=${cacheBuster}` : srcRaw
+            const src = srcRaw && isManagedMediaUrl(srcRaw) ? `${srcRaw}?v=${cacheBuster}` : srcRaw
             return (
               <button
                 key={url}
@@ -135,7 +130,7 @@ export default function PropertyDetailGallery({ mainimage, images, alt }: Props)
                   (() => {
                     const srcRaw = toSrc(displayUrls[lightboxIndex])
                     if (!srcRaw) return ''
-                    return srcRaw.startsWith('/uploads/') ? `${srcRaw}?v=${cacheBuster}` : srcRaw
+                    return isManagedMediaUrl(srcRaw) ? `${srcRaw}?v=${cacheBuster}` : srcRaw
                   })()
                 }
                 alt={`${alt} ${lightboxIndex + 1}`}

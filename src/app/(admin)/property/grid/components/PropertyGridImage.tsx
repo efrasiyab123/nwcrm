@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import { useEffect, useMemo, useState } from 'react'
 import placeholder from '@/assets/images/properties/p-1.jpg'
+import { isManagedMediaUrl } from '@/lib/mediaRef'
 
 type Props = {
   src: string | null
@@ -22,7 +23,7 @@ export default function PropertyGridImage({ src, alt, className = '' }: Props) {
     () =>
       usePlaceholder
       ? placeholder
-      : typeof src === 'string' && src.startsWith('/uploads/')
+      : typeof src === 'string' && isManagedMediaUrl(src)
       ? `${src}?v=${cacheBuster}`
       : src,
     [cacheBuster, src, usePlaceholder]
@@ -39,7 +40,7 @@ export default function PropertyGridImage({ src, alt, className = '' }: Props) {
         setUseFallback(true)
         setCacheBuster(Date.now())
       }}
-      unoptimized={typeof src === 'string' && src.startsWith('/uploads/')}
+      unoptimized={typeof src === 'string' && isManagedMediaUrl(src)}
       style={{ objectFit: 'cover' }}
     />
   )

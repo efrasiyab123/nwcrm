@@ -20,6 +20,7 @@ import PropertyListImage from './PropertyListImage'
 import PropertyDeleteButton from '../../components/PropertyDeleteButton'
 import PropertySoldButton from '../../components/PropertySoldButton'
 import PropertyArchiveActionsButton from '../../components/PropertyArchiveActionsButton'
+import { resolveMediaUrl } from '@/lib/mediaRef'
 
 type FilterMode = 'all' | 'sale' | 'rent' | 'sold'
 
@@ -165,7 +166,7 @@ const PropertyList = async ({ filter }: Props) => {
                       item.price != null
                         ? `${Number(item.price).toLocaleString('tr-TR')} ${item.currency && item.currency !== 'USD' ? item.currency : 'TL'}`
                         : 'Fiyat sorulur'
-                    const imgSrc = !item.mainimage ? null : item.mainimage.startsWith('/') ? item.mainimage : `/uploads/${item.mainimage}`
+                    const imgSrc = resolveMediaUrl(item.mainimage)
                     return (
                       <tr key={item.id} style={{ verticalAlign: 'middle' }}>
                         <td>

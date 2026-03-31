@@ -1337,6 +1337,18 @@ model PropertyImage {
   property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
 }
 
+model StoredMedia {
+  id           String   @id @default(cuid())
+  mediaKey     String   @unique
+  originalName String?
+  mimeType     String
+  size         Int
+  content      Bytes
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
 model PropertyDocument {
   id          String   @id @default(cuid())
   title       String

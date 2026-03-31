@@ -5,12 +5,11 @@ import Dropzone from 'react-dropzone'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { useState } from 'react'
 import { toast } from 'react-toastify'
-
-const UPLOAD_DIR = 'uploads'
+import { resolveMediaUrl } from '@/lib/mediaRef'
 
 type PropertyImageUploadProps = {
   title?: string
-  imageUrls: string[] // dosya adları (örn. uuid.jpg) - gösterim için /uploads/ + ad
+  imageUrls: string[] // dosya referansları (örn. db_uuid.jpg / legacy filename)
   onImageUrlsChange: (urls: string[]) => void
   coverPhotoName: string | null
   onCoverSelect: (filename: string | null) => void
@@ -26,8 +25,7 @@ function toFilename(url: string): string {
 }
 
 function toDisplayUrl(filename: string): string {
-  if (filename.startsWith('/')) return filename
-  return `/${UPLOAD_DIR}/${filename}`
+  return resolveMediaUrl(filename) || ''
 }
 
 export default function PropertyImageUpload({

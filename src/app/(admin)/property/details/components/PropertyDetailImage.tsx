@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import { useEffect, useMemo, useState } from 'react'
 import placeholder from '@/assets/images/properties/p-1.jpg'
+import { isManagedMediaUrl } from '@/lib/mediaRef'
 
 type Props = {
   src: string | null
@@ -22,7 +23,7 @@ export default function PropertyDetailImage({ src, alt, className = '', width = 
   const usePlaceholder = !src || useFallback
   const effectiveSrc = useMemo(() => {
     if (usePlaceholder) return placeholder
-    if (typeof src === 'string' && src.startsWith('/uploads/')) return `${src}?v=${cacheBuster}`
+    if (typeof src === 'string' && isManagedMediaUrl(src)) return `${src}?v=${cacheBuster}`
     return src
   }, [cacheBuster, src, usePlaceholder])
 
@@ -37,7 +38,7 @@ export default function PropertyDetailImage({ src, alt, className = '', width = 
         setUseFallback(true)
         setCacheBuster(Date.now())
       }}
-      unoptimized={typeof src === 'string' && src.startsWith('/uploads/')}
+      unoptimized={typeof src === 'string' && isManagedMediaUrl(src)}
     />
   )
 }

@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
-
-const UPLOAD_DIR = 'uploads'
+import { prisma } from '@/lib/db'
 const ALLOWED_TYPES = [
   'image/jpeg',
   'image/jpg',
@@ -48,9 +46,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Dosya yok' }, { status: 400 })
     }
 
-    const dir = path.join(process.cwd(), 'public', UPLOAD_DIR)
-    await mkdir(dir, { recursive: true })
-
     const results: { originalName: string; url: string; name: string }[] = []
 
     for (const file of files) {
@@ -72,11 +67,19 @@ export async function POST(req: NextRequest) {
         )
       }
       const safeExt = ext || '.jpg'
-      const name = `${randomUUID()}${safeExt}`
-      const filePath = path.join(dir, name)
+      const name = `db_${randomUUID()}${safeExt}`
       const bytes = await file.arrayBuffer()
-      await writeFile(filePath, Buffer.from(bytes))
-      const url = `/${UPLOAD_DIR}/${name}`
+      const content = Buffer.from(bytes)
+      await prisma.storedMedia.create({
+        data: {
+          mediaKey: name,
+          originalName: file.name,
+          mimeType: mime || 'application/octet-stream',
+          size: file.size,
+          content,
+        },
+      })
+      const url = `/api/media/${encodeURIComponent(name)}`
       results.push({ originalName: file.name, url, name })
     }
 
