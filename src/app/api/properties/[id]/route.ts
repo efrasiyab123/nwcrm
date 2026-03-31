@@ -73,6 +73,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       ? imageUrls.map(normalizeUploadRef).filter((u): u is string => Boolean(u))
       : undefined
     const normalizedCover = normalizeUploadRef(coverPhotoName)
+    const resolvedMainImage =
+      normalizedCover && (normalizedUrls ? normalizedUrls.includes(normalizedCover) : true)
+        ? normalizedCover
+        : normalizedUrls?.[0] ?? null
 
     const property = await prisma.property.update({
       where: { id },
@@ -108,12 +112,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         ...(commissionAmount !== undefined && { commissionAmount: commissionAmount != null ? Number(commissionAmount) : null }),
         ...(financialNote !== undefined && { financialNote: financialNote ? String(financialNote) : null }),
         ...(currency !== undefined && { currency: currency ? String(currency) : existing.currency }),
-        ...(coverPhotoName !== undefined && {
-          mainimage:
-            normalizedCover && (normalizedUrls ? normalizedUrls.includes(normalizedCover) : true)
-              ? normalizedCover
-              : normalizedUrls?.[0] ?? null,
-        }),
+        ...((coverPhotoName !== undefined || normalizedUrls !== undefined) && { mainimage: resolvedMainImage }),
         ...(extra !== undefined && { extra: extra as object }),
       },
     })

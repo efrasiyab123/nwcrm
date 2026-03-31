@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import placeholder from '@/assets/images/properties/p-1.jpg'
 
 type Props = {
@@ -14,14 +14,21 @@ type Props = {
 
 export default function PropertyListImage({ src, alt, className = '', width = 48, height = 48 }: Props) {
   const [useFallback, setUseFallback] = useState(false)
-  const [cacheBuster] = useState<number>(() => Date.now())
+  const [cacheBuster, setCacheBuster] = useState<number>(() => Date.now())
+  useEffect(() => {
+    setUseFallback(false)
+    setCacheBuster(Date.now())
+  }, [src])
   const usePlaceholder = !src || useFallback
-  const effectiveSrc =
-    usePlaceholder
+  const effectiveSrc = useMemo(
+    () =>
+      usePlaceholder
       ? placeholder
       : typeof src === 'string' && src.startsWith('/uploads/')
       ? `${src}?v=${cacheBuster}`
-      : src
+      : src,
+    [cacheBuster, src, usePlaceholder]
+  )
 
   return (
     <Image
@@ -30,7 +37,10 @@ export default function PropertyListImage({ src, alt, className = '', width = 48
       width={width}
       height={height}
       className={className}
-      onError={() => setUseFallback(true)}
+      onError={() => {
+        setUseFallback(true)
+        setCacheBuster(Date.now())
+      }}
       unoptimized={typeof src === 'string' && src.startsWith('/uploads/')}
     />
   )
