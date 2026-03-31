@@ -2,12 +2,10 @@ import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import Link from 'next/link'
 import { Button, Card, CardBody, Col, Row } from 'react-bootstrap'
 import type { Property } from '@prisma/client'
-import dynamic from 'next/dynamic'
 import PropertyDetailGallery from './PropertyDetailGallery'
 import PropertyDeleteButton from '../../components/PropertyDeleteButton'
 import PropertyFieldInspectionBand from './PropertyFieldInspectionBand'
-
-const PropertyDetailMap = dynamic(() => import('./PropertyDetailMap'), { ssr: false })
+import PropertyDetailMap from './PropertyDetailMap'
 
 type InspectionSummary = {
   id: string
