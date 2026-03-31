@@ -436,7 +436,6 @@ export default function PersonelYetkiView() {
                 <th>Rol</th>
                 <th>Ozel Yetki</th>
                 <th>Efektif Yetki Ozeti</th>
-                <th>Islem</th>
               </tr>
             </thead>
             <tbody>
@@ -463,9 +462,17 @@ export default function PersonelYetkiView() {
                     </Form.Select>
                   </td>
                   <td>
-                    <Button variant="outline-secondary" size="sm" onClick={() => setSelectedUserId(u.id)}>
-                      Ozel Yetki Duzenle ({(perUserPermissions[u.id] || []).length})
-                    </Button>
+                    <div className="d-flex flex-wrap gap-2">
+                      <Button variant="outline-secondary" size="sm" onClick={() => setSelectedUserId(u.id)}>
+                        Ozel Yetki Duzenle ({(perUserPermissions[u.id] || []).length})
+                      </Button>
+                      <Button variant="outline-warning" size="sm" onClick={() => setPasswordModalUserId(u.id)}>
+                        Sifre Sifirla
+                      </Button>
+                      <Button variant="outline-danger" size="sm" onClick={() => handleDeleteUser(u)}>
+                        Sil
+                      </Button>
+                    </div>
                   </td>
                   <td>
                     <div className="d-flex flex-wrap gap-1">
@@ -482,21 +489,11 @@ export default function PersonelYetkiView() {
                       {!effectivePermissions(u).length && <span className="small text-muted">Yetki yok</span>}
                     </div>
                   </td>
-                  <td>
-                    <div className="d-flex gap-2">
-                      <Button variant="outline-warning" size="sm" onClick={() => setPasswordModalUserId(u.id)}>
-                        Sifre Sifirla
-                      </Button>
-                      <Button variant="outline-danger" size="sm" onClick={() => handleDeleteUser(u)}>
-                        Sil
-                      </Button>
-                    </div>
-                  </td>
                 </tr>
               ))}
               {newUsers.length > 0 && (
                 <tr>
-                  <td colSpan={7} className="bg-light fw-semibold">
+                  <td colSpan={6} className="bg-light fw-semibold">
                     Yeni Kullanıcılar ({newUsers.length})
                   </td>
                 </tr>
@@ -524,9 +521,17 @@ export default function PersonelYetkiView() {
                     </Form.Select>
                   </td>
                   <td>
-                    <Button variant="outline-secondary" size="sm" onClick={() => setSelectedUserId(u.id)}>
-                      Ozel Yetki Duzenle ({(perUserPermissions[u.id] || []).length})
-                    </Button>
+                    <div className="d-flex flex-wrap gap-2">
+                      <Button variant="outline-secondary" size="sm" onClick={() => setSelectedUserId(u.id)}>
+                        Ozel Yetki Duzenle ({(perUserPermissions[u.id] || []).length})
+                      </Button>
+                      <Button variant="outline-warning" size="sm" onClick={() => setPasswordModalUserId(u.id)}>
+                        Sifre Sifirla
+                      </Button>
+                      <Button variant="outline-danger" size="sm" onClick={() => handleDeleteUser(u)}>
+                        Sil
+                      </Button>
+                    </div>
                   </td>
                   <td>
                     <div className="d-flex flex-wrap gap-1">
@@ -541,16 +546,6 @@ export default function PersonelYetkiView() {
                         <Badge bg="secondary">+{effectivePermissions(u).length - 4}</Badge>
                       )}
                       {!effectivePermissions(u).length && <span className="small text-muted">Yetki yok</span>}
-                    </div>
-                  </td>
-                  <td>
-                    <div className="d-flex gap-2">
-                      <Button variant="outline-warning" size="sm" onClick={() => setPasswordModalUserId(u.id)}>
-                        Sifre Sifirla
-                      </Button>
-                      <Button variant="outline-danger" size="sm" onClick={() => handleDeleteUser(u)}>
-                        Sil
-                      </Button>
                     </div>
                   </td>
                 </tr>
