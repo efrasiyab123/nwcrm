@@ -6,9 +6,13 @@ import { randomUUID } from 'crypto'
 const UPLOAD_DIR = 'uploads'
 const ALLOWED_TYPES = [
   'image/jpeg',
+  'image/jpg',
+  'image/pjpeg',
+  'image/jfif',
   'image/png',
   'image/gif',
   'image/webp',
+  'image/avif',
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -21,9 +25,11 @@ const MAX_SIZE = 10 * 1024 * 1024 // 10MB
 const ALLOWED_EXTENSIONS = new Set([
   '.jpg',
   '.jpeg',
+  '.jfif',
   '.png',
   '.gif',
   '.webp',
+  '.avif',
   '.pdf',
   '.doc',
   '.docx',
@@ -50,7 +56,8 @@ export async function POST(req: NextRequest) {
     for (const file of files) {
       if (!(file instanceof File)) continue
       const ext = (path.extname(file.name) || '').toLowerCase()
-      const hasAllowedMime = ALLOWED_TYPES.includes(file.type)
+      const mime = (file.type || '').toLowerCase()
+      const hasAllowedMime = ALLOWED_TYPES.includes(mime) || mime.startsWith('image/')
       const hasAllowedExtension = ALLOWED_EXTENSIONS.has(ext)
       if (!hasAllowedMime && !hasAllowedExtension) {
         return NextResponse.json(
