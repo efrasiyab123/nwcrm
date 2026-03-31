@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { mkdir, writeFile } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { prisma } from '@/lib/db'
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
     }
 
     const results: { originalName: string; url: string; name: string }[] = []
+    const legacyDir = path.join(process.cwd(), 'public', 'uploads')
 
     for (const file of files) {
       if (!(file instanceof File)) continue
@@ -70,17 +72,26 @@ export async function POST(req: NextRequest) {
       const name = `db_${randomUUID()}${safeExt}`
       const bytes = await file.arrayBuffer()
       const content = Buffer.from(bytes)
-      await prisma.storedMedia.create({
-        data: {
-          mediaKey: name,
-          originalName: file.name,
-          mimeType: mime || 'application/octet-stream',
-          size: file.size,
-          content,
-        },
-      })
-      const url = `/api/media/${encodeURIComponent(name)}`
-      results.push({ originalName: file.name, url, name })
+      try {
+        await prisma.storedMedia.create({
+          data: {
+            mediaKey: name,
+            originalName: file.name,
+            mimeType: mime || 'application/octet-stream',
+            size: file.size,
+            content,
+          },
+        })
+        const url = `/api/media/${encodeURIComponent(name)}`
+        results.push({ originalName: file.name, url, name })
+      } catch (error) {
+        // Fallback for environments where StoredMedia migration is not applied yet.
+        const legacyName = `${randomUUID()}${safeExt}`
+        await mkdir(legacyDir, { recursive: true })
+        await writeFile(path.join(legacyDir, legacyName), content)
+        results.push({ originalName: file.name, url: `/uploads/${legacyName}`, name: legacyName })
+        console.warn('StoredMedia unavailable, upload saved to /public/uploads fallback:', error)
+      }
     }
 
     return NextResponse.json({ files: results })
