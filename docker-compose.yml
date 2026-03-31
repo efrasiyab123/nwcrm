@@ -15,9 +15,11 @@ services:
     ports:
       - 3001:3001
     volumes:
-      - ./public/uploads:/app/public/uploads
+      - nwcrm_uploads:/app/public/uploads
     networks:
       - bridge_network
 networks:
   bridge_network:
     external: true
+volumes:
+  nwcrm_uploads:
