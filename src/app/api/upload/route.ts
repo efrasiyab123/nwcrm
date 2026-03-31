@@ -18,6 +18,20 @@ const ALLOWED_TYPES = [
 ]
 const MAX_SIZE = 10 * 1024 * 1024 // 10MB
 
+const ALLOWED_EXTENSIONS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.gif',
+  '.webp',
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.txt',
+])
+
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData()
@@ -35,7 +49,10 @@ export async function POST(req: NextRequest) {
 
     for (const file of files) {
       if (!(file instanceof File)) continue
-      if (!ALLOWED_TYPES.includes(file.type)) {
+      const ext = (path.extname(file.name) || '').toLowerCase()
+      const hasAllowedMime = ALLOWED_TYPES.includes(file.type)
+      const hasAllowedExtension = ALLOWED_EXTENSIONS.has(ext)
+      if (!hasAllowedMime && !hasAllowedExtension) {
         return NextResponse.json(
           { error: `Desteklenmeyen format: ${file.name}. Görsel, PDF, Word, Excel veya TXT yükleyin.` },
           { status: 400 }
@@ -47,8 +64,8 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         )
       }
-      const ext = path.extname(file.name) || '.jpg'
-      const name = `${randomUUID()}${ext}`
+      const safeExt = ext || '.jpg'
+      const name = `${randomUUID()}${safeExt}`
       const filePath = path.join(dir, name)
       const bytes = await file.arrayBuffer()
       await writeFile(filePath, Buffer.from(bytes))
