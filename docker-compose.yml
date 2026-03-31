@@ -14,6 +14,8 @@ services:
     restart: unless-stopped
     ports:
       - 3001:3001
+    volumes:
+      - ./public/uploads:/app/public/uploads
     networks:
       - bridge_network
 networks:
