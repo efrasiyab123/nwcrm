@@ -2,9 +2,12 @@ import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import Link from 'next/link'
 import { Button, Card, CardBody, Col, Row } from 'react-bootstrap'
 import type { Property } from '@prisma/client'
+import dynamic from 'next/dynamic'
 import PropertyDetailGallery from './PropertyDetailGallery'
 import PropertyDeleteButton from '../../components/PropertyDeleteButton'
 import PropertyFieldInspectionBand from './PropertyFieldInspectionBand'
+
+const PropertyDetailMap = dynamic(() => import('./PropertyDetailMap'), { ssr: false })
 
 type InspectionSummary = {
   id: string
@@ -18,7 +21,11 @@ type InspectionSummary = {
 } | null
 
 type Props = {
-  property: Property & { images: { id: string; url: string }[]; documents: { id: string; title: string; description: string | null; url: string }[] }
+  property: Property & {
+    images: { id: string; url: string }[]
+    documents: { id: string; title: string; description: string | null; url: string }[]
+    features: { id: string; name: string; isInternal: boolean }[]
+  }
   latestInspection?: InspectionSummary
   lienAlert?: { activeCount: number; remainingAmount: number; blockingCount: number }
 }
@@ -44,6 +51,7 @@ export default function PropertyDetailView({ property, latestInspection = null, 
   const location = [property.address, property.neighborhood, property.district, property.city]
     .filter(Boolean)
     .join(', ') || 'Konum girilmedi'
+  const hasCoordinates = property.latitude != null && property.longitude != null
   const priceStr =
     property.price != null
       ? `${Number(property.price).toLocaleString('tr-TR')} ${property.currency && property.currency !== 'USD' ? property.currency : 'TL'}`
@@ -55,33 +63,35 @@ export default function PropertyDetailView({ property, latestInspection = null, 
   const soldAtRaw = typeof extra.soldAt === 'string' ? extra.soldAt : null
   const soldAtText = soldAtRaw ? new Date(soldAtRaw).toLocaleString('tr-TR') : null
 
-  const detailItems: { label: string; value: unknown }[] = [
-    { label: 'İlan türü', value: typeLabel(property.type) },
-    { label: 'Gayrimenkul tipi', value: property.propertyType },
-    { label: 'Durum', value: property.status },
-    { label: 'Oda', value: property.bedrooms },
-    { label: 'Banyo', value: property.bathrooms },
-    { label: 'm² (Brüt)', value: property.sqftGross != null ? Math.round(property.sqftGross) : null },
-    { label: 'm² (Net)', value: property.sqftNet },
-    { label: 'Kat', value: property.floor },
-    { label: 'Toplam kat', value: property.totalFloors },
-    { label: 'Bina yaşı', value: property.buildingAge },
-    { label: 'Isıtma', value: property.heating },
-    { label: 'Cephe', value: property.facade },
-    { label: 'Ülke', value: property.country },
-    { label: 'İl', value: property.city },
-    { label: 'İlçe', value: property.district },
-    { label: 'Mahalle', value: property.neighborhood },
-    { label: 'Adres', value: property.address },
-    { label: 'Posta kodu', value: property.zipCode },
-    { label: 'Tapu durumu', value: property.deedStatus },
-    { label: 'Hukuki notlar', value: property.legalNotes },
-    { label: 'Komisyon oranı (%)', value: property.commissionRate },
-    { label: 'Komisyon tutarı', value: property.commissionAmount },
-    { label: 'Finansal not', value: property.financialNote },
-    { label: 'Malik adı', value: property.ownerName },
-    { label: 'Malik telefon', value: property.ownerPhone },
-    { label: 'Malik e-posta', value: property.ownerEmail },
+  const detailItems: { key: string; label: string; value: unknown }[] = [
+    { key: 'listingType', label: 'İlan türü', value: typeLabel(property.type) },
+    { key: 'propertyType', label: 'Gayrimenkul tipi', value: property.propertyType },
+    { key: 'status', label: 'Durum', value: property.status },
+    { key: 'bedrooms', label: 'Oda', value: property.bedrooms },
+    { key: 'bathrooms', label: 'Banyo', value: property.bathrooms },
+    { key: 'sqftGross', label: 'm² (Brüt)', value: property.sqftGross != null ? Math.round(property.sqftGross) : null },
+    { key: 'sqftNet', label: 'm² (Net)', value: property.sqftNet },
+    { key: 'floor', label: 'Kat', value: property.floor },
+    { key: 'totalFloors', label: 'Toplam kat', value: property.totalFloors },
+    { key: 'buildingAge', label: 'Bina yaşı', value: property.buildingAge },
+    { key: 'heating', label: 'Isıtma', value: property.heating },
+    { key: 'facade', label: 'Cephe', value: property.facade },
+    { key: 'country', label: 'Ülke', value: property.country },
+    { key: 'city', label: 'İl', value: property.city },
+    { key: 'district', label: 'İlçe', value: property.district },
+    { key: 'neighborhood', label: 'Mahalle', value: property.neighborhood },
+    { key: 'address', label: 'Adres', value: property.address },
+    { key: 'zipCode', label: 'Posta kodu', value: property.zipCode },
+    { key: 'latitude', label: 'Enlem', value: property.latitude },
+    { key: 'longitude', label: 'Boylam', value: property.longitude },
+    { key: 'deedStatus', label: 'Tapu durumu', value: property.deedStatus },
+    { key: 'legalNotes', label: 'Hukuki notlar', value: property.legalNotes },
+    { key: 'commissionRate', label: 'Komisyon oranı (%)', value: property.commissionRate },
+    { key: 'commissionAmount', label: 'Komisyon tutarı', value: property.commissionAmount },
+    { key: 'financialNote', label: 'Finansal not', value: property.financialNote },
+    { key: 'ownerName', label: 'Malik adı', value: property.ownerName },
+    { key: 'ownerPhone', label: 'Malik telefon', value: property.ownerPhone },
+    { key: 'ownerEmail', label: 'Malik e-posta', value: property.ownerEmail },
   ]
 
   const extraLabels: Record<string, string> = {
@@ -162,6 +172,11 @@ export default function PropertyDetailView({ property, latestInspection = null, 
     const t = String(value).trim()
     return t || null
   }
+
+  const isLinkLike = (key: string, value: string) =>
+    ['parcelLink', 'zoningLink', 'gmapsLink'].includes(key) ||
+    value.startsWith('http://') ||
+    value.startsWith('https://')
 
   return (
     <Col xl={9} lg={8}>
@@ -248,6 +263,31 @@ export default function PropertyDetailView({ property, latestInspection = null, 
               </Col>
             </Row>
           </div>
+          <Card className="mt-3">
+            <CardBody>
+              <h5 className="text-dark fw-medium mb-3">Konum Haritası</h5>
+              {hasCoordinates ? (
+                <>
+                  <PropertyDetailMap lat={Number(property.latitude)} lng={Number(property.longitude)} title={property.title} />
+                  <div className="d-flex gap-2 mt-3 flex-wrap">
+                    <a
+                      className="btn btn-sm btn-outline-primary"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      href={`https://www.google.com/maps?q=${property.latitude},${property.longitude}`}
+                    >
+                      Google Maps'te Aç
+                    </a>
+                    <span className="small text-muted align-self-center">
+                      Koordinat: {Number(property.latitude).toFixed(6)}, {Number(property.longitude).toFixed(6)}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div className="text-muted">Bu ilan için henüz koordinat seçilmemiş.</div>
+              )}
+            </CardBody>
+          </Card>
           {property.description && (
             <>
               <h5 className="text-dark fw-medium mt-4">Açıklama</h5>
@@ -264,7 +304,7 @@ export default function PropertyDetailView({ property, latestInspection = null, 
                   const v = formatDetailValue(item.value)
                   if (!v) return null
                   return (
-                    <Col md={6} lg={4} key={item.label}>
+                    <Col md={6} lg={4} key={item.key}>
                       <div className="border-bottom pb-1 mb-1">
                         <span className="text-muted small">{item.label}</span>
                         <div className="fw-medium">{v}</div>
@@ -281,7 +321,15 @@ export default function PropertyDetailView({ property, latestInspection = null, 
                     <Col md={6} lg={4} key={`extra-${key}`}>
                       <div className="border-bottom pb-1 mb-1">
                         <span className="text-muted small">{label}</span>
-                        <div className="fw-medium">{v}</div>
+                        {typeof v === 'string' && isLinkLike(key, v) ? (
+                          <div className="fw-medium">
+                            <a href={v} target="_blank" rel="noopener noreferrer" className="link-primary text-break">
+                              {v}
+                            </a>
+                          </div>
+                        ) : (
+                          <div className="fw-medium">{v}</div>
+                        )}
                       </div>
                     </Col>
                   )
@@ -289,6 +337,20 @@ export default function PropertyDetailView({ property, latestInspection = null, 
               </Row>
             </CardBody>
           </Card>
+          {property.features?.length ? (
+            <Card className="mt-3">
+              <CardBody>
+                <h5 className="text-dark fw-medium mb-3">Özellik Kayıtları</h5>
+                <div className="d-flex flex-wrap gap-2">
+                  {property.features.map((f) => (
+                    <span key={f.id} className={`badge ${f.isInternal ? 'bg-primary-subtle text-primary' : 'bg-success-subtle text-success'} border`}>
+                      {f.name}
+                    </span>
+                  ))}
+                </div>
+              </CardBody>
+            </Card>
+          ) : null}
           <Card className="mt-3">
             <CardBody>
               <h5 className="text-dark fw-medium mb-3">Özellikler</h5>
