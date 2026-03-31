@@ -36,6 +36,7 @@ export default function PropertyImageUpload({
   disabled,
 }: PropertyImageUploadProps) {
   const [uploading, setUploading] = useState(false)
+  const MAX_UPLOAD_SIZE = 25 * 1024 * 1024 // 25MB
 
   const handleDrop = async (acceptedFiles: File[]) => {
     if (!acceptedFiles.length || disabled) return
@@ -59,6 +60,21 @@ export default function PropertyImageUpload({
     } finally {
       setUploading(false)
     }
+  }
+
+  const handleDropRejected = (rejectedFiles: Array<{ file: File; errors: Array<{ code: string; message: string }> }>) => {
+    if (!rejectedFiles.length) return
+    const first = rejectedFiles[0]
+    const firstError = first.errors[0]
+    if (firstError?.code === 'file-too-large') {
+      toast.error(`"${first.file.name}" çok büyük. Maks 25MB yükleyebilirsiniz.`)
+      return
+    }
+    if (firstError?.code === 'file-invalid-type') {
+      toast.error(`"${first.file.name}" desteklenmeyen format. JPG, JPEG, PNG, GIF veya WEBP yükleyin.`)
+      return
+    }
+    toast.error(`"${first.file.name}" yüklenemedi: ${firstError?.message || 'Bilinmeyen hata'}`)
   }
 
   const remove = (filename: string) => {
@@ -120,7 +136,13 @@ export default function PropertyImageUpload({
           </Row>
         )}
         {!disabled && (
-          <Dropzone onDrop={handleDrop} maxSize={10 * 1024 * 1024} accept={{ 'image/*': ['.jpg', '.jpeg', '.png', '.gif', '.webp'] }} disabled={uploading}>
+          <Dropzone
+            onDrop={handleDrop}
+            onDropRejected={handleDropRejected}
+            maxSize={MAX_UPLOAD_SIZE}
+            accept={{ 'image/*': ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.jfif', '.avif'] }}
+            disabled={uploading}
+          >
             {({ getRootProps, getInputProps }) => (
               <div className="dropzone dropzone-custom py-5" {...getRootProps()}>
                 <input {...getInputProps()} />
@@ -128,7 +150,7 @@ export default function PropertyImageUpload({
                 <h3 className="mb-2">
                   {uploading ? 'Yükleniyor...' : 'Resimleri buraya bırakın veya tıklayıp seçin'}
                 </h3>
-                <span className="text-muted fs-13">(1600 x 1200 (4:3) önerilir. PNG, JPG ve GIF kabul edilir.)</span>
+                <span className="text-muted fs-13">(1600 x 1200 (4:3) önerilir. JPG/JPEG/PNG/GIF/WEBP/AVIF, maks 25MB.)</span>
               </div>
             )}
           </Dropzone>
