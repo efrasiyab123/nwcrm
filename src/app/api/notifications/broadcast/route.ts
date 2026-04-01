@@ -11,7 +11,9 @@ async function getSessionUser(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   const me = await getSessionUser(req)
-  if (!me.id || me.role !== 'Admin') return NextResponse.json({ error: 'Yetkisiz' }, { status: 403 })
+  const role = String(me.role || '').toLowerCase()
+  const isAdmin = role === 'admin' || role === 'superadmin'
+  if (!me.id || !isAdmin) return NextResponse.json({ error: 'Yetkisiz' }, { status: 403 })
 
   const items = await prisma.broadcastNotification.findMany({
     include: { createdByUser: { select: { id: true, email: true, firstName: true, lastName: true } } },
@@ -23,7 +25,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const me = await getSessionUser(req)
-  if (!me.id || me.role !== 'Admin') return NextResponse.json({ error: 'Yetkisiz' }, { status: 403 })
+  const role = String(me.role || '').toLowerCase()
+  const isAdmin = role === 'admin' || role === 'superadmin'
+  if (!me.id || !isAdmin) return NextResponse.json({ error: 'Yetkisiz' }, { status: 403 })
 
   const body = (await req.json().catch(() => ({}))) as {
     title?: string
