@@ -60,22 +60,38 @@ function badgeByStatus(s?: string) {
   return 'primary'
 }
 
-export default function RuhsatProjeView() {
+type ViewPreset = {
+  mode?: 'ONGOING' | 'PROGRESS' | 'LICENSE' | 'REGISTRY'
+  tab?: TabKey
+  contractType?: string
+  status?: string
+  power?: string
+  invoice?: string
+  scope?: string
+  dateField?: string
+}
+
+export default function RuhsatProjeView({ preset }: { preset?: ViewPreset }) {
+  const mode = preset?.mode || 'ONGOING'
+  const isOngoing = mode === 'ONGOING'
+  const isProgress = mode === 'PROGRESS'
+  const isLicense = mode === 'LICENSE'
+  const isRegistry = mode === 'REGISTRY'
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
-  const tab = (searchParams.get('tab') || 'ACTIVE').toUpperCase() as TabKey
+  const tab = (searchParams.get('tab') || preset?.tab || 'ACTIVE').toUpperCase() as TabKey
   const activeTab: TabKey = ['ACTIVE', 'MISSING', 'COMPLETED', 'ARCHIVE'].includes(tab) ? tab : 'ACTIVE'
   const q = searchParams.get('q') || ''
-  const contractType = searchParams.get('contractType') || ''
-  const status = searchParams.get('status') || ''
-  const power = searchParams.get('power') || ''
-  const invoice = searchParams.get('invoice') || ''
-  const scope = searchParams.get('scope') || ''
+  const contractType = searchParams.get('contractType') || preset?.contractType || ''
+  const status = searchParams.get('status') || preset?.status || ''
+  const power = searchParams.get('power') || preset?.power || ''
+  const invoice = searchParams.get('invoice') || preset?.invoice || ''
+  const scope = searchParams.get('scope') || preset?.scope || ''
   const from = searchParams.get('from') || ''
   const to = searchParams.get('to') || ''
-  const dateField = searchParams.get('dateField') || 'OPENED'
+  const dateField = searchParams.get('dateField') || preset?.dateField || 'OPENED'
   const offset = Math.max(0, Number(searchParams.get('offset') || 0))
   const limit = Math.min(100, Math.max(10, Number(searchParams.get('limit') || 25)))
 
@@ -361,13 +377,19 @@ export default function RuhsatProjeView() {
     if (k === 'month') return setUrl({ from: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10), dateField: 'OPENED' }, true)
   }
 
+  const descriptionText = isProgress
+    ? 'İLERLEME & ŞANTİYE — Sahadaki ilerleme, eksik belge ve timeline odaklı takip ekranı.'
+    : isLicense
+      ? 'RUHSAT & İSKAN — Sözleşme, vekalet, noter ve mali belge adımlarının ruhsat odaklı yönetim ekranı.'
+      : isRegistry
+        ? 'KAT İRTİFAKI & TESCİL — Tamamlanan veya tescile yaklaşan proje dosyalarının kapanış odaklı ekranı.'
+        : 'DEVAM EDEN PROJELER — Yapı ruhsatı öncesi kat karşılığı veya özel taahhüt inşaat projelerinde sözleşme, vekaletname ve mali belge bazında operasyon takibi.'
+
   return (
     <>
       <Card className="mb-3">
         <Card.Body>
-          <p className="small text-muted mb-3">
-            <strong>MÜTEAHHİT İŞLEMLERİ</strong> — Yapı ruhsatı öncesi kat karşılığı veya özel taahhüt inşaat projelerinde müteahhit süreçlerinin; sözleşme, vekaletname ve mali belge bazında takip edildiği yönetim ekranı.
-          </p>
+          <p className="small text-muted mb-3">{descriptionText}</p>
           <Row className="g-2 mb-3">
             <Col xs={6} md={2}><Card role="button" onClick={() => cardClick('active')} className="bg-light"><Card.Body className="py-2 px-3"><div className="small text-muted">Aktif Proje</div><div className="fw-bold">{summary?.aktifProje ?? 0}</div></Card.Body></Card></Col>
             <Col xs={6} md={2}><Card role="button" onClick={() => cardClick('waiting')} className="bg-light"><Card.Body className="py-2 px-3"><div className="small text-muted">Sözleşme Bekleyen</div><div className="fw-bold">{summary?.sozlesmeBekleyen ?? 0}</div></Card.Body></Card></Col>
@@ -382,7 +404,7 @@ export default function RuhsatProjeView() {
             <Button size="sm" variant={activeTab === 'MISSING' ? 'primary' : 'outline-primary'} onClick={() => setUrl({ tab: 'MISSING' }, true)}>Eksik Belgeler</Button>
             <Button size="sm" variant={activeTab === 'COMPLETED' ? 'primary' : 'outline-primary'} onClick={() => setUrl({ tab: 'COMPLETED' }, true)}>Tamamlanan</Button>
             <Button size="sm" variant={activeTab === 'ARCHIVE' ? 'primary' : 'outline-primary'} onClick={() => setUrl({ tab: 'ARCHIVE' }, true)}>Arşiv</Button>
-            <Button size="sm" className="ms-auto" onClick={() => setShowCreate(true)}>+ Yeni Proje Dosyası</Button>
+            {isOngoing && <Button size="sm" className="ms-auto" onClick={() => setShowCreate(true)}>+ Yeni Proje Dosyası</Button>}
           </div>
 
           <Row className="g-2 align-items-end">
@@ -431,10 +453,31 @@ export default function RuhsatProjeView() {
                           <td>{r.sorumlu}</td>
                           <td onClick={(e) => e.stopPropagation()}>
                             <div className="d-flex gap-1 flex-wrap">
-                              <Button size="sm" variant="outline-primary" onClick={() => { setSelectedId(r.id); setShowContract(true) }}>Düzenle</Button>
-                              <Button size="sm" variant="outline-secondary" onClick={() => { setSelectedId(r.id); setShowEvent(true) }}>Not</Button>
-                              <Button size="sm" variant="outline-warning" onClick={() => { setSelectedId(r.id); setShowVekalet(true) }}>Vekalet</Button>
-                              <Button size="sm" variant="outline-info" onClick={() => { setSelectedId(r.id); setShowInvoice(true) }}>Fatura</Button>
+                              {(isOngoing || isLicense || isRegistry) && (
+                                <Button size="sm" variant="outline-primary" onClick={() => { setSelectedId(r.id); setShowContract(true) }}>
+                                  Düzenle
+                                </Button>
+                              )}
+                              {(isOngoing || isProgress || isRegistry) && (
+                                <Button size="sm" variant="outline-secondary" onClick={() => { setSelectedId(r.id); setShowEvent(true) }}>
+                                  Not
+                                </Button>
+                              )}
+                              {(isOngoing || isLicense) && (
+                                <Button size="sm" variant="outline-warning" onClick={() => { setSelectedId(r.id); setShowVekalet(true) }}>
+                                  Vekalet
+                                </Button>
+                              )}
+                              {(isOngoing || isLicense) && (
+                                <Button size="sm" variant="outline-info" onClick={() => { setSelectedId(r.id); setShowInvoice(true) }}>
+                                  Fatura
+                                </Button>
+                              )}
+                              {(isProgress || isRegistry) && (
+                                <Button size="sm" variant="outline-success" onClick={() => { setSelectedId(r.id); setShowFinance(true) }}>
+                                  Finans
+                                </Button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -543,10 +586,36 @@ export default function RuhsatProjeView() {
                     <Card.Body className="py-2">
                       <div className="small text-muted mb-2">Hızlı Aksiyonlar</div>
                       <div className="d-grid gap-2">
-                        <Button size="sm" variant="outline-primary" onClick={() => setShowContract(true)}>Sözleşme Yükle/Güncelle</Button>
-                        <Button size="sm" variant="outline-warning" onClick={() => setShowVekalet(true)}>Vekalet Ekle</Button>
-                        <Button size="sm" variant="outline-info" onClick={() => setShowInvoice(true)}>Gider Pusulası / Arsa Faturası</Button>
-                        <Button size="sm" variant="outline-success" onClick={() => runAction('SET_STATUS', { status: 'COMPLETED' })}>Durumu Tamamlandı Yap</Button>
+                        {(isOngoing || isLicense || isRegistry) && (
+                          <Button size="sm" variant="outline-primary" onClick={() => setShowContract(true)}>
+                            Sözleşme Yükle/Güncelle
+                          </Button>
+                        )}
+                        {(isOngoing || isLicense) && (
+                          <Button size="sm" variant="outline-warning" onClick={() => setShowVekalet(true)}>
+                            Vekalet Ekle
+                          </Button>
+                        )}
+                        {(isOngoing || isLicense) && (
+                          <Button size="sm" variant="outline-info" onClick={() => setShowInvoice(true)}>
+                            Gider Pusulası / Arsa Faturası
+                          </Button>
+                        )}
+                        {(isOngoing || isProgress || isRegistry) && (
+                          <Button size="sm" variant="outline-secondary" onClick={() => setShowEvent(true)}>
+                            Timeline Notu Ekle
+                          </Button>
+                        )}
+                        {(isOngoing || isProgress || isRegistry) && (
+                          <Button size="sm" variant="outline-dark" onClick={() => setShowFinance(true)}>
+                            Finans / Paylaşım Düzenle
+                          </Button>
+                        )}
+                        {(isOngoing || isRegistry) && (
+                          <Button size="sm" variant="outline-success" onClick={() => runAction('SET_STATUS', { status: 'COMPLETED' })}>
+                            Durumu Tamamlandı Yap
+                          </Button>
+                        )}
                       </div>
                     </Card.Body>
                   </Card>

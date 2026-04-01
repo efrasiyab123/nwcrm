@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { logPersonnelAction } from '@/lib/personnel-action-log'
 
 export async function GET(
   _req: NextRequest,
@@ -90,6 +91,14 @@ export async function PATCH(
       },
     })
 
+    await logPersonnelAction(req, {
+      action: 'CUSTOMER_UPDATED',
+      entityType: 'CUSTOMER',
+      entityId: customer.id,
+      entityLabel: customer.adSoyad,
+      payload: { tip: customer.tip, telefon: customer.telefon, email: customer.email, durum: customer.durum },
+    })
+
     return NextResponse.json({ success: true, customer })
   } catch (error) {
     console.error('Update customer error:', error)
@@ -98,12 +107,19 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params
+    const existing = await prisma.customer.findUnique({ where: { id }, select: { id: true, adSoyad: true } })
     await prisma.customer.delete({ where: { id } })
+    await logPersonnelAction(req, {
+      action: 'CUSTOMER_DELETED',
+      entityType: 'CUSTOMER',
+      entityId: id,
+      entityLabel: existing?.adSoyad || id,
+    })
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Delete customer error:', error)

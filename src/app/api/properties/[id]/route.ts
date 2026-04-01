@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { logPersonnelAction } from '@/lib/personnel-action-log'
 
 function normalizeUploadRef(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -130,6 +131,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       where: { id },
       include: { images: true, documents: true, features: true },
     })
+    await logPersonnelAction(req, {
+      action: 'PROPERTY_UPDATED',
+      entityType: 'PROPERTY',
+      entityId: id,
+      entityLabel: updated?.title || property.title,
+      payload: { status: updated?.status || property.status },
+    })
     return NextResponse.json(updated ?? property)
   } catch (error) {
     console.error('Update property error:', error)
@@ -137,15 +145,22 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    await prisma.property.update({
+    const updated = await prisma.property.update({
       where: { id },
       data: {
         deletedAt: new Date(),
         status: 'Deleted',
       },
+    })
+    await logPersonnelAction(req, {
+      action: 'PROPERTY_SOFT_DELETED',
+      entityType: 'PROPERTY',
+      entityId: id,
+      entityLabel: updated.title,
+      payload: { status: 'Deleted' },
     })
     return NextResponse.json({ success: true })
   } catch (error) {
@@ -172,15 +187,28 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         where: { id },
         data: { deletedAt: null, status: 'Active' },
       })
+      await logPersonnelAction(req, {
+        action: 'PROPERTY_RESTORED',
+        entityType: 'PROPERTY',
+        entityId: id,
+        entityLabel: restored.title,
+      })
       return NextResponse.json({ success: true, property: restored })
     }
 
     if (body.action === 'hard_delete') {
+      const existing = await prisma.property.findUnique({ where: { id }, select: { id: true, title: true } })
       await prisma.$transaction(async (tx) => {
         await tx.propertyImage.deleteMany({ where: { propertyId: id } })
         await tx.propertyDocument.deleteMany({ where: { propertyId: id } })
         await tx.propertyFeature.deleteMany({ where: { propertyId: id } })
         await tx.property.delete({ where: { id } })
+      })
+      await logPersonnelAction(req, {
+        action: 'PROPERTY_HARD_DELETED',
+        entityType: 'PROPERTY',
+        entityId: id,
+        entityLabel: existing?.title || id,
       })
       return NextResponse.json({ success: true })
     }
@@ -239,6 +267,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       }
 
       return property
+    })
+
+    await logPersonnelAction(req, {
+      action: 'PROPERTY_ARCHIVED',
+      entityType: 'PROPERTY',
+      entityId: id,
+      entityLabel: updated.title,
+      payload: { archiveReason, soldTo: soldTo || null },
     })
 
     return NextResponse.json({ success: true, property: updated })

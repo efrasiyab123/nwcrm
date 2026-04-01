@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { logPersonnelAction } from '@/lib/personnel-action-log'
 
 function normalizeUploadRef(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -120,6 +121,14 @@ export async function POST(req: NextRequest) {
         data: urls.map((url: string) => ({ propertyId: property.id, url })),
       })
     }
+
+    await logPersonnelAction(req, {
+      action: 'PROPERTY_CREATED',
+      entityType: 'PROPERTY',
+      entityId: property.id,
+      entityLabel: property.title,
+      payload: { city: property.city, district: property.district, type: property.type, status: property.status },
+    })
 
     return NextResponse.json({ success: true, property }, { status: 201 })
   } catch (error) {

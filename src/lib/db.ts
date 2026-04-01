@@ -24,7 +24,11 @@ const stale =
   !(globalForPrisma.prisma as unknown as Record<string, unknown>).leaseContract ||
   !(globalForPrisma.prisma as unknown as Record<string, unknown>).notaryProcess ||
   !(globalForPrisma.prisma as unknown as Record<string, unknown>).enforcementLien ||
-  !(globalForPrisma.prisma as unknown as Record<string, unknown>).contractorProject
+  !(globalForPrisma.prisma as unknown as Record<string, unknown>).contractorProject ||
+  !(globalForPrisma.prisma as unknown as Record<string, unknown>).customerPortalPackage ||
+  !(globalForPrisma.prisma as unknown as Record<string, unknown>).personnelActionLog ||
+  !(globalForPrisma.prisma as unknown as Record<string, unknown>).supplierDispatch ||
+  !(globalForPrisma.prisma as unknown as Record<string, unknown>).broadcastNotification
 const prismaClient = stale ? createPrismaClient() : (globalForPrisma.prisma as PrismaClient)
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prismaClient

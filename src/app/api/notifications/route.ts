@@ -13,6 +13,8 @@ export async function GET(req: NextRequest) {
   try {
     const userId = await getCurrentUserId(req)
     if (!userId) return NextResponse.json({ items: [] })
+    const me = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, firstName: true, lastName: true, email: true } })
+    if (!me) return NextResponse.json({ items: [] })
 
     const incoming = (await listIncomingMessages(userId)).slice(0, 5)
     const senderIds = Array.from(new Set(incoming.map((m) => m.fromUserId)))
@@ -57,7 +59,46 @@ export async function GET(req: NextRequest) {
         : []),
     ]
 
-    const items = [...messageItems, ...reminderItems]
+    const broadcastWhere = {
+      OR: [
+        { targetType: 'ALL' as const },
+        { targetType: 'GROUPS' as const, targetRoles: { array_contains: [me.role] } },
+        { targetType: 'USERS' as const, targetUserIds: { array_contains: [me.id] } },
+      ],
+    }
+
+    const [broadcasts, receipts] = await Promise.all([
+      prisma.broadcastNotification.findMany({
+        where: broadcastWhere,
+        include: { createdByUser: { select: { firstName: true, lastName: true, email: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+      }),
+      prisma.notificationReadReceipt.findMany({
+        where: { userId },
+        select: { notificationId: true },
+      }),
+    ])
+    const readSet = new Set(receipts.map((r) => r.notificationId))
+    const broadcastItems = broadcasts.map((b) => {
+      const from =
+        b.createdByUser
+          ? [b.createdByUser.firstName, b.createdByUser.lastName].filter(Boolean).join(' ') || b.createdByUser.email
+          : 'Yonetim'
+      return {
+        id: b.id,
+        type: 'broadcast',
+        from,
+        title: b.title,
+        content: b.message.length > 90 ? `${b.message.slice(0, 90)}...` : b.message,
+        fullMessage: b.message,
+        icon: null,
+        createdAt: b.createdAt.toISOString(),
+        isRead: readSet.has(b.id),
+      }
+    })
+
+    const items = [...broadcastItems, ...messageItems, ...reminderItems]
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, 12)
 

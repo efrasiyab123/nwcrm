@@ -1,13 +1,17 @@
  'use client'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import SimplebarReactClient from '@/components/wrappers/SimplebarReactClient'
-import Image from 'next/image'
 import Link from 'next/link'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Col, Dropdown, DropdownItem, DropdownMenu, DropdownToggle, Row } from 'react-bootstrap'
 import AppAvatar from '@/components/ui/AppAvatar'
+import { toast } from 'react-toastify'
 
 type NotificationItemType = {
+  id?: string
+  title?: string
+  isRead?: boolean
+  type?: string
   from: string
   content: string
   icon: string | null
@@ -35,36 +39,47 @@ const NotificationItem = ({ from, content, icon }: NotificationItemType) => {
   )
 }
 
-const STORAGE_KEY = 'topbar.notifications.read'
-
 const Notifications = () => {
   const [notificationList, setNotificationList] = useState<NotificationItemType[]>([])
-  const [readIds, setReadIds] = useState<number[]>([])
+  const seenPopupIds = useRef<Set<string>>(new Set())
 
-  useEffect(() => {
+  const fetchNotifications = async () => {
     fetch('/api/notifications', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((d: { items?: NotificationItemType[] }) => setNotificationList(Array.isArray(d.items) ? d.items : []))
+      .then((d: { items?: NotificationItemType[] }) => {
+        const items = Array.isArray(d.items) ? d.items : []
+        setNotificationList(items)
+        items
+          .filter((x) => x.type === 'broadcast' && !x.isRead && x.id)
+          .forEach((x) => {
+            const id = String(x.id)
+            if (!seenPopupIds.current.has(id)) {
+              seenPopupIds.current.add(id)
+              toast.info(x.title ? `${x.title}: ${x.content}` : x.content)
+            }
+          })
+      })
       .catch(() => setNotificationList([]))
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY)
-      const parsed = raw ? (JSON.parse(raw) as number[]) : []
-      setReadIds(Array.isArray(parsed) ? parsed : [])
-    } catch {
-      setReadIds([])
-    }
+  }
+
+  useEffect(() => {
+    fetchNotifications()
+    const timer = window.setInterval(fetchNotifications, 20000)
+    return () => window.clearInterval(timer)
   }, [])
 
-  const unreadCount = Math.max(0, notificationList.length - readIds.length)
+  const unreadCount = useMemo(() => notificationList.filter((x) => x.isRead === false).length, [notificationList])
 
-  const clearAll = () => {
-    const ids = notificationList.map((_, i) => i)
-    setReadIds(ids)
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(ids))
-    } catch {
-      // no-op
+  const clearAll = async () => {
+    const unreadIds = notificationList.filter((x) => x.isRead === false && x.id).map((x) => String(x.id))
+    if (unreadIds.length > 0) {
+      await fetch('/api/notifications/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: unreadIds }),
+      }).catch(() => undefined)
     }
+    fetchNotifications()
   }
   return (
     <Dropdown className="topbar-item ">
@@ -99,7 +114,7 @@ const Notifications = () => {
         </div>
         <SimplebarReactClient style={{ maxHeight: 280 }}>
           {notificationList.map((notification, idx) => (
-            <NotificationItem key={idx} {...notification} />
+            <NotificationItem key={notification.id || idx} {...notification} />
           ))}
         </SimplebarReactClient>
         <div className="text-center py-3">

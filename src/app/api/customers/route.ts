@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { logPersonnelAction } from '@/lib/personnel-action-log'
 
 export async function GET(req: NextRequest) {
   try {
@@ -81,6 +82,14 @@ export async function POST(req: NextRequest) {
         talepler: Array.isArray(talepler) ? talepler : null,
         timeline: Array.isArray(timeline) ? timeline : null,
       },
+    })
+
+    await logPersonnelAction(req, {
+      action: 'CUSTOMER_CREATED',
+      entityType: 'CUSTOMER',
+      entityId: customer.id,
+      entityLabel: customer.adSoyad,
+      payload: { tip: customer.tip, telefon: customer.telefon, email: customer.email },
     })
 
     return NextResponse.json({ success: true, customer }, { status: 201 })

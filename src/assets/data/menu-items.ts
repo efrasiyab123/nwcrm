@@ -1,38 +1,6 @@
 import { MenuItemType } from '@/types/menu'
 
-const COMING_SOON_URLS = new Set<string>([
-  '/panel/hizli-mesajlar',
-  '/panel/crm/uyelik-onay',
-  '/panel/crm/musteri-panel-ayar',
-  '/panel/proje/devam-eden',
-  '/panel/proje/ilerleme',
-  '/panel/proje/ruhsat',
-  '/panel/proje/tescil',
-  '/panel/ruhsat/yapi',
-  '/panel/ruhsat/iskan',
-  '/panel/ruhsat/enerji-kimlik',
-  '/panel/ruhsat/kat-irtifak',
-  '/panel/personel/tedarikciler',
-  '/panel/personel/logs',
-  '/panel/personel/onay-bekleyenler',
-])
-
-function applyComingSoon(items: MenuItemType[]): MenuItemType[] {
-  return items.map((item) => {
-    const children = item.children ? applyComingSoon(item.children) : undefined
-    if (item.url && COMING_SOON_URLS.has(item.url)) {
-      return {
-        ...item,
-        isDisabled: true,
-        badge: { variant: 'warning', text: 'Yakında' },
-        children,
-      }
-    }
-    return { ...item, children }
-  })
-}
-
-export const MENU_ITEMS: MenuItemType[] = applyComingSoon([
+export const MENU_ITEMS: MenuItemType[] = [
   // =========================================================
   // ÜST KISAYOLLAR
   // =========================================================
@@ -575,12 +543,6 @@ export const MENU_ITEMS: MenuItemType[] = applyComingSoon([
         parentKey: 'staff-customer',
       },
       {
-        key: 'pending-approvals',
-        label: 'Onay Bekleyenler',
-        url: '/panel/personel/onay-bekleyenler', // onay_bekleyenler.php
-        parentKey: 'staff-customer',
-      },
-      {
         key: 'user-permissions',
         label: 'Personel Yetki',
         url: '/panel/personel/kullanicilar', // kullanicilar.php
@@ -607,4 +569,4 @@ export const MENU_ITEMS: MenuItemType[] = applyComingSoon([
     ],
   },
 
-])
+]

@@ -18,36 +18,91 @@ model User {
   birthDate    DateTime?
   avatar       String?
   role         String    @default("User")
-  iban         String?   // Personel hakediş banka ödemesi
+  iban         String? // Personel hakediş banka ödemesi
   isActive     Boolean   @default(true) // Pasif personel için ödeme engellenir
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  personnelExpenses   PersonnelExpense[]
-  closingRecordPersons ClosingRecordPerson[]
-  commissionItems     CommissionItem[]
-  payrollSummaries    PayrollSummary[]
-  hakedisApprovals    HakedisApproval[]
-  hakedisPayments     CashTransaction[] @relation("HakedisPayment")
+  personnelExpenses                PersonnelExpense[]
+  closingRecordPersons             ClosingRecordPerson[]
+  commissionItems                  CommissionItem[]
+  payrollSummaries                 PayrollSummary[]
+  hakedisApprovals                 HakedisApproval[]
+  hakedisPayments                  CashTransaction[]         @relation("HakedisPayment")
   privateValuationRequestsAssigned PrivateValuationRequest[]
-  attributeChangesAssigned PropertyAttributeChange[]
-  inheritancesAssigned    Inheritance[]
-  cadastreProcessesAssigned CadastreProcess[]
-  leaseContractsAssigned   LeaseContract[]
-  notaryProcessesAssigned  NotaryProcess[]
+  attributeChangesAssigned         PropertyAttributeChange[]
+  inheritancesAssigned             Inheritance[]
+  cadastreProcessesAssigned        CadastreProcess[]
+  leaseContractsAssigned           LeaseContract[]
+  notaryProcessesAssigned          NotaryProcess[]
+  personnelActionLogs              PersonnelActionLog[]
+  createdNotifications             BroadcastNotification[] @relation("BroadcastCreatedBy")
+  notificationReadReceipts         NotificationReadReceipt[]
+}
+
+model PersonnelActionLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userEmail   String?
+  userName    String?
+  action      String
+  entityType  String
+  entityId    String?
+  entityLabel String?
+  payload     Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([entityType, createdAt])
+  @@index([action])
+}
+
+model BroadcastNotification {
+  id              String   @id @default(cuid())
+  title           String
+  message         String
+  channel         String   @default("office")
+  targetType      String   @default("ALL") // ALL, GROUPS, USERS
+  targetRoles     Json?
+  targetUserIds   Json?
+  createdByUserId String?
+  createdByUser   User?    @relation("BroadcastCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+
+  readReceipts    NotificationReadReceipt[]
+
+  @@index([createdAt])
+  @@index([createdByUserId, createdAt])
+  @@index([targetType])
+}
+
+model NotificationReadReceipt {
+  id             String   @id @default(cuid())
+  notificationId String
+  notification   BroadcastNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt         DateTime @default(now())
+
+  @@unique([notificationId, userId])
+  @@index([userId, readAt])
 }
 
 model Property {
-  id          String   @id @default(cuid())
-  title       String
-  description String?
-  type        String // e.g., Sale, Rent
+  id           String  @id @default(cuid())
+  title        String
+  description  String?
+  type         String // e.g., Sale, Rent
   propertyType String // e.g., Apartment, Villa
-  status      String // e.g., Active, Passive
+  status       String // e.g., Active, Passive
 
   bedrooms  Int?
   bathrooms Int?
-  
+
   // General Info
   sqftGross   Float?
   sqftNet     Float?
@@ -69,19 +124,19 @@ model Property {
   longitude    Float?
 
   // Media
-  mainimage    String?
-  images       PropertyImage[]
+  mainimage String?
+  images    PropertyImage[]
 
   // Owner & Legal
-  ownerName    String?
-  ownerPhone   String?
-  ownerEmail   String?
-  deedStatus   String?
-  legalNotes   String?
-  
+  ownerName  String?
+  ownerPhone String?
+  ownerEmail String?
+  deedStatus String?
+  legalNotes String?
+
   // Financial
   price            Float?
-  currency         String   @default("USD")
+  currency         String  @default("USD")
   commissionRate   Float?
   commissionAmount Float?
   financialNote    String?
@@ -99,48 +154,50 @@ model Property {
   companyId String?
   deletedAt DateTime?
 
-  afterSalesSupports AfterSalesSupport[]
-  fieldInspections  FieldInspection[]
-  closingRecords    ClosingRecord[]
-  vergiBeyanlar     VergiBeyan[]
-  kiraGeliriBeyanlari KiraGeliriBeyan[]
-  degerArtisHesaplamalari DegerArtisHesaplama[]
-  propertySales     PropertySale[]
-  propertyValuations PropertyValuation[]
+  afterSalesSupports       AfterSalesSupport[]
+  fieldInspections         FieldInspection[]
+  closingRecords           ClosingRecord[]
+  vergiBeyanlar            VergiBeyan[]
+  kiraGeliriBeyanlari      KiraGeliriBeyan[]
+  degerArtisHesaplamalari  DegerArtisHesaplama[]
+  propertySales            PropertySale[]
+  propertyValuations       PropertyValuation[]
   privateValuationRequests PrivateValuationRequest[]
-  tapuTransactions  TapuTransaction[]
-  attributeChanges  PropertyAttributeChange[]
-  inheritances      Inheritance[]
-  cadastreProcesses CadastreProcess[]
-  leaseContracts    LeaseContract[]
-  leaseTrackings    LeaseTracking[]
-  notaryProcesses   NotaryProcess[]
-  enforcementLiens  EnforcementLien[]
-  contractorProjects ContractorProject[]
-  smartMatches      SmartMatch[]
+  tapuTransactions         TapuTransaction[]
+  attributeChanges         PropertyAttributeChange[]
+  inheritances             Inheritance[]
+  cadastreProcesses        CadastreProcess[]
+  leaseContracts           LeaseContract[]
+  leaseTrackings           LeaseTracking[]
+  notaryProcesses          NotaryProcess[]
+  enforcementLiens         EnforcementLien[]
+  contractorProjects       ContractorProject[]
+  smartMatches             SmartMatch[]
+  customerPortalAccesses   CustomerPropertyAccess[]
+  supplierDispatches       SupplierDispatch[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 model SmartMatch {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   customerId     String
-  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customer       Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
   propertyId     String
-  property       Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  property       Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   talepId        String
   score          Int
   scoreBreakdown Json?
-  status         String   @default("SUGGESTED") // SUGGESTED, ASSIGNED, REJECTED, NOTIFIED
+  status         String    @default("SUGGESTED") // SUGGESTED, ASSIGNED, REJECTED, NOTIFIED
   assignedBy     String?
   assignedAt     DateTime?
   notifiedAt     DateTime?
   reminderAt     DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  actions        SmartMatchActionLog[]
+  actions SmartMatchActionLog[]
 
   @@unique([customerId, propertyId, talepId])
   @@index([status, score])
@@ -149,44 +206,44 @@ model SmartMatch {
 }
 
 model SmartMatchActionLog {
-  id           String    @id @default(cuid())
+  id           String     @id @default(cuid())
   smartMatchId String
   smartMatch   SmartMatch @relation(fields: [smartMatchId], references: [id], onDelete: Cascade)
   action       String
   actorUserId  String?
   note         String?
   payload      Json?
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime   @default(now())
 
   @@index([smartMatchId, createdAt])
 }
 
 // --- Taşınmaz Değerleme (Banka Ekspertiz) ---
 model PropertyValuation {
-  id                   String   @id @default(cuid())
-  propertyId           String
-  property             Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  bankName             String
-  valuationCompany     String?
-  reportNo             String?
-  reportDate           DateTime
-  expiryDate           DateTime?
-  valuationAmount      Decimal  @db.Decimal(14, 2)
-  currency             String   @default("TRY")
-  exchangeRate         Decimal? @db.Decimal(18, 6)
-  valuationAmountTry    Decimal? @db.Decimal(14, 2)
-  vatIncluded          Boolean  @default(true)
-  suggestedLoanAmount  Decimal? @db.Decimal(14, 2)
-  ltvRatio             Decimal? @db.Decimal(5, 2)
-  grossArea            Float?
-  netArea              Float?
-  valuationMethod      String?  // emsal, gelir indirgeme, maliyet
-  riskNote             String?
-  riskScore            Int?     // 1-10 veya benzeri
-  description          String?
-  status               String   @default("TASLAK") // TASLAK, ONAYLANDI, GECERLI, SURESI_DOLDU
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id                  String    @id @default(cuid())
+  propertyId          String
+  property            Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  bankName            String
+  valuationCompany    String?
+  reportNo            String?
+  reportDate          DateTime
+  expiryDate          DateTime?
+  valuationAmount     Decimal   @db.Decimal(14, 2)
+  currency            String    @default("TRY")
+  exchangeRate        Decimal?  @db.Decimal(18, 6)
+  valuationAmountTry  Decimal?  @db.Decimal(14, 2)
+  vatIncluded         Boolean   @default(true)
+  suggestedLoanAmount Decimal?  @db.Decimal(14, 2)
+  ltvRatio            Decimal?  @db.Decimal(5, 2)
+  grossArea           Float?
+  netArea             Float?
+  valuationMethod     String? // emsal, gelir indirgeme, maliyet
+  riskNote            String?
+  riskScore           Int? // 1-10 veya benzeri
+  description         String?
+  status              String    @default("TASLAK") // TASLAK, ONAYLANDI, GECERLI, SURESI_DOLDU
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   documents PropertyValuationDocument[]
 
@@ -197,73 +254,73 @@ model PropertyValuation {
 }
 
 model PropertyValuationDocument {
-  id                String   @id @default(cuid())
-  valuationId       String
-  valuation         PropertyValuation @relation(fields: [valuationId], references: [id], onDelete: Cascade)
-  fileName          String   // stored name on disk
-  originalFileName  String
-  filePath          String
-  fileSize          Int
-  mimeType          String   @default("application/pdf")
-  uploadedById      String?
-  uploadedAt        DateTime @default(now())
-  versionNumber     Int      @default(1)
-  isActiveVersion   Boolean  @default(true)
+  id               String            @id @default(cuid())
+  valuationId      String
+  valuation        PropertyValuation @relation(fields: [valuationId], references: [id], onDelete: Cascade)
+  fileName         String // stored name on disk
+  originalFileName String
+  filePath         String
+  fileSize         Int
+  mimeType         String            @default("application/pdf")
+  uploadedById     String?
+  uploadedAt       DateTime          @default(now())
+  versionNumber    Int               @default(1)
+  isActiveVersion  Boolean           @default(true)
 
   @@index([valuationId])
 }
 
 // --- Özel Taşınmaz Değerleme Talep (Banka'dan ayrı) ---
 model PrivateValuationRequest {
-  id                  String   @id @default(cuid())
-  propertyId          String
-  property            Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  requestedByType     String   @default("CARI") // CARI, CUSTOMER, MALIK
-  cashCariId          String?  // Talep eden (Cari seçildiyse)
-  cashCari            CashCari? @relation(fields: [cashCariId], references: [id], onDelete: SetNull)
-  customerId          String?  // Talep eden (Müşteri veya Malik seçildiyse)
-  customer            Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  malikAdi            String?  // Malik serbest metin (listede yoksa)
-  requestDate         DateTime
-  channel             String   @default("yuz_yuze") // telefon, whatsapp, yuz_yuze, web
-  purpose             String   @default("satis_fiyat") // satis_fiyat, yatirim, kredi_on, ortaklik_devir, diger
-  priority            String   @default("normal") // normal, acil
-  deadline            DateTime?
-  notes               String?
-  assignedUserId      String?
-  assignedUser        User?    @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
-  status              String   @default("DRAFT") // DRAFT, REQUESTED, ASSIGNED, IN_PROGRESS, WAITING_INFO, COMPLETED, REPORT_READY, DELIVERED, CANCELLED
-  paymentStatus       String   @default("PAYMENT_PENDING") // PAYMENT_NOT_REQUIRED, PAYMENT_PENDING, INVOICED, PAID
-  checklistTapu       Boolean  @default(false)
-  checklistFotograf   Boolean  @default(false)
-  checklistKonum      Boolean  @default(false)
-  checklistEmsal      Boolean  @default(false)
-  region              String?
-  emsalList           Json?    // [{ address, sqm, totalPrice, unitPrice, note }]
-  avgUnitPrice        Decimal? @db.Decimal(14, 2)
-  locationScore       Int?
-  buildingAgeScore    Int?
-  transportScore      Int?
-  riskScore           Int?
-  totalScore          Int?     // 0-100
-  suggestedSaleMin    Decimal? @db.Decimal(14, 2)
-  suggestedSaleMax    Decimal? @db.Decimal(14, 2)
-  valuationAmount     Decimal? @db.Decimal(14, 2)
-  valuationCurrency   String   @default("TRY")
-  valuationReason     String?
-  preparedBy          String?
-  approvedBy         String?
-  serviceFee          Decimal? @db.Decimal(14, 2)
-  vatRate             Decimal? @db.Decimal(5, 2)
-  vatIncluded         Boolean  @default(true)
-  totalFee            Decimal? @db.Decimal(14, 2)
-  invoiceRequired     Boolean  @default(false)
-  paymentMethod       String?  // nakit, havale
-  invoiceId           String?
-  receiptId           String?
-  deliveredAt         DateTime?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                String    @id @default(cuid())
+  propertyId        String
+  property          Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  requestedByType   String    @default("CARI") // CARI, CUSTOMER, MALIK
+  cashCariId        String? // Talep eden (Cari seçildiyse)
+  cashCari          CashCari? @relation(fields: [cashCariId], references: [id], onDelete: SetNull)
+  customerId        String? // Talep eden (Müşteri veya Malik seçildiyse)
+  customer          Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  malikAdi          String? // Malik serbest metin (listede yoksa)
+  requestDate       DateTime
+  channel           String    @default("yuz_yuze") // telefon, whatsapp, yuz_yuze, web
+  purpose           String    @default("satis_fiyat") // satis_fiyat, yatirim, kredi_on, ortaklik_devir, diger
+  priority          String    @default("normal") // normal, acil
+  deadline          DateTime?
+  notes             String?
+  assignedUserId    String?
+  assignedUser      User?     @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
+  status            String    @default("DRAFT") // DRAFT, REQUESTED, ASSIGNED, IN_PROGRESS, WAITING_INFO, COMPLETED, REPORT_READY, DELIVERED, CANCELLED
+  paymentStatus     String    @default("PAYMENT_PENDING") // PAYMENT_NOT_REQUIRED, PAYMENT_PENDING, INVOICED, PAID
+  checklistTapu     Boolean   @default(false)
+  checklistFotograf Boolean   @default(false)
+  checklistKonum    Boolean   @default(false)
+  checklistEmsal    Boolean   @default(false)
+  region            String?
+  emsalList         Json? // [{ address, sqm, totalPrice, unitPrice, note }]
+  avgUnitPrice      Decimal?  @db.Decimal(14, 2)
+  locationScore     Int?
+  buildingAgeScore  Int?
+  transportScore    Int?
+  riskScore         Int?
+  totalScore        Int? // 0-100
+  suggestedSaleMin  Decimal?  @db.Decimal(14, 2)
+  suggestedSaleMax  Decimal?  @db.Decimal(14, 2)
+  valuationAmount   Decimal?  @db.Decimal(14, 2)
+  valuationCurrency String    @default("TRY")
+  valuationReason   String?
+  preparedBy        String?
+  approvedBy        String?
+  serviceFee        Decimal?  @db.Decimal(14, 2)
+  vatRate           Decimal?  @db.Decimal(5, 2)
+  vatIncluded       Boolean   @default(true)
+  totalFee          Decimal?  @db.Decimal(14, 2)
+  invoiceRequired   Boolean   @default(false)
+  paymentMethod     String? // nakit, havale
+  invoiceId         String?
+  receiptId         String?
+  deliveredAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   documents PrivateValuationDocument[]
 
@@ -277,18 +334,18 @@ model PrivateValuationRequest {
 }
 
 model PrivateValuationDocument {
-  id                String   @id @default(cuid())
-  requestId         String
-  request           PrivateValuationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
-  fileName          String
-  originalFileName  String
-  filePath          String
-  fileSize          Int
-  mimeType          String   @default("application/pdf")
-  uploadedById      String?
-  uploadedAt        DateTime @default(now())
-  versionNumber     Int      @default(1)
-  isActiveVersion   Boolean  @default(true)
+  id               String                  @id @default(cuid())
+  requestId        String
+  request          PrivateValuationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fileName         String
+  originalFileName String
+  filePath         String
+  fileSize         Int
+  mimeType         String                  @default("application/pdf")
+  uploadedById     String?
+  uploadedAt       DateTime                @default(now())
+  versionNumber    Int                     @default(1)
+  isActiveVersion  Boolean                 @default(true)
 
   @@index([requestId])
 }
@@ -308,42 +365,42 @@ model Bank {
 }
 
 model TapuTransaction {
-  id               String    @id @default(cuid())
-  propertyId       String
-  property         Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  transactionType  String    // ALIS, SATIS, DEVIR
-  status           String    @default("DRAFT") // DRAFT, DOCS_PENDING, APPOINTMENT_SET, UNDER_REVIEW, READY_FOR_TRANSFER, TRANSFER_COMPLETED, CANCELLED
-  malikCariId      String?   // Satıcı (cari seçilmişse)
-  malikCari        CashCari? @relation("TapuMalik", fields: [malikCariId], references: [id], onDelete: SetNull)
-  malikCustomerId  String?   // Satıcı (malik - Customer tip=Malik)
-  malikCustomer    Customer? @relation("TapuMalikCustomer", fields: [malikCustomerId], references: [id], onDelete: SetNull)
-  musteriCariId    String?   // Alıcı (cari seçilmişse)
-  musteriCari      CashCari? @relation("TapuMusteri", fields: [musteriCariId], references: [id], onDelete: SetNull)
-  musteriCustomerId String?  // Alıcı (müşteri - Customer)
-  musteriCustomer  Customer? @relation("TapuMusteriCustomer", fields: [musteriCustomerId], references: [id], onDelete: SetNull)
-  vekilCariId      String?
-  vekilCari        CashCari? @relation("TapuVekil", fields: [vekilCariId], references: [id], onDelete: SetNull)
-  bankId           String?
-  bank             Bank?     @relation(fields: [bankId], references: [id], onDelete: SetNull)
-  krediDurumu      String?   @default("NONE") // NONE, PRE_APPROVED, APPROVED, REJECTED
-  krediTutari      Decimal?  @db.Decimal(14, 2)
-  krediDosyaNo     String?
-  islemTarihi      DateTime
-  randevuTarihi    DateTime?
-  tapuIl           String?
-  tapuIlce         String?
-  tapuMudurluk     String?
-  notes            String?
-  islemBedeli      Decimal?  @db.Decimal(14, 2)
-  currency         String    @default("TRY")
-  odemeTipi        String?   // pesin, taksit
-  kapora           Decimal?  @db.Decimal(14, 2)
-  tapuHarci        Decimal?  @db.Decimal(14, 2)
-  masraflar        Decimal?  @db.Decimal(14, 2)
-  komisyon         Decimal?  @db.Decimal(14, 2)
-  propertySaleId   String?   // Satış faturası ile bağlantı
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id                String    @id @default(cuid())
+  propertyId        String
+  property          Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  transactionType   String // ALIS, SATIS, DEVIR
+  status            String    @default("DRAFT") // DRAFT, DOCS_PENDING, APPOINTMENT_SET, UNDER_REVIEW, READY_FOR_TRANSFER, TRANSFER_COMPLETED, CANCELLED
+  malikCariId       String? // Satıcı (cari seçilmişse)
+  malikCari         CashCari? @relation("TapuMalik", fields: [malikCariId], references: [id], onDelete: SetNull)
+  malikCustomerId   String? // Satıcı (malik - Customer tip=Malik)
+  malikCustomer     Customer? @relation("TapuMalikCustomer", fields: [malikCustomerId], references: [id], onDelete: SetNull)
+  musteriCariId     String? // Alıcı (cari seçilmişse)
+  musteriCari       CashCari? @relation("TapuMusteri", fields: [musteriCariId], references: [id], onDelete: SetNull)
+  musteriCustomerId String? // Alıcı (müşteri - Customer)
+  musteriCustomer   Customer? @relation("TapuMusteriCustomer", fields: [musteriCustomerId], references: [id], onDelete: SetNull)
+  vekilCariId       String?
+  vekilCari         CashCari? @relation("TapuVekil", fields: [vekilCariId], references: [id], onDelete: SetNull)
+  bankId            String?
+  bank              Bank?     @relation(fields: [bankId], references: [id], onDelete: SetNull)
+  krediDurumu       String?   @default("NONE") // NONE, PRE_APPROVED, APPROVED, REJECTED
+  krediTutari       Decimal?  @db.Decimal(14, 2)
+  krediDosyaNo      String?
+  islemTarihi       DateTime
+  randevuTarihi     DateTime?
+  tapuIl            String?
+  tapuIlce          String?
+  tapuMudurluk      String?
+  notes             String?
+  islemBedeli       Decimal?  @db.Decimal(14, 2)
+  currency          String    @default("TRY")
+  odemeTipi         String? // pesin, taksit
+  kapora            Decimal?  @db.Decimal(14, 2)
+  tapuHarci         Decimal?  @db.Decimal(14, 2)
+  masraflar         Decimal?  @db.Decimal(14, 2)
+  komisyon          Decimal?  @db.Decimal(14, 2)
+  propertySaleId    String? // Satış faturası ile bağlantı
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   documents TapuDocument[]
 
@@ -359,19 +416,19 @@ model TapuTransaction {
 }
 
 model TapuDocument {
-  id                String   @id @default(cuid())
+  id                String          @id @default(cuid())
   tapuTransactionId String
   tapuTransaction   TapuTransaction @relation(fields: [tapuTransactionId], references: [id], onDelete: Cascade)
-  docType           String   // TAPU_SENEDI, RANDEVU, DEKONT, KIMLIK_VEKALET, DIGER
+  docType           String // TAPU_SENEDI, RANDEVU, DEKONT, KIMLIK_VEKALET, DIGER
   fileName          String
   originalFileName  String
   filePath          String
   fileSize          Int
-  mimeType          String   @default("application/pdf")
-  versionNumber     Int      @default(1)
-  isActiveVersion   Boolean  @default(true)
+  mimeType          String          @default("application/pdf")
+  versionNumber     Int             @default(1)
+  isActiveVersion   Boolean         @default(true)
   uploadedById      String?
-  uploadedAt        DateTime @default(now())
+  uploadedAt        DateTime        @default(now())
 
   @@index([tapuTransactionId])
 }
@@ -381,7 +438,7 @@ model PropertyAttributeChange {
   id                    String    @id @default(cuid())
   propertyId            String
   property              Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  islemTuru             String    // CINS_TASHIHI, KAT_IRTIFAKI, KAT_MULKIYETI, IFRAZ, TEVHID, BAGIMSIZ_BOLUM, IMAR_DURUMU, ADRES_GUNCELLEME, DIGER
+  islemTuru             String // CINS_TASHIHI, KAT_IRTIFAKI, KAT_MULKIYETI, IFRAZ, TEVHID, BAGIMSIZ_BOLUM, IMAR_DURUMU, ADRES_GUNCELLEME, DIGER
   status                String    @default("DRAFT") // DRAFT, REQUESTED, DOCS_PENDING, SUBMITTED, IN_PROGRESS, APPROVED, COMPLETED, REJECTED, CANCELLED
   basvuruTarihi         DateTime?
   hedefTamamlanmaTarihi DateTime?
@@ -391,10 +448,10 @@ model PropertyAttributeChange {
   notes                 String?
   eskiNitelik           String?   @db.Text
   yeniNitelik           String?   @db.Text
-  degisenAlanlar        Json?    // ["nitelik_cins","parsel_ada","bagimsiz_bolum","m2","kat","tapu_turu","adres","diger"]
-  kurum                 String?   // tapu müdürlüğü, belediye, kadastro, diğer
+  degisenAlanlar        Json? // ["nitelik_cins","parsel_ada","bagimsiz_bolum","m2","kat","tapu_turu","adres","diger"]
+  kurum                 String? // tapu müdürlüğü, belediye, kadastro, diğer
   dosyaNo               String?
-  islemYapanKisi        String?   // vekil vb.
+  islemYapanKisi        String? // vekil vb.
   takipLinki            String?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
@@ -410,102 +467,102 @@ model PropertyAttributeChange {
 }
 
 model PropertyAttributeChangeDocument {
-  id                String   @id @default(cuid())
-  changeRequestId   String
-  changeRequest     PropertyAttributeChange @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
-  docType           String   // BASVURU_FORMU, TAPU_YAZISMA, IMAR_BELGESI, MIMARI_PROJE, HARC_DEKONTU, VEKALETNAME, DIGER
-  fileName          String
-  originalFileName  String
-  filePath          String
-  fileSize          Int
-  mimeType          String   @default("application/pdf")
-  versionNumber     Int      @default(1)
-  isActiveVersion   Boolean  @default(true)
-  uploadedById      String?
-  uploadedAt        DateTime @default(now())
+  id               String                  @id @default(cuid())
+  changeRequestId  String
+  changeRequest    PropertyAttributeChange @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+  docType          String // BASVURU_FORMU, TAPU_YAZISMA, IMAR_BELGESI, MIMARI_PROJE, HARC_DEKONTU, VEKALETNAME, DIGER
+  fileName         String
+  originalFileName String
+  filePath         String
+  fileSize         Int
+  mimeType         String                  @default("application/pdf")
+  versionNumber    Int                     @default(1)
+  isActiveVersion  Boolean                 @default(true)
+  uploadedById     String?
+  uploadedAt       DateTime                @default(now())
 
   @@index([changeRequestId])
 }
 
 model PropertyAttributeChangeExpense {
-  id                   String   @id @default(cuid())
-  changeRequestId      String
-  changeRequest        PropertyAttributeChange @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
-  kalemTipi            String   // TAPU_HARCI, DONER_SERMAYE, KADASTRO, BELEDIYE_HARCI, NOTER, DANISMANLIK, DIGER
-  tutar                Decimal  @db.Decimal(14, 2)
-  currency             String   @default("TRY")
-  odemeTarihi          DateTime?
-  odemeYontemi         String?   // nakit, havale
-  accountId            String?   // kasa/banka hesabı
-  account              Account?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  linkedTransactionId  String?   // finans GIDER işlemi
-  dekontDocumentId     String?   // PDF belge referansı
-  notes                String?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  id                  String                  @id @default(cuid())
+  changeRequestId     String
+  changeRequest       PropertyAttributeChange @relation(fields: [changeRequestId], references: [id], onDelete: Cascade)
+  kalemTipi           String // TAPU_HARCI, DONER_SERMAYE, KADASTRO, BELEDIYE_HARCI, NOTER, DANISMANLIK, DIGER
+  tutar               Decimal                 @db.Decimal(14, 2)
+  currency            String                  @default("TRY")
+  odemeTarihi         DateTime?
+  odemeYontemi        String? // nakit, havale
+  accountId           String? // kasa/banka hesabı
+  account             Account?                @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  linkedTransactionId String? // finans GIDER işlemi
+  dekontDocumentId    String? // PDF belge referansı
+  notes               String?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
 
   @@index([changeRequestId])
 }
 
 // --- Miras İntikal İşlemleri ---
 model Inheritance {
-  id                   String    @id @default(cuid())
-  intikalDosyaNo       String?   @unique // INT-YYYY-NNNN otomatik
-  propertyId           String
-  property             Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  deceasedCariId      String
-  deceasedCari        CashCari  @relation(fields: [deceasedCariId], references: [id], onDelete: Restrict)
-  deathDate           DateTime
-  olumYeri            String?   @db.Text
-  intikalTuru         String?   // YASAL_MIRAS, VASIYET, MAHKEME_KARARI
-  assignedUserId      String?
-  assignedUser        User?     @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
-  processStartDate    DateTime?
-  notes               String?   @db.Text
-  status              String    @default("DRAFT")
+  id                         String    @id @default(cuid())
+  intikalDosyaNo             String?   @unique // INT-YYYY-NNNN otomatik
+  propertyId                 String
+  property                   Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  deceasedCariId             String
+  deceasedCari               CashCari  @relation(fields: [deceasedCariId], references: [id], onDelete: Restrict)
+  deathDate                  DateTime
+  olumYeri                   String?   @db.Text
+  intikalTuru                String? // YASAL_MIRAS, VASIYET, MAHKEME_KARARI
+  assignedUserId             String?
+  assignedUser               User?     @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
+  processStartDate           DateTime?
+  notes                      String?   @db.Text
+  status                     String    @default("DRAFT")
   // Adliye / Veraset İlamı
-  adliyeBasvuruTarihi DateTime?
-  adliyeDosyaNo       String?
-  adliyeMahkeme       String?   // Sulh Hukuk vb.
-  adliyeKararTarihi   DateTime?
-  adliyeSonucTarihi   DateTime?
-  adliyeDurum         String?   // bekliyor, cikti
+  adliyeBasvuruTarihi        DateTime?
+  adliyeDosyaNo              String?
+  adliyeMahkeme              String? // Sulh Hukuk vb.
+  adliyeKararTarihi          DateTime?
+  adliyeSonucTarihi          DateTime?
+  adliyeDurum                String? // bekliyor, cikti
   // Noter
-  noterVarMi          Boolean   @default(false)
-  noterVekaletDuzenlendiMi Boolean @default(false)
-  noterTarih          DateTime?
-  noterBelgeDocumentId String?
+  noterVarMi                 Boolean   @default(false)
+  noterVekaletDuzenlendiMi   Boolean   @default(false)
+  noterTarih                 DateTime?
+  noterBelgeDocumentId       String?
   // Vergi
-  vergiDairesi        String?
-  vergiBeyanTarihi    DateTime?
-  vergiBeyanYili      Int?
-  vergiMatrah         Decimal?  @db.Decimal(14, 2)
-  vergiTahakkuk       Decimal?  @db.Decimal(14, 2)
-  vergiTaksitSayisi   Int?
-  vergiIlkTaksitTarihi DateTime?
-  vergiOdemeDurumu    String?
+  vergiDairesi               String?
+  vergiBeyanTarihi           DateTime?
+  vergiBeyanYili             Int?
+  vergiMatrah                Decimal?  @db.Decimal(14, 2)
+  vergiTahakkuk              Decimal?  @db.Decimal(14, 2)
+  vergiTaksitSayisi          Int?
+  vergiIlkTaksitTarihi       DateTime?
+  vergiOdemeDurumu           String?
   // Taşınmaz değer
-  rayicBedel          Decimal?  @db.Decimal(14, 2)
-  ekspertizDegeri     Decimal?  @db.Decimal(14, 2)
-  degerlemeKaynagi    String?   // BELEDIYE, OZEL, BANKA
+  rayicBedel                 Decimal?  @db.Decimal(14, 2)
+  ekspertizDegeri            Decimal?  @db.Decimal(14, 2)
+  degerlemeKaynagi           String? // BELEDIYE, OZEL, BANKA
   // Belediye
-  belediyeBeyanTarihi DateTime?
-  belediyeYeniMalikBildirimi String? @db.Text
-  belediyeHarc        Decimal?  @db.Decimal(14, 2)
+  belediyeBeyanTarihi        DateTime?
+  belediyeYeniMalikBildirimi String?   @db.Text
+  belediyeHarc               Decimal?  @db.Decimal(14, 2)
   // Tapu
-  tapuBasvuruTarihi   DateTime?
-  tapuRandevuTarihi   DateTime?
-  tapuMudurluk        String?
-  tapuTamamlanmaTarihi DateTime?
-  tapuYeniMalikKaydi  String?   @db.Text
-  malikGuncellendiAt  DateTime?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  tapuBasvuruTarihi          DateTime?
+  tapuRandevuTarihi          DateTime?
+  tapuMudurluk               String?
+  tapuTamamlanmaTarihi       DateTime?
+  tapuYeniMalikKaydi         String?   @db.Text
+  malikGuncellendiAt         DateTime?
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
 
-  heirs       InheritanceHeir[]
-  documents   InheritanceDocument[]
+  heirs           InheritanceHeir[]
+  documents       InheritanceDocument[]
   taxInstallments InheritanceTaxInstallment[]
-  expenses    InheritanceExpense[]
+  expenses        InheritanceExpense[]
 
   @@index([propertyId])
   @@index([deceasedCariId])
@@ -516,127 +573,127 @@ model Inheritance {
 }
 
 model InheritanceExpense {
-  id                   String   @id @default(cuid())
-  inheritanceId        String
-  inheritance          Inheritance @relation(fields: [inheritanceId], references: [id], onDelete: Cascade)
-  kalemTipi            String   // NOTER, TAPU_HARCI, BELEDIYE_HARCI, VERGI, DIGER
-  tutar                Decimal  @db.Decimal(14, 2)
-  currency             String   @default("TRY")
-  odemeTarihi          DateTime?
-  odemeYontemi         String?
-  accountId            String?
-  account              Account?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  linkedTransactionId  String?
-  dekontDocumentId     String?
-  notes                String?  @db.Text
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id                  String      @id @default(cuid())
+  inheritanceId       String
+  inheritance         Inheritance @relation(fields: [inheritanceId], references: [id], onDelete: Cascade)
+  kalemTipi           String // NOTER, TAPU_HARCI, BELEDIYE_HARCI, VERGI, DIGER
+  tutar               Decimal     @db.Decimal(14, 2)
+  currency            String      @default("TRY")
+  odemeTarihi         DateTime?
+  odemeYontemi        String?
+  accountId           String?
+  account             Account?    @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  linkedTransactionId String?
+  dekontDocumentId    String?
+  notes               String?     @db.Text
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   @@index([inheritanceId])
 }
 
 model InheritanceHeir {
-  id              String   @id @default(cuid())
-  inheritanceId   String
-  inheritance     Inheritance @relation(fields: [inheritanceId], references: [id], onDelete: Cascade)
-  cashCariId      String
-  cashCari        CashCari @relation("HeirCari", fields: [cashCariId], references: [id], onDelete: Restrict)
-  mirasPayi       Decimal  @db.Decimal(5, 2)   // yüzde
-  tckn            String?
-  yakinlikDerecesi String?  // es, cocuk, anne, baba, kardes, diger
-  vekilCariId     String?
-  vekilCari       CashCari? @relation("HeirVekilCari", fields: [vekilCariId], references: [id], onDelete: SetNull)
-  notes           String?  @db.Text
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id               String      @id @default(cuid())
+  inheritanceId    String
+  inheritance      Inheritance @relation(fields: [inheritanceId], references: [id], onDelete: Cascade)
+  cashCariId       String
+  cashCari         CashCari    @relation("HeirCari", fields: [cashCariId], references: [id], onDelete: Restrict)
+  mirasPayi        Decimal     @db.Decimal(5, 2) // yüzde
+  tckn             String?
+  yakinlikDerecesi String? // es, cocuk, anne, baba, kardes, diger
+  vekilCariId      String?
+  vekilCari        CashCari?   @relation("HeirVekilCari", fields: [vekilCariId], references: [id], onDelete: SetNull)
+  notes            String?     @db.Text
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
   @@index([inheritanceId])
   @@index([cashCariId])
 }
 
 model InheritanceDocument {
-  id                String   @id @default(cuid())
-  inheritanceId     String
-  inheritance       Inheritance @relation(fields: [inheritanceId], references: [id], onDelete: Cascade)
-  docType           String   // OLUM_BELGESI, VERASET_ILAMI, VERGI_BEYANNAMESI, VERGI_TAHAKKUK, ODEME_DEKONTU, TAPU_DEVIR, NOTER_VEKALETNAME, DIGER
-  fileName          String
-  originalFileName  String
-  filePath          String
-  fileSize          Int
-  mimeType          String   @default("application/pdf")
-  versionNumber     Int      @default(1)
-  isActiveVersion   Boolean  @default(true)
-  uploadedById      String?
-  uploadedAt        DateTime @default(now())
+  id               String      @id @default(cuid())
+  inheritanceId    String
+  inheritance      Inheritance @relation(fields: [inheritanceId], references: [id], onDelete: Cascade)
+  docType          String // OLUM_BELGESI, VERASET_ILAMI, VERGI_BEYANNAMESI, VERGI_TAHAKKUK, ODEME_DEKONTU, TAPU_DEVIR, NOTER_VEKALETNAME, DIGER
+  fileName         String
+  originalFileName String
+  filePath         String
+  fileSize         Int
+  mimeType         String      @default("application/pdf")
+  versionNumber    Int         @default(1)
+  isActiveVersion  Boolean     @default(true)
+  uploadedById     String?
+  uploadedAt       DateTime    @default(now())
 
   @@index([inheritanceId])
 }
 
 model InheritanceTaxInstallment {
-  id                   String   @id @default(cuid())
-  inheritanceId        String
-  inheritance          Inheritance @relation(fields: [inheritanceId], references: [id], onDelete: Cascade)
-  installmentNo        Int
-  dueDate              DateTime
-  amount               Decimal  @db.Decimal(14, 2)
-  paidAmount           Decimal  @db.Decimal(14, 2) @default(0)
-  linkedTransactionId  String?
-  paidAt               DateTime?
-  notes                String?  @db.Text
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id                  String      @id @default(cuid())
+  inheritanceId       String
+  inheritance         Inheritance @relation(fields: [inheritanceId], references: [id], onDelete: Cascade)
+  installmentNo       Int
+  dueDate             DateTime
+  amount              Decimal     @db.Decimal(14, 2)
+  paidAmount          Decimal     @default(0) @db.Decimal(14, 2)
+  linkedTransactionId String?
+  paidAt              DateTime?
+  notes               String?     @db.Text
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   @@index([inheritanceId])
 }
 
 // --- Kadastro İşlemleri ---
 model CadastreProcess {
-  id                         String    @id @default(cuid())
-  propertyId                 String
-  property                   Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  islemTuru                  String    // YOLU_OLMAYAN, IMAR_INCELEME, IFRAZ, TEVHID, YOLA_TERK, SINIR_DUZELTME, ALAN_GUNCELLEME, NITELIK_DEGISIM_TAKIP, KADASTRO_ITIRAZ, DIGER
-  status                     String    @default("DRAFT") // DRAFT, APPLIED, UNDER_REVIEW, APPROVED, COMPLETED, REJECTED, CANCELLED
-  il                         String?
-  ilce                       String?
-  mahalle                    String?
-  ada                        String?
-  parsel                     String?
-  yuzolcumu                  Decimal?  @db.Decimal(14, 2)
-  mevcutNitelik              String?
-  tapuTuru                   String?   // irtifak, mulkiyet, hisseli
-  malikCariId                String?
-  malikCari                  CashCari? @relation("CadastreMalikCari", fields: [malikCariId], references: [id], onDelete: SetNull)
-  yoluVarMi                  Boolean   @default(true)
-  yolaCephesi                Decimal?  @db.Decimal(10, 2)
-  kadastroYolDurumuAciklama  String?   @db.Text
-  fiiliYolVarMi              Boolean?
-  yolAcilmasiGerekliMi       Boolean   @default(false)
-  yolaTerkGerekiyorMu        Boolean   @default(false)
-  imarVarMi                  Boolean?
-  imarTuru                   String?   // KONUT, TICARI, TARIM, SANAYI
-  taks                       Decimal?  @db.Decimal(8, 4)
-  kaks                       Decimal?  @db.Decimal(8, 4)
-  katIzni                    Int?
-  emsal                      Decimal?  @db.Decimal(8, 4)
-  belediyeOnayTarihi         DateTime?
-  imarBekliyorMu             Boolean   @default(false)
-  nitelikMevcut              String?
-  nitelikPlanlanan           String?
-  degisimSebebi              String?   @db.Text
-  nitelikSurecBaslatildiMi   Boolean   @default(false)
-  linkedAttributeChangeId    String?
-  haritaMuhendisi            String?
-  dosyaNo                    String?
-  olcumTarihi                DateTime?
-  kadastroBasvuruTarihi      DateTime?
-  kurum                      String?   // Kadastro / Belediye / Tapu
-  assignedUserId             String?
-  assignedUser               User?     @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
-  riskTurleri                Json?
-  riskSkoru                  Int       @default(0)
-  notes                      String?   @db.Text
-  createdAt                  DateTime  @default(now())
-  updatedAt                  DateTime  @updatedAt
+  id                        String    @id @default(cuid())
+  propertyId                String
+  property                  Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  islemTuru                 String // YOLU_OLMAYAN, IMAR_INCELEME, IFRAZ, TEVHID, YOLA_TERK, SINIR_DUZELTME, ALAN_GUNCELLEME, NITELIK_DEGISIM_TAKIP, KADASTRO_ITIRAZ, DIGER
+  status                    String    @default("DRAFT") // DRAFT, APPLIED, UNDER_REVIEW, APPROVED, COMPLETED, REJECTED, CANCELLED
+  il                        String?
+  ilce                      String?
+  mahalle                   String?
+  ada                       String?
+  parsel                    String?
+  yuzolcumu                 Decimal?  @db.Decimal(14, 2)
+  mevcutNitelik             String?
+  tapuTuru                  String? // irtifak, mulkiyet, hisseli
+  malikCariId               String?
+  malikCari                 CashCari? @relation("CadastreMalikCari", fields: [malikCariId], references: [id], onDelete: SetNull)
+  yoluVarMi                 Boolean   @default(true)
+  yolaCephesi               Decimal?  @db.Decimal(10, 2)
+  kadastroYolDurumuAciklama String?   @db.Text
+  fiiliYolVarMi             Boolean?
+  yolAcilmasiGerekliMi      Boolean   @default(false)
+  yolaTerkGerekiyorMu       Boolean   @default(false)
+  imarVarMi                 Boolean?
+  imarTuru                  String? // KONUT, TICARI, TARIM, SANAYI
+  taks                      Decimal?  @db.Decimal(8, 4)
+  kaks                      Decimal?  @db.Decimal(8, 4)
+  katIzni                   Int?
+  emsal                     Decimal?  @db.Decimal(8, 4)
+  belediyeOnayTarihi        DateTime?
+  imarBekliyorMu            Boolean   @default(false)
+  nitelikMevcut             String?
+  nitelikPlanlanan          String?
+  degisimSebebi             String?   @db.Text
+  nitelikSurecBaslatildiMi  Boolean   @default(false)
+  linkedAttributeChangeId   String?
+  haritaMuhendisi           String?
+  dosyaNo                   String?
+  olcumTarihi               DateTime?
+  kadastroBasvuruTarihi     DateTime?
+  kurum                     String? // Kadastro / Belediye / Tapu
+  assignedUserId            String?
+  assignedUser              User?     @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
+  riskTurleri               Json?
+  riskSkoru                 Int       @default(0)
+  notes                     String?   @db.Text
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
 
   documents CadastreDocument[]
   expenses  CadastreExpense[]
@@ -650,104 +707,104 @@ model CadastreProcess {
 }
 
 model CadastreDocument {
-  id                String   @id @default(cuid())
-  cadastreId        String
-  cadastre          CadastreProcess @relation(fields: [cadastreId], references: [id], onDelete: Cascade)
-  docType           String   // KADASTRO_TESPIT, OLCUM_KROKISI, IMAR_DURUM, HARITA_PROJESI, YOLA_TERK_PLANI, RESMI_YAZISMA, BELEDIYE_YAZISI, DIGER
-  fileName          String
-  originalFileName  String
-  filePath          String
-  fileSize          Int
-  mimeType          String   @default("application/pdf")
-  versionNumber     Int      @default(1)
-  isActiveVersion   Boolean  @default(true)
-  uploadedById      String?
-  uploadedAt        DateTime @default(now())
+  id               String          @id @default(cuid())
+  cadastreId       String
+  cadastre         CadastreProcess @relation(fields: [cadastreId], references: [id], onDelete: Cascade)
+  docType          String // KADASTRO_TESPIT, OLCUM_KROKISI, IMAR_DURUM, HARITA_PROJESI, YOLA_TERK_PLANI, RESMI_YAZISMA, BELEDIYE_YAZISI, DIGER
+  fileName         String
+  originalFileName String
+  filePath         String
+  fileSize         Int
+  mimeType         String          @default("application/pdf")
+  versionNumber    Int             @default(1)
+  isActiveVersion  Boolean         @default(true)
+  uploadedById     String?
+  uploadedAt       DateTime        @default(now())
 
   @@index([cadastreId])
 }
 
 model CadastreExpense {
-  id                   String   @id @default(cuid())
-  cadastreId           String
-  cadastre             CadastreProcess @relation(fields: [cadastreId], references: [id], onDelete: Cascade)
-  kalemTipi            String   // HARITA_MUHENDISI, KADASTRO_HARCI, BELEDIYE_HARCI, OLCUM_MASRAFI, DIGER
-  tutar                Decimal  @db.Decimal(14, 2)
-  currency             String   @default("TRY")
-  odemeTarihi          DateTime?
-  odemeYontemi         String?
-  accountId            String?
-  account              Account?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  linkedTransactionId  String?
-  dekontDocumentId     String?
-  notes                String?  @db.Text
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id                  String          @id @default(cuid())
+  cadastreId          String
+  cadastre            CadastreProcess @relation(fields: [cadastreId], references: [id], onDelete: Cascade)
+  kalemTipi           String // HARITA_MUHENDISI, KADASTRO_HARCI, BELEDIYE_HARCI, OLCUM_MASRAFI, DIGER
+  tutar               Decimal         @db.Decimal(14, 2)
+  currency            String          @default("TRY")
+  odemeTarihi         DateTime?
+  odemeYontemi        String?
+  accountId           String?
+  account             Account?        @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  linkedTransactionId String?
+  dekontDocumentId    String?
+  notes               String?         @db.Text
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
   @@index([cadastreId])
 }
 
 // --- Kiralama Sözleşmeleri ---
 model LeaseContract {
-  id                        String   @id @default(cuid())
-  contractNo                String   @unique
-  versionNo                 Int      @default(1)
-  previousContractId        String?
+  id                 String  @id @default(cuid())
+  contractNo         String  @unique
+  versionNo          Int     @default(1)
+  previousContractId String?
 
-  propertyId                String
-  property                  Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  landlordCariId            String
-  landlordCari              CashCari @relation("LeaseLandlordCari", fields: [landlordCariId], references: [id], onDelete: Restrict)
-  tenantCariId              String
-  tenantCari                CashCari @relation("LeaseTenantCari", fields: [tenantCariId], references: [id], onDelete: Restrict)
-  assignedUserId            String?
-  assignedUser              User?    @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
+  propertyId     String
+  property       Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  landlordCariId String
+  landlordCari   CashCari @relation("LeaseLandlordCari", fields: [landlordCariId], references: [id], onDelete: Restrict)
+  tenantCariId   String
+  tenantCari     CashCari @relation("LeaseTenantCari", fields: [tenantCariId], references: [id], onDelete: Restrict)
+  assignedUserId String?
+  assignedUser   User?    @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
 
-  contractType              String   // KONUT, TICARI, DEPO, DIGER
-  startDate                 DateTime
-  endDate                   DateTime
-  durationMonths            Int?
-  autoRenewal               Boolean  @default(false)
-  status                    String   @default("DRAFT") // DRAFT, ACTIVE, EXPIRING_SOON, RENEWAL_PENDING, TERMINATION_PENDING, TERMINATED, CANCELLED
-  notes                     String?  @db.Text
+  contractType   String // KONUT, TICARI, DEPO, DIGER
+  startDate      DateTime
+  endDate        DateTime
+  durationMonths Int?
+  autoRenewal    Boolean  @default(false)
+  status         String   @default("DRAFT") // DRAFT, ACTIVE, EXPIRING_SOON, RENEWAL_PENDING, TERMINATION_PENDING, TERMINATED, CANCELLED
+  notes          String?  @db.Text
 
-  monthlyRent               Decimal  @db.Decimal(14, 2)
-  currency                  String   @default("TRY")
-  hasVat                    Boolean  @default(false)
-  depositAmount             Decimal? @db.Decimal(14, 2)
-  paymentDay                Int?     // 1-31
-  accountId                 String?
-  account                   Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  paymentMethod             String?  // NAKIT, HAVALE_EFT, FAST, POS
+  monthlyRent   Decimal  @db.Decimal(14, 2)
+  currency      String   @default("TRY")
+  hasVat        Boolean  @default(false)
+  depositAmount Decimal? @db.Decimal(14, 2)
+  paymentDay    Int? // 1-31
+  accountId     String?
+  account       Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  paymentMethod String? // NAKIT, HAVALE_EFT, FAST, POS
 
-  increaseType              String?  // TUFE, SABIT_PERCENT, MANUAL
-  increaseRate              Decimal? @db.Decimal(6, 2)
-  increaseApplyDate         DateTime?
-  lastIncreaseAppliedAt     DateTime?
+  increaseType          String? // TUFE, SABIT_PERCENT, MANUAL
+  increaseRate          Decimal?  @db.Decimal(6, 2)
+  increaseApplyDate     DateTime?
+  lastIncreaseAppliedAt DateTime?
 
-  expectedRent              Decimal? @db.Decimal(14, 2) @default(0)
-  paidRent                  Decimal? @db.Decimal(14, 2) @default(0)
-  remainingBalance          Decimal? @db.Decimal(14, 2) @default(0)
-  delayDays                 Int?     @default(0)
+  expectedRent     Decimal? @default(0) @db.Decimal(14, 2)
+  paidRent         Decimal? @default(0) @db.Decimal(14, 2)
+  remainingBalance Decimal? @default(0) @db.Decimal(14, 2)
+  delayDays        Int?     @default(0)
 
-  terminationRequestDate    DateTime?
-  terminationReason         String?  @db.Text
-  evacuationDate            DateTime?
-  depositRefundAmount       Decimal? @db.Decimal(14, 2)
-  depositDeductionAmount    Decimal? @db.Decimal(14, 2)
-  depositRefundDate         DateTime?
-  depositRefundTxId         String?
-  depositDeductionTxId      String?
+  terminationRequestDate DateTime?
+  terminationReason      String?   @db.Text
+  evacuationDate         DateTime?
+  depositRefundAmount    Decimal?  @db.Decimal(14, 2)
+  depositDeductionAmount Decimal?  @db.Decimal(14, 2)
+  depositRefundDate      DateTime?
+  depositRefundTxId      String?
+  depositDeductionTxId   String?
 
-  createdAt                 DateTime @default(now())
-  updatedAt                 DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  documents                 LeaseContractDocument[]
-  accruals                  LeaseAccrual[]
-  trackings                 LeaseTracking[]
-  rentCollections           RentCollection[]
-  siteDues                  SiteDue[]
-  notaryProcesses           NotaryProcess[]
+  documents       LeaseContractDocument[]
+  accruals        LeaseAccrual[]
+  trackings       LeaseTracking[]
+  rentCollections RentCollection[]
+  siteDues        SiteDue[]
+  notaryProcesses NotaryProcess[]
 
   @@index([propertyId])
   @@index([landlordCariId])
@@ -758,43 +815,43 @@ model LeaseContract {
 }
 
 model LeaseContractDocument {
-  id                String   @id @default(cuid())
-  leaseContractId   String
-  leaseContract     LeaseContract @relation(fields: [leaseContractId], references: [id], onDelete: Cascade)
-  docType           String   // ANA_SOZLESME, EK_PROTOKOL, TAHLIYE_TUTANAGI, DEPOZITO_IADE, DIGER
-  fileName          String
-  originalFileName  String
-  filePath          String
-  fileSize          Int
-  mimeType          String   @default("application/pdf")
-  versionNumber     Int      @default(1)
-  isActiveVersion   Boolean  @default(true)
-  uploadedById      String?
-  uploadedAt        DateTime @default(now())
+  id               String        @id @default(cuid())
+  leaseContractId  String
+  leaseContract    LeaseContract @relation(fields: [leaseContractId], references: [id], onDelete: Cascade)
+  docType          String // ANA_SOZLESME, EK_PROTOKOL, TAHLIYE_TUTANAGI, DEPOZITO_IADE, DIGER
+  fileName         String
+  originalFileName String
+  filePath         String
+  fileSize         Int
+  mimeType         String        @default("application/pdf")
+  versionNumber    Int           @default(1)
+  isActiveVersion  Boolean       @default(true)
+  uploadedById     String?
+  uploadedAt       DateTime      @default(now())
 
   @@index([leaseContractId])
 }
 
 model LeaseAccrual {
-  id                String   @id @default(cuid())
-  leaseContractId   String
-  leaseContract     LeaseContract @relation(fields: [leaseContractId], references: [id], onDelete: Cascade)
-  accrualMonth      DateTime @db.Date // ayın 1'i
-  dueDate           DateTime
-  expectedRent      Decimal  @db.Decimal(14, 2)
-  paidRent          Decimal  @db.Decimal(14, 2) @default(0)
-  remainingBalance  Decimal  @db.Decimal(14, 2)
-  delayDays         Int      @default(0)
-  status            String   @default("OPEN") // OPEN, PARTIAL, PAID, OVERDUE
-  tenantCariId      String?
-  tenantCari        CashCari? @relation("LeaseAccrualTenantCari", fields: [tenantCariId], references: [id], onDelete: SetNull)
-  incomeTxId        String?
-  paymentTxId       String?
-  accountId         String?
-  account           Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  notes             String?  @db.Text
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id               String        @id @default(cuid())
+  leaseContractId  String
+  leaseContract    LeaseContract @relation(fields: [leaseContractId], references: [id], onDelete: Cascade)
+  accrualMonth     DateTime      @db.Date // ayın 1'i
+  dueDate          DateTime
+  expectedRent     Decimal       @db.Decimal(14, 2)
+  paidRent         Decimal       @default(0) @db.Decimal(14, 2)
+  remainingBalance Decimal       @db.Decimal(14, 2)
+  delayDays        Int           @default(0)
+  status           String        @default("OPEN") // OPEN, PARTIAL, PAID, OVERDUE
+  tenantCariId     String?
+  tenantCari       CashCari?     @relation("LeaseAccrualTenantCari", fields: [tenantCariId], references: [id], onDelete: SetNull)
+  incomeTxId       String?
+  paymentTxId      String?
+  accountId        String?
+  account          Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  notes            String?       @db.Text
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
   @@unique([leaseContractId, accrualMonth])
   @@index([status])
@@ -802,35 +859,35 @@ model LeaseAccrual {
 }
 
 model LeaseTracking {
-  id                 String   @id @default(cuid())
-  propertyId         String
-  property           Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  leaseContractId    String
-  leaseContract      LeaseContract @relation(fields: [leaseContractId], references: [id], onDelete: Restrict)
-  landlordCariId     String
-  landlordCari       CashCari @relation("LeaseTrackingLandlordCari", fields: [landlordCariId], references: [id], onDelete: Restrict)
-  tenantCariId       String
-  tenantCari         CashCari @relation("LeaseTrackingTenantCari", fields: [tenantCariId], references: [id], onDelete: Restrict)
-  leaseStartDate     DateTime
-  leaseEndDate       DateTime
-  status             String   @default("ACTIVE") // ACTIVE, ENDED
+  id              String        @id @default(cuid())
+  propertyId      String
+  property        Property      @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  leaseContractId String
+  leaseContract   LeaseContract @relation(fields: [leaseContractId], references: [id], onDelete: Restrict)
+  landlordCariId  String
+  landlordCari    CashCari      @relation("LeaseTrackingLandlordCari", fields: [landlordCariId], references: [id], onDelete: Restrict)
+  tenantCariId    String
+  tenantCari      CashCari      @relation("LeaseTrackingTenantCari", fields: [tenantCariId], references: [id], onDelete: Restrict)
+  leaseStartDate  DateTime
+  leaseEndDate    DateTime
+  status          String        @default("ACTIVE") // ACTIVE, ENDED
 
   // Çıkış checklist
-  chkSubscriptionsClosed Boolean @default(false)
-  chkNoSubscriptionDebt  Boolean @default(false)
-  chkNoSiteDebt          Boolean @default(false)
-  chkDepositReturned     Boolean @default(false)
-  chkLastRentCollected   Boolean @default(false)
-  closureCompleted       Boolean @default(false)
+  chkSubscriptionsClosed Boolean   @default(false)
+  chkNoSubscriptionDebt  Boolean   @default(false)
+  chkNoSiteDebt          Boolean   @default(false)
+  chkDepositReturned     Boolean   @default(false)
+  chkLastRentCollected   Boolean   @default(false)
+  closureCompleted       Boolean   @default(false)
   closureCompletedAt     DateTime?
 
-  notes              String?  @db.Text
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  subscriptions      LeaseSubscription[]
-  rentCollections    RentCollection[]
-  siteTrackings      LeaseSiteTracking[]
+  subscriptions   LeaseSubscription[]
+  rentCollections RentCollection[]
+  siteTrackings   LeaseSiteTracking[]
 
   @@index([propertyId])
   @@index([leaseContractId])
@@ -838,75 +895,75 @@ model LeaseTracking {
 }
 
 model LeaseSubscription {
-  id                 String   @id @default(cuid())
-  leaseTrackingId    String
-  leaseTracking      LeaseTracking @relation(fields: [leaseTrackingId], references: [id], onDelete: Cascade)
-  subscriptionType   String   // ELECTRIC, WATER, GAS, INTERNET, PHONE, SITE_SHARED_METER, OTHER
-  providerName       String?
-  subscriptionNo     String?
-  installationNo     String?
-  meterNo            String?
-  transferStatus     String   @default("PENDING_TRANSFER") // NOT_REQUIRED, PENDING_TRANSFER, TRANSFERRED, CANCELLED
-  transferDate       DateTime?
+  id                  String        @id @default(cuid())
+  leaseTrackingId     String
+  leaseTracking       LeaseTracking @relation(fields: [leaseTrackingId], references: [id], onDelete: Cascade)
+  subscriptionType    String // ELECTRIC, WATER, GAS, INTERNET, PHONE, SITE_SHARED_METER, OTHER
+  providerName        String?
+  subscriptionNo      String?
+  installationNo      String?
+  meterNo             String?
+  transferStatus      String        @default("PENDING_TRANSFER") // NOT_REQUIRED, PENDING_TRANSFER, TRANSFERRED, CANCELLED
+  transferDate        DateTime?
   oldSubscriberCariId String?
-  oldSubscriberCari  CashCari? @relation("LeaseSubOldCari", fields: [oldSubscriberCariId], references: [id], onDelete: SetNull)
+  oldSubscriberCari   CashCari?     @relation("LeaseSubOldCari", fields: [oldSubscriberCariId], references: [id], onDelete: SetNull)
   newSubscriberCariId String?
-  newSubscriberCari  CashCari? @relation("LeaseSubNewCari", fields: [newSubscriberCariId], references: [id], onDelete: SetNull)
-  depositStatus      String   @default("NONE") // NONE, PAID_BY_TENANT, PAID_BY_LANDLORD, REFUNDED
-  depositAmount      Decimal? @db.Decimal(14, 2)
-  lastInvoiceDate    DateTime?
-  lastInvoiceAmount  Decimal? @db.Decimal(14, 2)
-  hasDebt            Boolean  @default(false)
-  debtAmount         Decimal? @db.Decimal(14, 2)
-  notes              String?  @db.Text
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  newSubscriberCari   CashCari?     @relation("LeaseSubNewCari", fields: [newSubscriberCariId], references: [id], onDelete: SetNull)
+  depositStatus       String        @default("NONE") // NONE, PAID_BY_TENANT, PAID_BY_LANDLORD, REFUNDED
+  depositAmount       Decimal?      @db.Decimal(14, 2)
+  lastInvoiceDate     DateTime?
+  lastInvoiceAmount   Decimal?      @db.Decimal(14, 2)
+  hasDebt             Boolean       @default(false)
+  debtAmount          Decimal?      @db.Decimal(14, 2)
+  notes               String?       @db.Text
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
 
-  documents          LeaseSubscriptionDocument[]
+  documents LeaseSubscriptionDocument[]
 
   @@index([leaseTrackingId])
   @@index([transferStatus])
 }
 
 model LeaseSubscriptionDocument {
-  id                String   @id @default(cuid())
-  subscriptionId    String
-  subscription      LeaseSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
-  docType           String   // TRANSFER_FORM, LAST_INVOICE, DEPOSIT_RECEIPT, OPEN_CLOSE_DOC, OTHER
-  fileName          String
-  originalFileName  String
-  filePath          String
-  fileSize          Int
-  mimeType          String   @default("application/pdf")
-  versionNumber     Int      @default(1)
-  isActiveVersion   Boolean  @default(true)
-  uploadedById      String?
-  uploadedAt        DateTime @default(now())
+  id               String            @id @default(cuid())
+  subscriptionId   String
+  subscription     LeaseSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  docType          String // TRANSFER_FORM, LAST_INVOICE, DEPOSIT_RECEIPT, OPEN_CLOSE_DOC, OTHER
+  fileName         String
+  originalFileName String
+  filePath         String
+  fileSize         Int
+  mimeType         String            @default("application/pdf")
+  versionNumber    Int               @default(1)
+  isActiveVersion  Boolean           @default(true)
+  uploadedById     String?
+  uploadedAt       DateTime          @default(now())
 
   @@index([subscriptionId])
 }
 
 model RentCollection {
-  id                 String   @id @default(cuid())
-  leaseTrackingId    String
-  leaseTracking      LeaseTracking @relation(fields: [leaseTrackingId], references: [id], onDelete: Cascade)
-  leaseContractId    String
-  leaseContract      LeaseContract @relation(fields: [leaseContractId], references: [id], onDelete: Cascade)
-  period             String   // YYYY-MM
-  expectedAmount     Decimal  @db.Decimal(14, 2)
-  currency           String   @default("TRY")
-  dueDate            DateTime
-  status             String   @default("EXPECTED") // EXPECTED, PARTIALLY_PAID, PAID, OVERDUE, CANCELLED
-  paidAmount         Decimal  @db.Decimal(14, 2) @default(0)
-  remainingAmount    Decimal  @db.Decimal(14, 2)
-  lastPaymentDate    DateTime?
-  linkedReceiptId    String?
+  id                  String        @id @default(cuid())
+  leaseTrackingId     String
+  leaseTracking       LeaseTracking @relation(fields: [leaseTrackingId], references: [id], onDelete: Cascade)
+  leaseContractId     String
+  leaseContract       LeaseContract @relation(fields: [leaseContractId], references: [id], onDelete: Cascade)
+  period              String // YYYY-MM
+  expectedAmount      Decimal       @db.Decimal(14, 2)
+  currency            String        @default("TRY")
+  dueDate             DateTime
+  status              String        @default("EXPECTED") // EXPECTED, PARTIALLY_PAID, PAID, OVERDUE, CANCELLED
+  paidAmount          Decimal       @default(0) @db.Decimal(14, 2)
+  remainingAmount     Decimal       @db.Decimal(14, 2)
+  lastPaymentDate     DateTime?
+  linkedReceiptId     String?
   linkedTransactionId String?
-  delayDays          Int      @default(0)
-  penaltyAmount      Decimal? @db.Decimal(14, 2)
-  notes              String?  @db.Text
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  delayDays           Int           @default(0)
+  penaltyAmount       Decimal?      @db.Decimal(14, 2)
+  notes               String?       @db.Text
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
 
   @@index([leaseTrackingId])
   @@index([leaseContractId])
@@ -915,40 +972,40 @@ model RentCollection {
 }
 
 model LeaseSiteTracking {
-  id                 String   @id @default(cuid())
-  leaseTrackingId    String
-  leaseTracking      LeaseTracking @relation(fields: [leaseTrackingId], references: [id], onDelete: Cascade)
-  siteVarMi          Boolean  @default(false)
-  siteAdi            String?
-  yoneticiAdi        String?
-  yoneticiTelefon    String?
-  yonetimEmail       String?
-  aidatSorumlusu     String   @default("TENANT") // TENANT, LANDLORD, SHARED
-  aylikAidatTutari   Decimal? @db.Decimal(14, 2)
-  odemeGunu          Int?
-  gecikmeUyarisi     Boolean  @default(true)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  id               String        @id @default(cuid())
+  leaseTrackingId  String
+  leaseTracking    LeaseTracking @relation(fields: [leaseTrackingId], references: [id], onDelete: Cascade)
+  siteVarMi        Boolean       @default(false)
+  siteAdi          String?
+  yoneticiAdi      String?
+  yoneticiTelefon  String?
+  yonetimEmail     String?
+  aidatSorumlusu   String        @default("TENANT") // TENANT, LANDLORD, SHARED
+  aylikAidatTutari Decimal?      @db.Decimal(14, 2)
+  odemeGunu        Int?
+  gecikmeUyarisi   Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
-  dues               SiteDue[]
-  documents          LeaseSiteDocument[]
+  dues      SiteDue[]
+  documents LeaseSiteDocument[]
 
   @@unique([leaseTrackingId])
 }
 
 model SiteDue {
-  id                 String   @id @default(cuid())
-  leaseContractId    String
-  leaseContract      LeaseContract @relation(fields: [leaseContractId], references: [id], onDelete: Cascade)
-  siteTrackingId     String
-  siteTracking       LeaseSiteTracking @relation(fields: [siteTrackingId], references: [id], onDelete: Cascade)
-  period             String   // YYYY-MM
-  expectedDue        Decimal  @db.Decimal(14, 2)
-  status             String   @default("EXPECTED") // EXPECTED, PAID, OVERDUE
-  paidAmount         Decimal  @db.Decimal(14, 2) @default(0)
+  id                  String            @id @default(cuid())
+  leaseContractId     String
+  leaseContract       LeaseContract     @relation(fields: [leaseContractId], references: [id], onDelete: Cascade)
+  siteTrackingId      String
+  siteTracking        LeaseSiteTracking @relation(fields: [siteTrackingId], references: [id], onDelete: Cascade)
+  period              String // YYYY-MM
+  expectedDue         Decimal           @db.Decimal(14, 2)
+  status              String            @default("EXPECTED") // EXPECTED, PAID, OVERDUE
+  paidAmount          Decimal           @default(0) @db.Decimal(14, 2)
   linkedTransactionId String?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
   @@index([siteTrackingId])
   @@index([leaseContractId])
@@ -956,62 +1013,62 @@ model SiteDue {
 }
 
 model LeaseSiteDocument {
-  id                String   @id @default(cuid())
-  siteTrackingId    String
-  siteTracking      LeaseSiteTracking @relation(fields: [siteTrackingId], references: [id], onDelete: Cascade)
-  docType           String   // MANAGEMENT_DECISION, DUE_NOTICE, PAYMENT_RECEIPT, WARNING_LETTER, OTHER
-  fileName          String
-  originalFileName  String
-  filePath          String
-  fileSize          Int
-  mimeType          String   @default("application/pdf")
-  versionNumber     Int      @default(1)
-  isActiveVersion   Boolean  @default(true)
-  uploadedById      String?
-  uploadedAt        DateTime @default(now())
+  id               String            @id @default(cuid())
+  siteTrackingId   String
+  siteTracking     LeaseSiteTracking @relation(fields: [siteTrackingId], references: [id], onDelete: Cascade)
+  docType          String // MANAGEMENT_DECISION, DUE_NOTICE, PAYMENT_RECEIPT, WARNING_LETTER, OTHER
+  fileName         String
+  originalFileName String
+  filePath         String
+  fileSize         Int
+  mimeType         String            @default("application/pdf")
+  versionNumber    Int               @default(1)
+  isActiveVersion  Boolean           @default(true)
+  uploadedById     String?
+  uploadedAt       DateTime          @default(now())
 
   @@index([siteTrackingId])
 }
 
 model NotaryProcess {
-  id                    String   @id @default(cuid())
-  propertyId            String
-  property              Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  leaseContractId       String
-  leaseContract         LeaseContract @relation(fields: [leaseContractId], references: [id], onDelete: Restrict)
-  tenantCariId          String
-  tenantCari            CashCari @relation("NotaryTenantCari", fields: [tenantCariId], references: [id], onDelete: Restrict)
-  landlordCariId        String
-  landlordCari          CashCari @relation("NotaryLandlordCari", fields: [landlordCariId], references: [id], onDelete: Restrict)
-  responsibleUserId     String?
-  responsibleUser       User?    @relation(fields: [responsibleUserId], references: [id], onDelete: SetNull)
+  id                String        @id @default(cuid())
+  propertyId        String
+  property          Property      @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  leaseContractId   String
+  leaseContract     LeaseContract @relation(fields: [leaseContractId], references: [id], onDelete: Restrict)
+  tenantCariId      String
+  tenantCari        CashCari      @relation("NotaryTenantCari", fields: [tenantCariId], references: [id], onDelete: Restrict)
+  landlordCariId    String
+  landlordCari      CashCari      @relation("NotaryLandlordCari", fields: [landlordCariId], references: [id], onDelete: Restrict)
+  responsibleUserId String?
+  responsibleUser   User?         @relation(fields: [responsibleUserId], references: [id], onDelete: SetNull)
 
-  processType           String   // KIRA_ODEME_IHTARI, TAHLIYE_IHTARI, FESIH_BILDIRIMI, KIRA_ARTIS_BILDIRIMI, BORC_BILDIRIMI, DIGER
-  warningReason         String?  // RENT_DELAY_30_PLUS, AIDAT_BORCU, SOZLESME_IHLALI, TAHLIYE_SURESI_DOLDU, ABONELIK_DEVRI_YOK, SITE_BORCU, DIGER
-  suggestedNoticeType   String?  // KIRA_ODEME_IHTARI ...
-  noticeDate            DateTime
-  notaryName            String?
-  journalNo             String?
-  deliveryMethod        String?  // IADELI_TAAHHUTLU, NOTER_TEBLIGI, DIGER
-  status                String   @default("DRAFT") // DRAFT, READY_FOR_NOTARY, SENT, DELIVERED, RETURNED, PAYMENT_RECEIVED, LEGAL_PROCESS_STARTED, CLOSED
+  processType         String // KIRA_ODEME_IHTARI, TAHLIYE_IHTARI, FESIH_BILDIRIMI, KIRA_ARTIS_BILDIRIMI, BORC_BILDIRIMI, DIGER
+  warningReason       String? // RENT_DELAY_30_PLUS, AIDAT_BORCU, SOZLESME_IHLALI, TAHLIYE_SURESI_DOLDU, ABONELIK_DEVRI_YOK, SITE_BORCU, DIGER
+  suggestedNoticeType String? // KIRA_ODEME_IHTARI ...
+  noticeDate          DateTime
+  notaryName          String?
+  journalNo           String?
+  deliveryMethod      String? // IADELI_TAAHHUTLU, NOTER_TEBLIGI, DIGER
+  status              String   @default("DRAFT") // DRAFT, READY_FOR_NOTARY, SENT, DELIVERED, RETURNED, PAYMENT_RECEIVED, LEGAL_PROCESS_STARTED, CLOSED
 
-  noticeContent         String?  @db.Text
-  debtAmount            Decimal? @db.Decimal(14, 2)
-  lastPaymentDueDays    Int?
-  periodStartDate       DateTime?
-  legalBasis            String?  @db.Text
-  legalEligible         Boolean  @default(false)
-  legalEligibleAt       DateTime?
+  noticeContent      String?   @db.Text
+  debtAmount         Decimal?  @db.Decimal(14, 2)
+  lastPaymentDueDays Int?
+  periodStartDate    DateTime?
+  legalBasis         String?   @db.Text
+  legalEligible      Boolean   @default(false)
+  legalEligibleAt    DateTime?
 
-  linkedTransactionId   String?
-  collectedAmount       Decimal? @db.Decimal(14, 2)
-  penaltyAmount         Decimal? @db.Decimal(14, 2)
-  paymentReceivedAt     DateTime?
+  linkedTransactionId String?
+  collectedAmount     Decimal?  @db.Decimal(14, 2)
+  penaltyAmount       Decimal?  @db.Decimal(14, 2)
+  paymentReceivedAt   DateTime?
 
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  documents             NotaryDocument[]
+  documents NotaryDocument[]
 
   @@index([propertyId])
   @@index([leaseContractId])
@@ -1022,58 +1079,58 @@ model NotaryProcess {
 }
 
 model NotaryDocument {
-  id                String   @id @default(cuid())
-  notaryProcessId   String
-  notaryProcess     NotaryProcess @relation(fields: [notaryProcessId], references: [id], onDelete: Cascade)
-  docType           String   // IHTAR_METNI, NOTER_ONAYLI, TEBLIGAT_BELGESI, TESLIM_TUTANAGI, IADE_BELGESI, ODEME_DEKONTU, DIGER
-  fileName          String
-  originalFileName  String
-  filePath          String
-  fileSize          Int
-  mimeType          String   @default("application/pdf")
-  versionNumber     Int      @default(1)
-  isActiveVersion   Boolean  @default(true)
-  uploadedById      String?
-  uploadedAt        DateTime @default(now())
+  id               String        @id @default(cuid())
+  notaryProcessId  String
+  notaryProcess    NotaryProcess @relation(fields: [notaryProcessId], references: [id], onDelete: Cascade)
+  docType          String // IHTAR_METNI, NOTER_ONAYLI, TEBLIGAT_BELGESI, TESLIM_TUTANAGI, IADE_BELGESI, ODEME_DEKONTU, DIGER
+  fileName         String
+  originalFileName String
+  filePath         String
+  fileSize         Int
+  mimeType         String        @default("application/pdf")
+  versionNumber    Int           @default(1)
+  isActiveVersion  Boolean       @default(true)
+  uploadedById     String?
+  uploadedAt       DateTime      @default(now())
 
   @@index([notaryProcessId])
 }
 
 // --- UYAP / İcra Haciz Takibi ---
 model EnforcementLien {
-  id                  String   @id @default(cuid())
-  propertyId          String
-  property            Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  ownerId             String?
-  owner               Customer? @relation(fields: [ownerId], references: [id], onDelete: SetNull)
-  ownerName           String?
-  propertyScope       String   @default("portfolio") // portfolio, customer
-  lienStatus          String   @default("ACTIVE") // ACTIVE, REMOVAL_IN_PROGRESS, RESOLVED, CANCELLED
-  lienType            String   // VERGI, BANKA, SGK, MAHKEME, DIGER
-  creditorName        String
-  creditorCariId      String?
-  creditorCari        CashCari? @relation(fields: [creditorCariId], references: [id], onDelete: SetNull)
-  priorityRank        Int      @default(1)
-  isBlockingSale      Boolean  @default(true)
-  totalAmount         Decimal  @db.Decimal(14, 2)
-  paidAmount          Decimal  @db.Decimal(14, 2) @default(0)
-  remainingAmount     Decimal  @db.Decimal(14, 2) @default(0)
-  riskScore           Int      @default(0)
-  riskLevel           String   @default("ORTA") // DUSUK, ORTA, YUKSEK
-  companyId           String?
-  lienDate            DateTime
-  removalStartedAt    DateTime?
-  removalStage        String?  // STARTED, IN_REVIEW, PENDING_APPROVAL, RELEASED
-  estimatedResolveAt  DateTime?
-  resolvedAt          DateTime?
-  closureDays         Int?
-  notes               String?  @db.Text
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                 String    @id @default(cuid())
+  propertyId         String
+  property           Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  ownerId            String?
+  owner              Customer? @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerName          String?
+  propertyScope      String    @default("portfolio") // portfolio, customer
+  lienStatus         String    @default("ACTIVE") // ACTIVE, REMOVAL_IN_PROGRESS, RESOLVED, CANCELLED
+  lienType           String // VERGI, BANKA, SGK, MAHKEME, DIGER
+  creditorName       String
+  creditorCariId     String?
+  creditorCari       CashCari? @relation(fields: [creditorCariId], references: [id], onDelete: SetNull)
+  priorityRank       Int       @default(1)
+  isBlockingSale     Boolean   @default(true)
+  totalAmount        Decimal   @db.Decimal(14, 2)
+  paidAmount         Decimal   @default(0) @db.Decimal(14, 2)
+  remainingAmount    Decimal   @default(0) @db.Decimal(14, 2)
+  riskScore          Int       @default(0)
+  riskLevel          String    @default("ORTA") // DUSUK, ORTA, YUKSEK
+  companyId          String?
+  lienDate           DateTime
+  removalStartedAt   DateTime?
+  removalStage       String? // STARTED, IN_REVIEW, PENDING_APPROVAL, RELEASED
+  estimatedResolveAt DateTime?
+  resolvedAt         DateTime?
+  closureDays        Int?
+  notes              String?   @db.Text
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  events              EnforcementLienEvent[]
-  payments            EnforcementLienPayment[]
-  documents           EnforcementLienDocument[]
+  events    EnforcementLienEvent[]
+  payments  EnforcementLienPayment[]
+  documents EnforcementLienDocument[]
 
   @@index([propertyId])
   @@index([ownerId])
@@ -1087,84 +1144,84 @@ model EnforcementLien {
 }
 
 model EnforcementLienEvent {
-  id             String   @id @default(cuid())
-  lienId         String
-  lien           EnforcementLien @relation(fields: [lienId], references: [id], onDelete: Cascade)
-  eventType      String   // LIEN_PLACED, NOTIFICATION, PAYMENT, INSTALLMENT, SETTLEMENT, REMOVAL_STARTED, RELEASED, NOTE
-  stage          String?
-  eventDate      DateTime @default(now())
-  note           String?  @db.Text
-  createdAt      DateTime @default(now())
+  id        String          @id @default(cuid())
+  lienId    String
+  lien      EnforcementLien @relation(fields: [lienId], references: [id], onDelete: Cascade)
+  eventType String // LIEN_PLACED, NOTIFICATION, PAYMENT, INSTALLMENT, SETTLEMENT, REMOVAL_STARTED, RELEASED, NOTE
+  stage     String?
+  eventDate DateTime        @default(now())
+  note      String?         @db.Text
+  createdAt DateTime        @default(now())
 
   @@index([lienId, eventDate])
 }
 
 model EnforcementLienPayment {
-  id               String   @id @default(cuid())
-  lienId           String
-  lien             EnforcementLien @relation(fields: [lienId], references: [id], onDelete: Cascade)
-  amount           Decimal  @db.Decimal(14, 2)
-  paymentDate      DateTime @default(now())
-  accountId        String?
-  account          Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  linkedTxId       String?
-  note             String?  @db.Text
-  createdAt        DateTime @default(now())
+  id          String          @id @default(cuid())
+  lienId      String
+  lien        EnforcementLien @relation(fields: [lienId], references: [id], onDelete: Cascade)
+  amount      Decimal         @db.Decimal(14, 2)
+  paymentDate DateTime        @default(now())
+  accountId   String?
+  account     Account?        @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  linkedTxId  String?
+  note        String?         @db.Text
+  createdAt   DateTime        @default(now())
 
   @@index([lienId, paymentDate])
   @@index([accountId])
 }
 
 model EnforcementLienDocument {
-  id                String   @id @default(cuid())
-  lienId            String
-  lien              EnforcementLien @relation(fields: [lienId], references: [id], onDelete: Cascade)
-  docType           String   // HACIZ_BELGESI, TEBLIGAT, ODEME_DEKONTU, KALDIRMA_BASVURUSU, KALDIRMA_ONAYI, DIGER
-  fileName          String
-  originalFileName  String
-  filePath          String
-  fileSize          Int
-  mimeType          String   @default("application/pdf")
-  versionNumber     Int      @default(1)
-  isActiveVersion   Boolean  @default(true)
-  uploadedById      String?
-  uploadedAt        DateTime @default(now())
+  id               String          @id @default(cuid())
+  lienId           String
+  lien             EnforcementLien @relation(fields: [lienId], references: [id], onDelete: Cascade)
+  docType          String // HACIZ_BELGESI, TEBLIGAT, ODEME_DEKONTU, KALDIRMA_BASVURUSU, KALDIRMA_ONAYI, DIGER
+  fileName         String
+  originalFileName String
+  filePath         String
+  fileSize         Int
+  mimeType         String          @default("application/pdf")
+  versionNumber    Int             @default(1)
+  isActiveVersion  Boolean         @default(true)
+  uploadedById     String?
+  uploadedAt       DateTime        @default(now())
 
   @@index([lienId])
 }
 
 // --- Ruhsat / Müteahhit Proje Dosyaları ---
 model ContractorProject {
-  id                    String   @id @default(cuid())
-  projectName           String
-  scope                 String   @default("portfolio") // portfolio, customer
-  parcelInfo            String?
-  propertyId            String?
-  property              Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  ownerCustomerId       String?
-  ownerCustomer         Customer? @relation("ContractorProjectOwner", fields: [ownerCustomerId], references: [id], onDelete: SetNull)
-  contractorCariId      String?
-  contractorCari        CashCari? @relation("ContractorProjectContractorCari", fields: [contractorCariId], references: [id], onDelete: SetNull)
-  contractType          String   @default("KAT_KARSILIGI") // KAT_KARSILIGI, OZEL_TAAHHUT
-  status                String   @default("DRAFT") // DRAFT, COLLECTING, SIGNED, NOTARY, COMPLETED, ON_HOLD, ARCHIVED
-  contractDate          DateTime?
-  powerOfAttorneyStatus String   @default("UNKNOWN") // HAS, NONE, EXPIRED, UNKNOWN
-  invoiceVoucherStatus  String   @default("PENDING") // PENDING, READY, ISSUED
-  missingDocCount       Int      @default(0)
-  responsibleName       String?
-  responsibleUserId     String?
-  shareOwnerPct         Decimal? @db.Decimal(5, 2)
-  shareContractorPct    Decimal? @db.Decimal(5, 2)
+  id                      String    @id @default(cuid())
+  projectName             String
+  scope                   String    @default("portfolio") // portfolio, customer
+  parcelInfo              String?
+  propertyId              String?
+  property                Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  ownerCustomerId         String?
+  ownerCustomer           Customer? @relation("ContractorProjectOwner", fields: [ownerCustomerId], references: [id], onDelete: SetNull)
+  contractorCariId        String?
+  contractorCari          CashCari? @relation("ContractorProjectContractorCari", fields: [contractorCariId], references: [id], onDelete: SetNull)
+  contractType            String    @default("KAT_KARSILIGI") // KAT_KARSILIGI, OZEL_TAAHHUT
+  status                  String    @default("DRAFT") // DRAFT, COLLECTING, SIGNED, NOTARY, COMPLETED, ON_HOLD, ARCHIVED
+  contractDate            DateTime?
+  powerOfAttorneyStatus   String    @default("UNKNOWN") // HAS, NONE, EXPIRED, UNKNOWN
+  invoiceVoucherStatus    String    @default("PENDING") // PENDING, READY, ISSUED
+  missingDocCount         Int       @default(0)
+  responsibleName         String?
+  responsibleUserId       String?
+  shareOwnerPct           Decimal?  @db.Decimal(5, 2)
+  shareContractorPct      Decimal?  @db.Decimal(5, 2)
   independentSectionCount Int?
-  paymentNotes          String?  @db.Text
-  note                  String?  @db.Text
-  companyId             String?
-  openedAt              DateTime @default(now())
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  paymentNotes            String?   @db.Text
+  note                    String?   @db.Text
+  companyId               String?
+  openedAt                DateTime  @default(now())
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
 
-  documents             ContractorProjectDocument[]
-  events                ContractorProjectEvent[]
+  documents ContractorProjectDocument[]
+  events    ContractorProjectEvent[]
 
   @@index([scope])
   @@index([propertyId])
@@ -1176,34 +1233,34 @@ model ContractorProject {
 }
 
 model ContractorProjectDocument {
-  id               String   @id @default(cuid())
+  id               String            @id @default(cuid())
   projectId        String
   project          ContractorProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  category         String   // CONTRACT_DRAFT, CONTRACT_SIGNED, POWER_OF_ATTORNEY, EXPENSE_VOUCHER, LAND_INVOICE, OTHER
+  category         String // CONTRACT_DRAFT, CONTRACT_SIGNED, POWER_OF_ATTORNEY, EXPENSE_VOUCHER, LAND_INVOICE, OTHER
   subType          String?
   fileName         String
   originalFileName String
   filePath         String
   fileSize         Int
   mimeType         String
-  note             String?  @db.Text
+  note             String?           @db.Text
   uploadedBy       String?
-  uploadedAt       DateTime @default(now())
+  uploadedAt       DateTime          @default(now())
 
   @@index([projectId])
   @@index([category])
 }
 
 model ContractorProjectEvent {
-  id          String   @id @default(cuid())
-  projectId   String
-  project     ContractorProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  eventType   String
-  eventDate   DateTime @default(now())
-  actorName   String?
-  note        String?  @db.Text
-  documentId  String?
-  createdAt   DateTime @default(now())
+  id         String            @id @default(cuid())
+  projectId  String
+  project    ContractorProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  eventType  String
+  eventDate  DateTime          @default(now())
+  actorName  String?
+  note       String?           @db.Text
+  documentId String?
+  createdAt  DateTime          @default(now())
 
   @@index([projectId, eventDate])
 }
@@ -1246,41 +1303,41 @@ enum InspectionSeverity {
 }
 
 model FieldInspection {
-  id                 String                @id @default(cuid())
-  propertyId         String
-  property           Property              @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  status             FieldInspectionStatus @default(REQUESTED)
-  assignedTo         String?
-  requestedBy        String?
-  approvedBy         String?
-  startedAt          DateTime?
-  completedAt        DateTime?
-  approvedAt         DateTime?
-  locationLat        Float?
-  locationLng        Float?
-  addressVerified    Boolean?
-  identityData       Json?
-  legalData          Json?
-  buildingData       Json?
-  systemsData        Json?
-  extrasData         Json?
-  resultData         Json?
-  totalIssuesCount   Int                   @default(0)
-  riskScore          Int                   @default(0)
-  riskLevel          String                @default("LOW")
-  debtFlag           Boolean               @default(false)
-  lienFlag           Boolean               @default(false)
-  legalFlag          Boolean               @default(false)
-  publishReady       Boolean               @default(false)
-  requiresExtraApproval Boolean            @default(false)
-  createdAt          DateTime              @default(now())
-  updatedAt          DateTime              @updatedAt
+  id                    String                @id @default(cuid())
+  propertyId            String
+  property              Property              @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  status                FieldInspectionStatus @default(REQUESTED)
+  assignedTo            String?
+  requestedBy           String?
+  approvedBy            String?
+  startedAt             DateTime?
+  completedAt           DateTime?
+  approvedAt            DateTime?
+  locationLat           Float?
+  locationLng           Float?
+  addressVerified       Boolean?
+  identityData          Json?
+  legalData             Json?
+  buildingData          Json?
+  systemsData           Json?
+  extrasData            Json?
+  resultData            Json?
+  totalIssuesCount      Int                   @default(0)
+  riskScore             Int                   @default(0)
+  riskLevel             String                @default("LOW")
+  debtFlag              Boolean               @default(false)
+  lienFlag              Boolean               @default(false)
+  legalFlag             Boolean               @default(false)
+  publishReady          Boolean               @default(false)
+  requiresExtraApproval Boolean               @default(false)
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
 
-  rooms              InspectionRoom[]
-  checkItems         InspectionCheckItem[]
-  media              InspectionMedia[]
-  alerts             InspectionAlert[]
-  publicReport       InspectionPublicReport?
+  rooms        InspectionRoom[]
+  checkItems   InspectionCheckItem[]
+  media        InspectionMedia[]
+  alerts       InspectionAlert[]
+  publicReport InspectionPublicReport?
 
   @@index([propertyId, status])
   @@index([assignedTo])
@@ -1296,63 +1353,63 @@ model InspectionRoom {
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
-  checkItems   InspectionCheckItem[]
-  media        InspectionMedia[]
+  checkItems InspectionCheckItem[]
+  media      InspectionMedia[]
 
   @@index([inspectionId, order])
 }
 
 model InspectionCheckItem {
-  id             String               @id @default(cuid())
-  inspectionId   String
-  inspection     FieldInspection      @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
-  roomId         String?
-  room           InspectionRoom?      @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  category       String
-  itemKey        String
-  itemLabel      String
-  status         InspectionItemStatus @default(NOT_CHECKED)
-  hasIssue       Boolean              @default(false)
-  requiresPhoto  Boolean              @default(false)
-  note           String?
-  createdAt      DateTime             @default(now())
-  updatedAt      DateTime             @updatedAt
+  id            String               @id @default(cuid())
+  inspectionId  String
+  inspection    FieldInspection      @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  roomId        String?
+  room          InspectionRoom?      @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  category      String
+  itemKey       String
+  itemLabel     String
+  status        InspectionItemStatus @default(NOT_CHECKED)
+  hasIssue      Boolean              @default(false)
+  requiresPhoto Boolean              @default(false)
+  note          String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
 
-  media          InspectionMedia[]
+  media InspectionMedia[]
 
   @@unique([inspectionId, roomId, itemKey])
   @@index([inspectionId, status])
 }
 
 model InspectionMedia {
-  id             String              @id @default(cuid())
-  inspectionId   String
-  inspection     FieldInspection     @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
-  checkItemId    String?
-  checkItem      InspectionCheckItem? @relation(fields: [checkItemId], references: [id], onDelete: SetNull)
-  roomId         String?
-  room           InspectionRoom?     @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  mediaType      InspectionMediaType
-  path           String
-  caption        String?
-  itemKey        String?
-  category       String?
-  createdAt      DateTime            @default(now())
+  id           String               @id @default(cuid())
+  inspectionId String
+  inspection   FieldInspection      @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  checkItemId  String?
+  checkItem    InspectionCheckItem? @relation(fields: [checkItemId], references: [id], onDelete: SetNull)
+  roomId       String?
+  room         InspectionRoom?      @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  mediaType    InspectionMediaType
+  path         String
+  caption      String?
+  itemKey      String?
+  category     String?
+  createdAt    DateTime             @default(now())
 
   @@index([inspectionId, checkItemId])
   @@index([inspectionId, roomId])
 }
 
 model InspectionAlert {
-  id           String            @id @default(cuid())
+  id           String              @id @default(cuid())
   inspectionId String
-  inspection   FieldInspection   @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  inspection   FieldInspection     @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
   type         InspectionAlertType
   severity     InspectionSeverity
   message      String
-  isResolved   Boolean           @default(false)
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
+  isResolved   Boolean             @default(false)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
 
   @@index([inspectionId, severity])
 }
@@ -1406,14 +1463,14 @@ model PropertyFeature {
 }
 
 model Customer {
-  id           String   @id @default(cuid())
+  id           String  @id @default(cuid())
   tip          String?
   adSoyad      String
   firmaAdi     String?
   tcNo         String?
   vergiNo      String?
   vergiDairesi String?
-  durum        String?  @default("Aktif")
+  durum        String? @default("Aktif")
   telefon      String
   telefon2     String?
   email        String
@@ -1425,43 +1482,127 @@ model Customer {
   kaynak       String?
   aralikMin    String?
   aralikMax    String?
-  puan         Int?     @default(0)
+  puan         Int?    @default(0)
   etiketler    String?
   sevmez       String?
   ozelNot      String?
   talepler     Json?
   timeline     Json?
 
-  afterSalesAsCustomer AfterSalesSupport[] @relation("AfterSalesCustomer")
-  afterSalesAsOwner    AfterSalesSupport[] @relation("AfterSalesOwner")
-  cashTransactions     CashTransaction[]
-  vergiBeyanlar        VergiBeyan[]
-  privateValuationRequests PrivateValuationRequest[]
-  tapuTransactionsAsMalik   TapuTransaction[] @relation("TapuMalikCustomer")
-  tapuTransactionsAsMusteri TapuTransaction[] @relation("TapuMusteriCustomer")
+  afterSalesAsCustomer      AfterSalesSupport[]        @relation("AfterSalesCustomer")
+  afterSalesAsOwner         AfterSalesSupport[]        @relation("AfterSalesOwner")
+  cashTransactions          CashTransaction[]
+  vergiBeyanlar             VergiBeyan[]
+  privateValuationRequests  PrivateValuationRequest[]
+  tapuTransactionsAsMalik   TapuTransaction[]          @relation("TapuMalikCustomer")
+  tapuTransactionsAsMusteri TapuTransaction[]          @relation("TapuMusteriCustomer")
   enforcementLiens          EnforcementLien[]
-  contractorProjectsAsOwner ContractorProject[] @relation("ContractorProjectOwner")
+  contractorProjectsAsOwner ContractorProject[]        @relation("ContractorProjectOwner")
   smartMatches              SmartMatch[]
+  portalMemberships         CustomerPortalMembership[]
+  portalPropertyAccesses    CustomerPropertyAccess[]
+  portalInvites             CustomerPortalInvite[]
+  portalAuditLogs           CustomerPortalAuditLog[]
 
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CustomerPortalPackage {
+  id            String   @id @default(cuid())
+  name          String
+  code          String   @unique
+  isActive      Boolean  @default(true)
+  featureMatrix Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  memberships CustomerPortalMembership[]
+}
+
+model CustomerPortalMembership {
+  id                     String                @id @default(cuid())
+  customerId             String
+  customer               Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  packageId              String
+  package                CustomerPortalPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  status                 String                @default("PENDING")
+  panelEnabled           Boolean               @default(false)
+  packageFeatureSnapshot Json?
+  approvedAt             DateTime?
+  expiresAt              DateTime?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+
+  invites CustomerPortalInvite[]
+
+  @@index([customerId])
+  @@unique([customerId])
+  @@index([packageId])
+  @@index([status])
+  @@index([panelEnabled])
+}
+
+model CustomerPropertyAccess {
+  id              String   @id @default(cuid())
+  customerId      String
+  customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  propertyId      String
+  property        Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  visibilityFlags Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([customerId, propertyId])
+  @@index([customerId])
+  @@index([propertyId])
+}
+
+model CustomerPortalInvite {
+  id           String                    @id @default(cuid())
+  token        String                    @unique
+  customerId   String
+  customer     Customer                  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  membershipId String?
+  membership   CustomerPortalMembership? @relation(fields: [membershipId], references: [id], onDelete: SetNull)
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdBy    String?
+  createdAt    DateTime                  @default(now())
+
+  @@index([customerId])
+  @@index([membershipId])
+  @@index([expiresAt])
+}
+
+model CustomerPortalAuditLog {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  action     String
+  actor      String?
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([action])
 }
 
 model AfterSalesSupport {
-  id         String   @id @default(cuid())
+  id         String  @id @default(cuid())
   customerId String
   ownerId    String?
   propertyId String?
 
-  complaintTitle String
-  complaintText  String
-  complaintPhotos Json?
+  complaintTitle     String
+  complaintText      String
+  complaintPhotos    Json?
   complaintDocuments Json?
-  priority       String   @default("Orta")
-  adminTimeline  Json?
-  status         String   @default("Açık")
-  soldAt         DateTime?
-  internalNote   String?
+  priority           String    @default("Orta")
+  adminTimeline      Json?
+  status             String    @default("Açık")
+  soldAt             DateTime?
+  internalNote       String?
 
   customer Customer  @relation("AfterSalesCustomer", fields: [customerId], references: [id], onDelete: Cascade)
   owner    Customer? @relation("AfterSalesOwner", fields: [ownerId], references: [id], onDelete: SetNull)
@@ -1473,33 +1614,33 @@ model AfterSalesSupport {
 
 model CompanyVehicle {
   id          String   @id @default(cuid())
-  plate       String   // plaka
-  brand       String?  // marka
-  model       String?  // model
+  plate       String // plaka
+  brand       String? // marka
+  model       String? // model
   description String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  handovers   VehicleHandover[]
+  handovers VehicleHandover[]
 
   @@index([plate])
 }
 
 model VehicleHandover {
-  id               String    @id @default(cuid())
-  vehicleId        String
-  vehicle          CompanyVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  userId           String    // personel (User.id)
-  takenAt          DateTime  @default(now())
-  returnedAt       DateTime?
-  noteOnTake       String?
-  noteOnReturn     String?
-  conditionOnReturn String?  // teslim durumu: İyi, Hasarlı, vb.
-  kmOnTake         Int?     // araç alırken km
-  kmOnReturn       Int?
-  returnPhotoPath  String?  // hasar varsa teslim fotoğrafı
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id                String         @id @default(cuid())
+  vehicleId         String
+  vehicle           CompanyVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  userId            String // personel (User.id)
+  takenAt           DateTime       @default(now())
+  returnedAt        DateTime?
+  noteOnTake        String?
+  noteOnReturn      String?
+  conditionOnReturn String? // teslim durumu: İyi, Hasarlı, vb.
+  kmOnTake          Int? // araç alırken km
+  kmOnReturn        Int?
+  returnPhotoPath   String? // hasar varsa teslim fotoğrafı
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 
   @@index([vehicleId])
   @@index([userId])
@@ -1508,54 +1649,54 @@ model VehicleHandover {
 
 // --- Personel masraf girişi (muhasebe arayüzüne hazır) ---
 model ExpenseCategory {
-  id    String   @id @default(cuid())
-  name  String
-  code  String?
-  order Int      @default(0)
+  id            String               @id @default(cuid())
+  name          String
+  code          String?
+  order         Int                  @default(0)
   subcategories ExpenseSubcategory[]
-  expenses     PersonnelExpense[]
+  expenses      PersonnelExpense[]
 
   @@index([order])
 }
 
 model ExpenseSubcategory {
-  id         String   @id @default(cuid())
+  id         String             @id @default(cuid())
   categoryId String
-  category   ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  name       String   // Yakıt gideri, Toplu taşıma, vb.
-  order      Int      @default(0)
+  category   ExpenseCategory    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String // Yakıt gideri, Toplu taşıma, vb.
+  order      Int                @default(0)
   expenses   PersonnelExpense[]
 
   @@index([categoryId])
 }
 
 model PersonnelExpense {
-  id          String   @id @default(cuid())
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expenseDate DateTime // masraf tarihi
-  categoryId  String
-  category    ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  subcategoryId String
-  subcategory   ExpenseSubcategory @relation(fields: [subcategoryId], references: [id], onDelete: Restrict)
-  amount      Decimal  @db.Decimal(12, 2)
-  currency    String   @default("TRY") // TRY, USD, EUR
-  hasVat      Boolean  @default(false)
-  vatRate     Decimal? @db.Decimal(5, 2) // 18, 10, 8 vb.
-  hasReceipt  Boolean  @default(false)
-  documentPath String? // yüklenen fatura/fiş (foto veya PDF)
-  projectRef  String?  // proje / saha / iş emri
-  description String? // açıklama (Diğer kategorisinde zorunlu)
-  paymentType String   // OUT_OF_POCKET, COMPANY_CARD, ADVANCE
-  status      String   @default("PENDING") // PENDING, UNDER_REVIEW, APPROVED, REJECTED
+  id                    String             @id @default(cuid())
+  userId                String
+  user                  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expenseDate           DateTime // masraf tarihi
+  categoryId            String
+  category              ExpenseCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategoryId         String
+  subcategory           ExpenseSubcategory @relation(fields: [subcategoryId], references: [id], onDelete: Restrict)
+  amount                Decimal            @db.Decimal(12, 2)
+  currency              String             @default("TRY") // TRY, USD, EUR
+  hasVat                Boolean            @default(false)
+  vatRate               Decimal?           @db.Decimal(5, 2) // 18, 10, 8 vb.
+  hasReceipt            Boolean            @default(false)
+  documentPath          String? // yüklenen fatura/fiş (foto veya PDF)
+  projectRef            String? // proje / saha / iş emri
+  description           String? // açıklama (Diğer kategorisinde zorunlu)
+  paymentType           String // OUT_OF_POCKET, COMPANY_CARD, ADVANCE
+  status                String             @default("PENDING") // PENDING, UNDER_REVIEW, APPROVED, REJECTED
   // Muhasebe alanları (ileride)
   accountingAccountCode String?
-  vatDeductible          Boolean?
+  vatDeductible         Boolean?
   closesAdvance         Boolean?
   reviewedAt            DateTime?
   reviewedBy            String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
 
   @@index([userId])
   @@index([expenseDate])
@@ -1567,10 +1708,10 @@ model PersonnelExpense {
 model FxRate {
   id            String   @id @default(cuid())
   date          DateTime @db.Date // YYYY-MM-DD
-  baseCurrency  String   // USD, EUR
+  baseCurrency  String // USD, EUR
   quoteCurrency String   @default("TRY")
   rate          Decimal  @db.Decimal(18, 6) // 1 base = rate quote
-  source        String   // TCMB, ECB, MANUAL
+  source        String // TCMB, ECB, MANUAL
   fetchedAt     DateTime @default(now())
   isOfficial    Boolean  @default(true)
 
@@ -1581,25 +1722,25 @@ model FxRate {
 
 // --- Gelir/Gider (Kasa) modülü ---
 model Account {
-  id              String   @id @default(cuid())
-  name            String   // Kasa TL, Banka Ziraat TL, Banka Garanti USD
-  type            String   // KASA, BANKA, POS, CECK_SENET
-  currency        String   @default("TRY")
-  openingBalance  Decimal  @db.Decimal(14, 2) @default(0)
-  isActive        Boolean  @default(true)
-  order           Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id             String   @id @default(cuid())
+  name           String // Kasa TL, Banka Ziraat TL, Banka Garanti USD
+  type           String // KASA, BANKA, POS, CECK_SENET
+  currency       String   @default("TRY")
+  openingBalance Decimal  @default(0) @db.Decimal(14, 2)
+  isActive       Boolean  @default(true)
+  order          Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  transactionsOut CashTransaction[]  @relation("AccountOut")
-  transactionsIn  CashTransaction[]   @relation("AccountIn")
-  receipts        Receipt[]
-  propertySalesDefault PropertySale[]
+  transactionsOut         CashTransaction[]                @relation("AccountOut")
+  transactionsIn          CashTransaction[]                @relation("AccountIn")
+  receipts                Receipt[]
+  propertySalesDefault    PropertySale[]
   attributeChangeExpenses PropertyAttributeChangeExpense[]
-  inheritanceExpenses    InheritanceExpense[]
-  cadastreExpenses       CadastreExpense[]
-  leaseContracts         LeaseContract[]
-  leaseAccruals          LeaseAccrual[]
+  inheritanceExpenses     InheritanceExpense[]
+  cadastreExpenses        CadastreExpense[]
+  leaseContracts          LeaseContract[]
+  leaseAccruals           LeaseAccrual[]
   enforcementLienPayments EnforcementLienPayment[]
 
   @@index([type, isActive])
@@ -1608,7 +1749,7 @@ model Account {
 // Muhasebe cari havuzu (CRM dışı, kasa için kendi cari kartları)
 model CashCari {
   id                String   @id @default(cuid())
-  name              String   // Unvan / Ad soyad
+  name              String // Unvan / Ad soyad
   type              String   @default("Diger") // Musteri, Tedarikci, Personel, ResmiKurum, Diger
   vknTckn           String?
   vergiDairesi      String?
@@ -1616,63 +1757,108 @@ model CashCari {
   phone             String?
   email             String?
   description       String?
+  specialties       Json? // ["elektrik","su","boya"]
+  score             Int      @default(0) // 0-100 performans puani
+  isActiveWorker    Boolean  @default(true)
   // Cari Hesaplar modülü alanları
   status            String   @default("ACTIVE") // ACTIVE, BLOCKED, LEGAL_PROCESS, BLACKLISTED
   iban              String?
   defaultCurrency   String?  @default("TRY")
   riskLimit         Decimal? @db.Decimal(14, 2)
-  defaultDueDays    Int?     // varsayılan vade günü
-  defaultVatProfile String?  // varsayılan KDV profili
-  defaultTevkifat   Decimal?  @db.Decimal(5, 2) // varsayılan tevkifat oranı
+  defaultDueDays    Int? // varsayılan vade günü
+  defaultVatProfile String? // varsayılan KDV profili
+  defaultTevkifat   Decimal? @db.Decimal(5, 2) // varsayılan tevkifat oranı
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  transactions   CashTransaction[]
-  invoices      Invoice[]
-  receipts      Receipt[]
-  ledgerEntries CariLedger[]
-  mutabakatLogs MutabakatLog[]
-  contracts     Contract[]
-  propertySalesAsBuyer PropertySale[]
+  transactions                        CashTransaction[]
+  invoices                            Invoice[]
+  receipts                            Receipt[]
+  ledgerEntries                       CariLedger[]
+  mutabakatLogs                       MutabakatLog[]
+  contracts                           Contract[]
+  propertySalesAsBuyer                PropertySale[]
   privateValuationRequestsAsRequester PrivateValuationRequest[]
-  tapuAsMalik   TapuTransaction[] @relation("TapuMalik")
-  tapuAsMusteri TapuTransaction[] @relation("TapuMusteri")
-  tapuAsVekil  TapuTransaction[] @relation("TapuVekil")
-  inheritancesAsDeceased Inheritance[]
-  inheritanceHeirs      InheritanceHeir[] @relation("HeirCari")
-  inheritanceHeirsAsVekil InheritanceHeir[] @relation("HeirVekilCari")
-  cadastreProcessesAsMalik CadastreProcess[] @relation("CadastreMalikCari")
-  leaseContractsAsLandlord LeaseContract[] @relation("LeaseLandlordCari")
-  leaseContractsAsTenant   LeaseContract[] @relation("LeaseTenantCari")
-  leaseAccrualsAsTenant    LeaseAccrual[] @relation("LeaseAccrualTenantCari")
-  leaseTrackingsAsLandlord LeaseTracking[] @relation("LeaseTrackingLandlordCari")
-  leaseTrackingsAsTenant   LeaseTracking[] @relation("LeaseTrackingTenantCari")
-  leaseSubscriptionsAsOldSubscriber LeaseSubscription[] @relation("LeaseSubOldCari")
-  leaseSubscriptionsAsNewSubscriber LeaseSubscription[] @relation("LeaseSubNewCari")
-  notaryProcessesAsTenant  NotaryProcess[] @relation("NotaryTenantCari")
-  notaryProcessesAsLandlord NotaryProcess[] @relation("NotaryLandlordCari")
-  enforcementLiensAsCreditor EnforcementLien[]
-  contractorProjectsAsContractor ContractorProject[] @relation("ContractorProjectContractorCari")
+  tapuAsMalik                         TapuTransaction[]         @relation("TapuMalik")
+  tapuAsMusteri                       TapuTransaction[]         @relation("TapuMusteri")
+  tapuAsVekil                         TapuTransaction[]         @relation("TapuVekil")
+  inheritancesAsDeceased              Inheritance[]
+  inheritanceHeirs                    InheritanceHeir[]         @relation("HeirCari")
+  inheritanceHeirsAsVekil             InheritanceHeir[]         @relation("HeirVekilCari")
+  cadastreProcessesAsMalik            CadastreProcess[]         @relation("CadastreMalikCari")
+  leaseContractsAsLandlord            LeaseContract[]           @relation("LeaseLandlordCari")
+  leaseContractsAsTenant              LeaseContract[]           @relation("LeaseTenantCari")
+  leaseAccrualsAsTenant               LeaseAccrual[]            @relation("LeaseAccrualTenantCari")
+  leaseTrackingsAsLandlord            LeaseTracking[]           @relation("LeaseTrackingLandlordCari")
+  leaseTrackingsAsTenant              LeaseTracking[]           @relation("LeaseTrackingTenantCari")
+  leaseSubscriptionsAsOldSubscriber   LeaseSubscription[]       @relation("LeaseSubOldCari")
+  leaseSubscriptionsAsNewSubscriber   LeaseSubscription[]       @relation("LeaseSubNewCari")
+  notaryProcessesAsTenant             NotaryProcess[]           @relation("NotaryTenantCari")
+  notaryProcessesAsLandlord           NotaryProcess[]           @relation("NotaryLandlordCari")
+  enforcementLiensAsCreditor          EnforcementLien[]
+  contractorProjectsAsContractor      ContractorProject[]       @relation("ContractorProjectContractorCari")
+  supplierDispatches                  SupplierDispatch[]
 
   @@index([type])
   @@index([status])
+  @@index([isActiveWorker])
+}
+
+model SupplierDispatch {
+  id                String    @id @default(cuid())
+  supplierCariId    String
+  supplierCari      CashCari  @relation(fields: [supplierCariId], references: [id], onDelete: Restrict)
+  propertyId        String?
+  property          Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  city              String?
+  district          String?
+  complaintTitle    String
+  complaintDetail   String?
+  requestedAmount   Decimal?  @db.Decimal(14, 2)
+  currency          String    @default("TRY")
+  status            String    @default("PENDING") // PENDING, SENT, IN_PROGRESS, DONE, CANCELLED
+  sentAt            DateTime?
+  completedAt       DateTime?
+  assignedByUserId  String?
+  note              String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  media             SupplierDispatchMedia[]
+
+  @@index([supplierCariId])
+  @@index([propertyId])
+  @@index([status])
+  @@index([city, district])
+  @@index([createdAt])
+}
+
+model SupplierDispatchMedia {
+  id                String   @id @default(cuid())
+  dispatchId        String
+  dispatch          SupplierDispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  fileUrl           String
+  fileName          String?
+  createdAt         DateTime @default(now())
+
+  @@index([dispatchId])
 }
 
 // Cari ekstre (borç/alacak hareketleri, running balance)
 model CariLedger {
-  id               String   @id @default(cuid())
-  cashCariId       String
-  cashCari         CashCari @relation(fields: [cashCariId], references: [id], onDelete: Cascade)
-  transactionDate  DateTime
-  docType          String   // INVOICE_SALES, INVOICE_PURCHASE, RECEIPT, PAYMENT, ADJUSTMENT_DEBIT, ADJUSTMENT_CREDIT, KUR_FARKI, VIRMAN
-  docNo            String?
-  description      String?
-  debit            Decimal  @db.Decimal(14, 2) @default(0)
-  credit           Decimal  @db.Decimal(14, 2) @default(0)
-  sourceInvoiceId  String?
-  sourceReceiptId  String?
+  id                   String   @id @default(cuid())
+  cashCariId           String
+  cashCari             CashCari @relation(fields: [cashCariId], references: [id], onDelete: Cascade)
+  transactionDate      DateTime
+  docType              String // INVOICE_SALES, INVOICE_PURCHASE, RECEIPT, PAYMENT, ADJUSTMENT_DEBIT, ADJUSTMENT_CREDIT, KUR_FARKI, VIRMAN
+  docNo                String?
+  description          String?
+  debit                Decimal  @default(0) @db.Decimal(14, 2)
+  credit               Decimal  @default(0) @db.Decimal(14, 2)
+  sourceInvoiceId      String?
+  sourceReceiptId      String?
   sourcePropertySaleId String?
-  createdAt        DateTime @default(now())
+  createdAt            DateTime @default(now())
 
   @@index([cashCariId])
   @@index([cashCariId, transactionDate])
@@ -1680,101 +1866,101 @@ model CariLedger {
 
 // Mutabakat log: Gönderildi, Okundu, Onaylandı, Red edildi
 model MutabakatLog {
-  id          String   @id @default(cuid())
+  id         String   @id @default(cuid())
   cashCariId String
-  cashCari    CashCari @relation(fields: [cashCariId], references: [id], onDelete: Cascade)
-  periodFrom  DateTime
-  periodTo    DateTime
-  status      String   // SENT, READ, APPROVED, REJECTED
-  notedAt     DateTime @default(now())
+  cashCari   CashCari @relation(fields: [cashCariId], references: [id], onDelete: Cascade)
+  periodFrom DateTime
+  periodTo   DateTime
+  status     String // SENT, READ, APPROVED, REJECTED
+  notedAt    DateTime @default(now())
 
   @@index([cashCariId])
   @@index([cashCariId, periodFrom, periodTo])
 }
 
 model CashCategory {
-  id       String   @id @default(cuid())
-  type     String   // INCOME, EXPENSE
-  name     String
-  code     String?
-  order    Int      @default(0)
+  id            String            @id @default(cuid())
+  type          String // INCOME, EXPENSE
+  name          String
+  code          String?
+  order         Int               @default(0)
   subcategories CashSubcategory[]
-  transactions   CashTransaction[]
+  transactions  CashTransaction[]
 
   @@index([type, order])
 }
 
 model CashSubcategory {
-  id         String   @id @default(cuid())
-  categoryId String
-  category   CashCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  name       String
-  order      Int      @default(0)
+  id           String            @id @default(cuid())
+  categoryId   String
+  category     CashCategory      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name         String
+  order        Int               @default(0)
   transactions CashTransaction[]
 
   @@index([categoryId])
 }
 
 model CashTransaction {
-  id              String   @id @default(cuid())
-  receiptNo       String?  // Fiş no (örn 202501-001)
-  transactionType String   // GELIR, GIDER, VIRMAN, DEVIR
-  accountId       String   // gelir/gider: tek hesap; virman: kaynak hesap (çıkış)
-  account         Account  @relation("AccountOut", fields: [accountId], references: [id], onDelete: Restrict)
-  targetAccountId String?  // virman için hedef hesap (giriş)
-  targetAccount   Account? @relation("AccountIn", fields: [targetAccountId], references: [id], onDelete: SetNull)
-  transactionDate DateTime
-  valueDate       DateTime? // valör
-  paymentMethod   String   // NAKIT, HAVALE_EFT, FAST, POS, KREDI_KARTI, CEK, SENET
-  cariType        String?  // Musteri, Tedarikci, Personel, ResmiKurum, Diger
-  customerId      String?  // CRM müşteri
-  customer        Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  cashCariId      String?  // Muhasebe cari havuzu
-  cashCari        CashCari? @relation(fields: [cashCariId], references: [id], onDelete: SetNull)
-  categoryId      String?
-  category        CashCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  subcategoryId   String?
-  subcategory     CashSubcategory? @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
-  documentType    String?  // EFATURA, EARSIV, KAGIT_FATURA, PERAKENDE_FIS, MAKBUZ, GIDER_PUSULASI, DEKONT, SERBEST
-  documentNo      String?
-  documentDate    DateTime?
-  vknTckn         String?
-  description     String?
-  projectRef      String?
-  departmentRef   String?
-  matrah          Decimal? @db.Decimal(14, 2)
-  kdvAmount       Decimal? @db.Decimal(14, 2)
-  brutAmount      Decimal? @db.Decimal(14, 2)
-  tevkifatAmount  Decimal? @db.Decimal(14, 2)
-  stopajAmount    Decimal? @db.Decimal(14, 2)
-  damgaAmount     Decimal? @db.Decimal(14, 2)
-  netAmount       Decimal  @db.Decimal(14, 2) // kasaya giren/çıkan (orijinal para birimi)
-  currency        String   @default("TRY")   // TRY, USD, EUR
-  exchangeRate    Decimal? @db.Decimal(18, 6) // 1 birim = X TRY (işlem günü kuru)
-  exchangeRateDate DateTime? // kur tarihi (kilitleme)
+  id                 String           @id @default(cuid())
+  receiptNo          String? // Fiş no (örn 202501-001)
+  transactionType    String // GELIR, GIDER, VIRMAN, DEVIR
+  accountId          String // gelir/gider: tek hesap; virman: kaynak hesap (çıkış)
+  account            Account          @relation("AccountOut", fields: [accountId], references: [id], onDelete: Restrict)
+  targetAccountId    String? // virman için hedef hesap (giriş)
+  targetAccount      Account?         @relation("AccountIn", fields: [targetAccountId], references: [id], onDelete: SetNull)
+  transactionDate    DateTime
+  valueDate          DateTime? // valör
+  paymentMethod      String // NAKIT, HAVALE_EFT, FAST, POS, KREDI_KARTI, CEK, SENET
+  cariType           String? // Musteri, Tedarikci, Personel, ResmiKurum, Diger
+  customerId         String? // CRM müşteri
+  customer           Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  cashCariId         String? // Muhasebe cari havuzu
+  cashCari           CashCari?        @relation(fields: [cashCariId], references: [id], onDelete: SetNull)
+  categoryId         String?
+  category           CashCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subcategoryId      String?
+  subcategory        CashSubcategory? @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  documentType       String? // EFATURA, EARSIV, KAGIT_FATURA, PERAKENDE_FIS, MAKBUZ, GIDER_PUSULASI, DEKONT, SERBEST
+  documentNo         String?
+  documentDate       DateTime?
+  vknTckn            String?
+  description        String?
+  projectRef         String?
+  departmentRef      String?
+  matrah             Decimal?         @db.Decimal(14, 2)
+  kdvAmount          Decimal?         @db.Decimal(14, 2)
+  brutAmount         Decimal?         @db.Decimal(14, 2)
+  tevkifatAmount     Decimal?         @db.Decimal(14, 2)
+  stopajAmount       Decimal?         @db.Decimal(14, 2)
+  damgaAmount        Decimal?         @db.Decimal(14, 2)
+  netAmount          Decimal          @db.Decimal(14, 2) // kasaya giren/çıkan (orijinal para birimi)
+  currency           String           @default("TRY") // TRY, USD, EUR
+  exchangeRate       Decimal?         @db.Decimal(18, 6) // 1 birim = X TRY (işlem günü kuru)
+  exchangeRateDate   DateTime? // kur tarihi (kilitleme)
   exchangeRateSource String? // TCMB, ECB, MANUAL
-  netAmountTry    Decimal? @db.Decimal(14, 2) // netAmount * exchangeRate (persist, performans)
-  kdvEntryType    String?  // HARIC, DAHIL, ISTISNA
-  status          String   @default("DRAFT") // DRAFT, PENDING_APPROVAL, APPROVED, POSTED
-  createdById     String?
-  approvedById    String?
-  postedAt        DateTime?
-  transferPairId  String?  // virman için eş kayıt id
-  payrollSummaryId String? // prim ödemesi: bu fiş hangi bordroya ait
-  receiptId       String?  @unique // makbuz (tahsilat/ödeme) fişe dönüşünce
-  propertySaleId  String?  // taşınmaz satış tahsilatı
-  propertySale    PropertySale? @relation(fields: [propertySaleId], references: [id], onDelete: SetNull)
-  hakedisUserId   String?  // personel hakediş ödemesi: personel
-  hakedisPeriodId String?  // personel hakediş ödemesi: dönem
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  netAmountTry       Decimal?         @db.Decimal(14, 2) // netAmount * exchangeRate (persist, performans)
+  kdvEntryType       String? // HARIC, DAHIL, ISTISNA
+  status             String           @default("DRAFT") // DRAFT, PENDING_APPROVAL, APPROVED, POSTED
+  createdById        String?
+  approvedById       String?
+  postedAt           DateTime?
+  transferPairId     String? // virman için eş kayıt id
+  payrollSummaryId   String? // prim ödemesi: bu fiş hangi bordroya ait
+  receiptId          String?          @unique // makbuz (tahsilat/ödeme) fişe dönüşünce
+  propertySaleId     String? // taşınmaz satış tahsilatı
+  propertySale       PropertySale?    @relation(fields: [propertySaleId], references: [id], onDelete: SetNull)
+  hakedisUserId      String? // personel hakediş ödemesi: personel
+  hakedisPeriodId    String? // personel hakediş ödemesi: dönem
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
-  taxes           CashTransactionTax[]
-  attachments     CashTransactionAttachment[]
-  payrollSummary  PayrollSummary? @relation(fields: [payrollSummaryId], references: [id], onDelete: SetNull)
-  receipt         Receipt? @relation(fields: [receiptId], references: [id], onDelete: SetNull)
-  hakedisUser     User? @relation("HakedisPayment", fields: [hakedisUserId], references: [id], onDelete: SetNull)
-  hakedisPeriod   ClosingPeriod? @relation(fields: [hakedisPeriodId], references: [id], onDelete: SetNull)
+  taxes          CashTransactionTax[]
+  attachments    CashTransactionAttachment[]
+  payrollSummary PayrollSummary?             @relation(fields: [payrollSummaryId], references: [id], onDelete: SetNull)
+  receipt        Receipt?                    @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  hakedisUser    User?                       @relation("HakedisPayment", fields: [hakedisUserId], references: [id], onDelete: SetNull)
+  hakedisPeriod  ClosingPeriod?              @relation(fields: [hakedisPeriodId], references: [id], onDelete: SetNull)
 
   @@index([accountId, transactionDate])
   @@index([transactionType])
@@ -1787,19 +1973,19 @@ model CashTransaction {
 }
 
 model CashTransactionTax {
-  id            String   @id @default(cuid())
+  id            String          @id @default(cuid())
   transactionId String
   transaction   CashTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
-  taxType       String   // KDV, TEVKIFAT, STOPAJ, DAMGA
-  rate          Decimal? @db.Decimal(5, 2)
-  baseAmount    Decimal? @db.Decimal(14, 2)
-  amount        Decimal  @db.Decimal(14, 2)
+  taxType       String // KDV, TEVKIFAT, STOPAJ, DAMGA
+  rate          Decimal?        @db.Decimal(5, 2)
+  baseAmount    Decimal?        @db.Decimal(14, 2)
+  amount        Decimal         @db.Decimal(14, 2)
 
   @@index([transactionId])
 }
 
 model CashTransactionAttachment {
-  id            String   @id @default(cuid())
+  id            String          @id @default(cuid())
   transactionId String
   transaction   CashTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
   path          String
@@ -1813,13 +1999,13 @@ model CashTransactionAttachment {
 model ClosingPeriod {
   id        String   @id @default(cuid())
   year      Int
-  month     Int      // 1-12
+  month     Int // 1-12
   status    String   @default("OPEN") // OPEN, PENDING_APPROVAL, CLOSED, REOPENED
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   closingRecords   ClosingRecord[]
-  commissionItems CommissionItem[]
+  commissionItems  CommissionItem[]
   payrollSummaries PayrollSummary[]
   hakedisPayments  CashTransaction[]
   hakedisApprovals HakedisApproval[]
@@ -1830,23 +2016,23 @@ model ClosingPeriod {
 
 // Kapanan iş kaydı (sözleşme/satış/tahsilat bazlı)
 model ClosingRecord {
-  id              String   @id @default(cuid())
-  periodId        String?
-  period          ClosingPeriod? @relation(fields: [periodId], references: [id], onDelete: SetNull)
-  sourceType      String   // CONTRACT_SIGNED, SALE_DONE, COLLECTION, JOB_DELIVERED
-  sourceId        String?  // ilan/deal id (esnek referans)
-  propertyId      String?
-  property        Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  saleAmount      Decimal  @db.Decimal(14, 2) @default(0)  // satış bedeli
-  commissionAmount Decimal @db.Decimal(14, 2) @default(0) // komisyon brüt
-  netCommissionAmount Decimal? @db.Decimal(14, 2)        // KDV hariç komisyon
-  closingDate     DateTime
-  status          String   @default("CLOSED_DEAL") // CLOSED_DEAL
-  description     String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                  String         @id @default(cuid())
+  periodId            String?
+  period              ClosingPeriod? @relation(fields: [periodId], references: [id], onDelete: SetNull)
+  sourceType          String // CONTRACT_SIGNED, SALE_DONE, COLLECTION, JOB_DELIVERED
+  sourceId            String? // ilan/deal id (esnek referans)
+  propertyId          String?
+  property            Property?      @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  saleAmount          Decimal        @default(0) @db.Decimal(14, 2) // satış bedeli
+  commissionAmount    Decimal        @default(0) @db.Decimal(14, 2) // komisyon brüt
+  netCommissionAmount Decimal?       @db.Decimal(14, 2) // KDV hariç komisyon
+  closingDate         DateTime
+  status              String         @default("CLOSED_DEAL") // CLOSED_DEAL
+  description         String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
 
-  persons    ClosingRecordPerson[]
+  persons         ClosingRecordPerson[]
   commissionItems CommissionItem[]
 
   @@index([periodId])
@@ -1856,15 +2042,15 @@ model ClosingRecord {
 
 // Bir kapanış kaydına bağlı personel ve pay oranı
 model ClosingRecordPerson {
-  id              String   @id @default(cuid())
+  id              String        @id @default(cuid())
   closingRecordId String
   closingRecord   ClosingRecord @relation(fields: [closingRecordId], references: [id], onDelete: Cascade)
   userId          String
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sharePercent    Decimal  @db.Decimal(5, 2) @default(100) // 0-100, tek kişi 100
-  roleInDeal      String?  // Danışman, Müdür, Ekip vb.
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sharePercent    Decimal       @default(100) @db.Decimal(5, 2) // 0-100, tek kişi 100
+  roleInDeal      String? // Danışman, Müdür, Ekip vb.
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
   @@unique([closingRecordId, userId])
   @@index([userId])
@@ -1872,25 +2058,25 @@ model ClosingRecordPerson {
 
 // Prim/komisyon kuralı (matrah: satış/komisyon/tahsilat; hesaplama: oran/sabit/kademeli)
 model CommissionRule {
-  id            String    @id @default(cuid())
-  name         String    // Satış Primi, Hedef Primi, Ekip Primi vb.
-  description  String?
-  whoApplies   String    @default("ROLE_BASED") // ROLE_BASED, PERSON_BASED, BRANCH_TEAM
-  whoAppliesConfig Json?  // { roleIds: [], userIds: [], branchIds: [] }
-  validFrom    DateTime?
-  validTo      DateTime?
-  trigger      String    @default("ON_CLOSING") // ON_CLOSING, ON_COLLECTION, ON_CONTRACT_SIGNED
-  calculationType String  @default("PERCENT")  // PERCENT, FIXED, TIER (değişken komisyon)
-  matrah       String    @default("COMMISSION_AMOUNT") // SALE_AMOUNT, COMMISSION_AMOUNT, NET_COMMISSION, COLLECTED_AMOUNT
-  value        Decimal?  @db.Decimal(14, 4)   // oran (0-100) veya sabit tutar
-  tierConfig   Json?     // kademeli: [{ min, max, rate }] veya [{ threshold, amount }]
-  applyStopaj  Boolean   @default(false)
-  kdvDahil     Boolean   @default(false)
-  splitType    String    @default("SINGLE")   // SINGLE, MULTI_PERCENT, TEAM_POOL
-  isActive     Boolean   @default(true)
-  order        Int       @default(0)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  name             String // Satış Primi, Hedef Primi, Ekip Primi vb.
+  description      String?
+  whoApplies       String    @default("ROLE_BASED") // ROLE_BASED, PERSON_BASED, BRANCH_TEAM
+  whoAppliesConfig Json? // { roleIds: [], userIds: [], branchIds: [] }
+  validFrom        DateTime?
+  validTo          DateTime?
+  trigger          String    @default("ON_CLOSING") // ON_CLOSING, ON_COLLECTION, ON_CONTRACT_SIGNED
+  calculationType  String    @default("PERCENT") // PERCENT, FIXED, TIER (değişken komisyon)
+  matrah           String    @default("COMMISSION_AMOUNT") // SALE_AMOUNT, COMMISSION_AMOUNT, NET_COMMISSION, COLLECTED_AMOUNT
+  value            Decimal?  @db.Decimal(14, 4) // oran (0-100) veya sabit tutar
+  tierConfig       Json? // kademeli: [{ min, max, rate }] veya [{ threshold, amount }]
+  applyStopaj      Boolean   @default(false)
+  kdvDahil         Boolean   @default(false)
+  splitType        String    @default("SINGLE") // SINGLE, MULTI_PERCENT, TEAM_POOL
+  isActive         Boolean   @default(true)
+  order            Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   commissionItems CommissionItem[]
 
@@ -1899,24 +2085,24 @@ model CommissionRule {
 
 // Üretilen prim satırı (kural + kapanış/personel)
 model CommissionItem {
-  id               String   @id @default(cuid())
+  id               String          @id @default(cuid())
   ruleId           String
-  rule             CommissionRule @relation(fields: [ruleId], references: [id], onDelete: Restrict)
+  rule             CommissionRule  @relation(fields: [ruleId], references: [id], onDelete: Restrict)
   closingRecordId  String?
-  closingRecord    ClosingRecord? @relation(fields: [closingRecordId], references: [id], onDelete: SetNull)
+  closingRecord    ClosingRecord?  @relation(fields: [closingRecordId], references: [id], onDelete: SetNull)
   userId           String
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   periodId         String
-  period           ClosingPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  period           ClosingPeriod   @relation(fields: [periodId], references: [id], onDelete: Cascade)
   payrollSummaryId String?
   payrollSummary   PayrollSummary? @relation(fields: [payrollSummaryId], references: [id], onDelete: SetNull)
-  matrahAmount     Decimal  @db.Decimal(14, 2) @default(0)
-  rateOrFixed      Decimal? @db.Decimal(14, 4) // uygulanan oran veya sabit
-  amount           Decimal  @db.Decimal(14, 2) @default(0) // hesaplanan prim
-  ruleName         String?  // denormalize
-  status           String   @default("DRAFT") // DRAFT, APPROVED, PAID
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  matrahAmount     Decimal         @default(0) @db.Decimal(14, 2)
+  rateOrFixed      Decimal?        @db.Decimal(14, 4) // uygulanan oran veya sabit
+  amount           Decimal         @default(0) @db.Decimal(14, 2) // hesaplanan prim
+  ruleName         String? // denormalize
+  status           String          @default("DRAFT") // DRAFT, APPROVED, PAID
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   @@index([periodId, userId])
   @@index([payrollSummaryId])
@@ -1925,24 +2111,24 @@ model CommissionItem {
 
 // Personel bazlı dönem özeti (brüt, kesinti, net, ödenen)
 model PayrollSummary {
-  id              String   @id @default(cuid())
+  id              String        @id @default(cuid())
   periodId        String
   period          ClosingPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
   userId          String
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  totalBrut       Decimal  @db.Decimal(14, 2) @default(0)  // toplam brüt hakediş
-  totalDeductions Decimal  @db.Decimal(14, 2) @default(0) // kesintiler toplamı
-  payableNet      Decimal  @db.Decimal(14, 2) @default(0) // ödenecek net
-  paidAmount      Decimal  @db.Decimal(14, 2) @default(0) // ödenen
-  status          String   @default("DRAFT") // DRAFT, PENDING_MANAGER_APPROVAL, APPROVED_BY_MANAGER, PENDING_FINANCE, APPROVED_BY_FINANCE, PAID, CLOSED
-  isPersonnel     Boolean  @default(true)   // true: personel, false: serbest/freelance (stopaj uygulanabilir)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalBrut       Decimal       @default(0) @db.Decimal(14, 2) // toplam brüt hakediş
+  totalDeductions Decimal       @default(0) @db.Decimal(14, 2) // kesintiler toplamı
+  payableNet      Decimal       @default(0) @db.Decimal(14, 2) // ödenecek net
+  paidAmount      Decimal       @default(0) @db.Decimal(14, 2) // ödenen
+  status          String        @default("DRAFT") // DRAFT, PENDING_MANAGER_APPROVAL, APPROVED_BY_MANAGER, PENDING_FINANCE, APPROVED_BY_FINANCE, PAID, CLOSED
+  isPersonnel     Boolean       @default(true) // true: personel, false: serbest/freelance (stopaj uygulanabilir)
   notes           String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
-  deductions PayrollDeduction[]
+  deductions      PayrollDeduction[]
   commissionItems CommissionItem[]
-  primPayments CashTransaction[]
+  primPayments    CashTransaction[]
 
   @@unique([periodId, userId])
   @@index([periodId])
@@ -1952,30 +2138,30 @@ model PayrollSummary {
 
 // Kesinti kalemleri (avans, stopaj, icra, diğer)
 model PayrollDeduction {
-  id               String   @id @default(cuid())
+  id               String         @id @default(cuid())
   payrollSummaryId String
   payrollSummary   PayrollSummary @relation(fields: [payrollSummaryId], references: [id], onDelete: Cascade)
-  type             String   // AVANS, STOPAJ, ICRA, OTHER
-  amount           Decimal  @db.Decimal(14, 2)
+  type             String // AVANS, STOPAJ, ICRA, OTHER
+  amount           Decimal        @db.Decimal(14, 2)
   description      String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
 
   @@index([payrollSummaryId])
 }
 
 // Personel hakediş onay logu (dönem + personel bazında durum)
 model HakedisApproval {
-  id         String   @id @default(cuid())
+  id         String        @id @default(cuid())
   userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   periodId   String
   period     ClosingPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  status     String   @default("DRAFT") // DRAFT, PENDING_APPROVAL, APPROVED
+  status     String        @default("DRAFT") // DRAFT, PENDING_APPROVAL, APPROVED
   approvedAt DateTime?
   approvedBy String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
 
   @@unique([userId, periodId])
   @@index([periodId])
@@ -1984,35 +2170,35 @@ model HakedisApproval {
 
 // --- Sözleşmeler modülü ---
 model Contract {
-  id                   String    @id @default(cuid())
-  contractNo           String    @unique // otomatik seri (SZL-2026-001)
-  name                 String    // Sözleşme adı / konu
-  contractType         String    // KIRA, HIZMET, SATIS, KOMISYON, TASERON, ISCILIK, DIGER
-  cashCariId           String    // Taraf (müşteri/tedarikçi)
-  cashCari             CashCari  @relation(fields: [cashCariId], references: [id], onDelete: Restrict)
-  startDate            DateTime
-  endDate              DateTime? // belirsiz süreli boş
-  status               String    @default("DRAFT") // DRAFT, SENT_FOR_SIGNATURE, SIGNED, ACTIVE, SUSPENDED, TERMINATED, EXPIRED
-  currency             String    @default("TRY")
-  totalAmount          Decimal?  @db.Decimal(14, 2) // toplam / aylık / proje
-  vatIncluded          Boolean   @default(true)
-  vatRate              Decimal?  @db.Decimal(5, 2) // 1, 10, 18
-  tevkifatRate         Decimal?  @db.Decimal(5, 2)
-  invoiceWillBeIssued  Boolean   @default(true)
-  billingPeriod        String?   // TEK_SEFER, AYLIK, 3_AYLIK, YILLIK, MILESTONE
-  dueDays              Int?      @default(30) // vade günü
-  paymentMethod        String?   // HAVALE, OTOMATIK, POS, NAKIT
-  lateFeeNote          String?   // gecikme faizi/ceza
-  depositAmount        Decimal?  @db.Decimal(14, 2)
-  depositReturnNote    String?   // iade tarihi/şartı
-  notes                String?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  id                  String    @id @default(cuid())
+  contractNo          String    @unique // otomatik seri (SZL-2026-001)
+  name                String // Sözleşme adı / konu
+  contractType        String // KIRA, HIZMET, SATIS, KOMISYON, TASERON, ISCILIK, DIGER
+  cashCariId          String // Taraf (müşteri/tedarikçi)
+  cashCari            CashCari  @relation(fields: [cashCariId], references: [id], onDelete: Restrict)
+  startDate           DateTime
+  endDate             DateTime? // belirsiz süreli boş
+  status              String    @default("DRAFT") // DRAFT, SENT_FOR_SIGNATURE, SIGNED, ACTIVE, SUSPENDED, TERMINATED, EXPIRED
+  currency            String    @default("TRY")
+  totalAmount         Decimal?  @db.Decimal(14, 2) // toplam / aylık / proje
+  vatIncluded         Boolean   @default(true)
+  vatRate             Decimal?  @db.Decimal(5, 2) // 1, 10, 18
+  tevkifatRate        Decimal?  @db.Decimal(5, 2)
+  invoiceWillBeIssued Boolean   @default(true)
+  billingPeriod       String? // TEK_SEFER, AYLIK, 3_AYLIK, YILLIK, MILESTONE
+  dueDays             Int?      @default(30) // vade günü
+  paymentMethod       String? // HAVALE, OTOMATIK, POS, NAKIT
+  lateFeeNote         String? // gecikme faizi/ceza
+  depositAmount       Decimal?  @db.Decimal(14, 2)
+  depositReturnNote   String? // iade tarihi/şartı
+  notes               String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
-  documents   ContractDocument[]
-  schedules   InvoiceSchedule[]
-  reminders   ContractReminder[]
-  invoices    Invoice[]
+  documents ContractDocument[]
+  schedules InvoiceSchedule[]
+  reminders ContractReminder[]
+  invoices  Invoice[]
 
   @@index([cashCariId])
   @@index([status])
@@ -2022,31 +2208,31 @@ model Contract {
 }
 
 model ContractDocument {
-  id         String   @id @default(cuid())
-  contractId String
-  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  path       String
+  id           String   @id @default(cuid())
+  contractId   String
+  contract     Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  path         String
   originalName String?
-  version    Int?     @default(1)
-  createdAt  DateTime @default(now())
+  version      Int?     @default(1)
+  createdAt    DateTime @default(now())
 
   @@index([contractId])
 }
 
 model InvoiceSchedule {
-  id                String   @id @default(cuid())
-  contractId        String
-  contract          Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  periodDate        String   // YYYY-MM veya milestone etiket
-  plannedIssueDate  DateTime
-  plannedDueDate    DateTime
-  plannedAmount     Decimal  @db.Decimal(14, 2)
-  currency          String   @default("TRY")
-  status            String   @default("PLANNED") // PLANNED, INVOICED, CANCELLED, OVERDUE
-  linkedInvoiceId   String?
-  linkedInvoice     Invoice? @relation(fields: [linkedInvoiceId], references: [id], onDelete: SetNull)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id               String   @id @default(cuid())
+  contractId       String
+  contract         Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  periodDate       String // YYYY-MM veya milestone etiket
+  plannedIssueDate DateTime
+  plannedDueDate   DateTime
+  plannedAmount    Decimal  @db.Decimal(14, 2)
+  currency         String   @default("TRY")
+  status           String   @default("PLANNED") // PLANNED, INVOICED, CANCELLED, OVERDUE
+  linkedInvoiceId  String?
+  linkedInvoice    Invoice? @relation(fields: [linkedInvoiceId], references: [id], onDelete: SetNull)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@index([contractId])
   @@index([status])
@@ -2054,14 +2240,14 @@ model InvoiceSchedule {
 }
 
 model ContractReminder {
-  id          String    @id @default(cuid())
-  contractId  String
-  contract    Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  reminderType String   // EXPIRY_30, VADE, FATURA_GECIKME, TAHSILAT_GECIKME
-  dueDate     DateTime?
-  message     String?
-  sentAt      DateTime?
-  createdAt   DateTime  @default(now())
+  id           String    @id @default(cuid())
+  contractId   String
+  contract     Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  reminderType String // EXPIRY_30, VADE, FATURA_GECIKME, TAHSILAT_GECIKME
+  dueDate      DateTime?
+  message      String?
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
 
   @@index([contractId])
   @@index([dueDate])
@@ -2070,37 +2256,37 @@ model ContractReminder {
 // --- Fatura & Makbuz modülü ---
 // Fatura: ticari belge, kasa hareketi oluşturmaz; cari alacak/borç
 model Invoice {
-  id              String   @id @default(cuid())
-  type            String   // SATIS, ALIS
-  documentType    String   // EFATURA, EARSIV, KAGIT_FATURA
-  series          String?  // seri
-  number          String?  // no (yıl bazlı sıralı)
-  invoiceDate     DateTime
-  dueDate         DateTime
-  cashCariId      String
-  cashCari        CashCari @relation(fields: [cashCariId], references: [id], onDelete: Restrict)
-  contractId      String?  // sözleşmeden üretilen fatura
-  contract        Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  currency        String   @default("TRY")
-  vatIncluded     Boolean  @default(true) // KDV dahil mi
-  totalMatrah     Decimal  @db.Decimal(14, 2) @default(0)
-  totalDiscount   Decimal  @db.Decimal(14, 2) @default(0)
-  totalVat        Decimal  @db.Decimal(14, 2) @default(0)
-  totalTevkifat   Decimal  @db.Decimal(14, 2) @default(0)
-  totalAmount     Decimal  @db.Decimal(14, 2) @default(0)
-  paidAmount      Decimal  @db.Decimal(14, 2) @default(0)
-  status          String   @default("DRAFT") // DRAFT, ISSUED, PARTIALLY_PAID, PAID, CANCELLED, REFUNDED
-  vknTckn         String?
-  vergiDairesi    String?
-  description     String?
-  attachmentPath  String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id             String    @id @default(cuid())
+  type           String // SATIS, ALIS
+  documentType   String // EFATURA, EARSIV, KAGIT_FATURA
+  series         String? // seri
+  number         String? // no (yıl bazlı sıralı)
+  invoiceDate    DateTime
+  dueDate        DateTime
+  cashCariId     String
+  cashCari       CashCari  @relation(fields: [cashCariId], references: [id], onDelete: Restrict)
+  contractId     String? // sözleşmeden üretilen fatura
+  contract       Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  currency       String    @default("TRY")
+  vatIncluded    Boolean   @default(true) // KDV dahil mi
+  totalMatrah    Decimal   @default(0) @db.Decimal(14, 2)
+  totalDiscount  Decimal   @default(0) @db.Decimal(14, 2)
+  totalVat       Decimal   @default(0) @db.Decimal(14, 2)
+  totalTevkifat  Decimal   @default(0) @db.Decimal(14, 2)
+  totalAmount    Decimal   @default(0) @db.Decimal(14, 2)
+  paidAmount     Decimal   @default(0) @db.Decimal(14, 2)
+  status         String    @default("DRAFT") // DRAFT, ISSUED, PARTIALLY_PAID, PAID, CANCELLED, REFUNDED
+  vknTckn        String?
+  vergiDairesi   String?
+  description    String?
+  attachmentPath String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  lines           InvoiceLineItem[]
-  payments        InvoicePayment[]
+  lines            InvoiceLineItem[]
+  payments         InvoicePayment[]
   invoiceSchedules InvoiceSchedule[]
-  propertySale    PropertySale?
+  propertySale     PropertySale?
 
   @@index([cashCariId])
   @@index([contractId])
@@ -2115,16 +2301,16 @@ model InvoiceLineItem {
   invoiceId       String
   invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   productName     String
-  quantity        Decimal  @db.Decimal(14, 4) @default(1)
+  quantity        Decimal  @default(1) @db.Decimal(14, 4)
   unit            String   @default("ADET")
   unitPrice       Decimal  @db.Decimal(14, 4)
   discountPercent Decimal? @db.Decimal(5, 2)
   discountAmount  Decimal? @db.Decimal(14, 2)
-  vatRate         Decimal  @db.Decimal(5, 2) @default(18) // 1, 10, 20
+  vatRate         Decimal  @default(18) @db.Decimal(5, 2) // 1, 10, 20
   tevkifatRate    Decimal? @db.Decimal(5, 2) // 2, 3, 5, 7, 9 vb. (2/10 = 2)
-  lineMatrah      Decimal  @db.Decimal(14, 2) @default(0)
-  lineVat         Decimal  @db.Decimal(14, 2) @default(0)
-  lineTotal       Decimal  @db.Decimal(14, 2) @default(0)
+  lineMatrah      Decimal  @default(0) @db.Decimal(14, 2)
+  lineVat         Decimal  @default(0) @db.Decimal(14, 2)
+  lineTotal       Decimal  @default(0) @db.Decimal(14, 2)
   sortOrder       Int      @default(0)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -2135,14 +2321,14 @@ model InvoiceLineItem {
 // Makbuz: tahsilat/ödeme; kaydedilince kasa fişi oluşur (CashTransaction.receiptId ile bağlı)
 model Receipt {
   id             String   @id @default(cuid())
-  type           String   // TAHSILAT, ODEME
+  type           String // TAHSILAT, ODEME
   cashCariId     String
   cashCari       CashCari @relation(fields: [cashCariId], references: [id], onDelete: Restrict)
   receiptNo      String?
   receiptDate    DateTime
   accountId      String
   account        Account  @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  paymentMethod  String   // NAKIT, HAVALE_EFT, FAST, POS, CEK, SENET
+  paymentMethod  String // NAKIT, HAVALE_EFT, FAST, POS, CEK, SENET
   amount         Decimal  @db.Decimal(14, 2)
   description    String?
   attachmentPath String?
@@ -2150,8 +2336,8 @@ model Receipt {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  invoicePayments   InvoicePayment[]
-  cashTransaction   CashTransaction? // POSTED olunca oluşan tek fiş (transaction.receiptId = this.id)
+  invoicePayments InvoicePayment[]
+  cashTransaction CashTransaction? // POSTED olunca oluşan tek fiş (transaction.receiptId = this.id)
 
   @@index([cashCariId])
   @@index([receiptDate])
@@ -2161,13 +2347,13 @@ model Receipt {
 
 // Mutabakat: fatura ↔ makbuz eşleştirme
 model InvoicePayment {
-  id               String   @id @default(cuid())
-  invoiceId        String
-  invoice          Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  receiptId        String
-  receipt          Receipt  @relation(fields: [receiptId], references: [id], onDelete: Cascade)
-  allocatedAmount  Decimal  @db.Decimal(14, 2)
-  createdAt        DateTime @default(now())
+  id              String   @id @default(cuid())
+  invoiceId       String
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  receiptId       String
+  receipt         Receipt  @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  allocatedAmount Decimal  @db.Decimal(14, 2)
+  createdAt       DateTime @default(now())
 
   @@unique([invoiceId, receiptId])
   @@index([invoiceId])
@@ -2177,37 +2363,37 @@ model InvoicePayment {
 // --- Taşınmaz Satış Fatura İşlemleri ---
 // Tapu satışına bağlı fatura/tahsilat süreci
 model PropertySale {
-  id                  String   @id @default(cuid())
-  propertyId          String
-  property            Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  cashCariId          String   // Alıcı (cari)
-  cashCari            CashCari @relation(fields: [cashCariId], references: [id], onDelete: Restrict)
-  portfoyRef          String?
-  status              String   @default("DRAFT") // DRAFT, TAPU_BEKLENIYOR, TAPU_GERCEKLESTI, FATURA_KESILDI, KISMI_TAHSIL_EDILDI, TAHSIL_EDILDI, IPTAL
-  satisBedeli         Decimal  @db.Decimal(14, 2)
-  currency            String   @default("TRY")   // TRY, USD, EUR
-  tapuTarihi          DateTime?
-  faturaKesimTarihi   DateTime?
-  kdvOrani            Decimal  @db.Decimal(5, 2) @default(18)
-  kdvDahil            Boolean  @default(true)
-  tevkifatOrani       Decimal? @db.Decimal(5, 2)
-  komisyonOrani       Decimal? @db.Decimal(5, 2)
-  komisyonTutar       Decimal? @db.Decimal(14, 2)
-  pesinTaksit         String   @default("PESIN") // PESIN, TAKSIT
-  defaultAccountId    String?  // Tahsilat banka hesabı
-  defaultAccount      Account? @relation(fields: [defaultAccountId], references: [id], onDelete: SetNull)
-  invoiceId           String?  @unique // Kesilen fatura (1-1)
-  invoice             Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  netAmount           Decimal  @db.Decimal(14, 2) @default(0)  // snapshot
-  totalVat            Decimal  @db.Decimal(14, 2) @default(0)
-  totalAmount         Decimal  @db.Decimal(14, 2) @default(0)
-  paidAmount          Decimal  @db.Decimal(14, 2) @default(0)
-  notes               String?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                String    @id @default(cuid())
+  propertyId        String
+  property          Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  cashCariId        String // Alıcı (cari)
+  cashCari          CashCari  @relation(fields: [cashCariId], references: [id], onDelete: Restrict)
+  portfoyRef        String?
+  status            String    @default("DRAFT") // DRAFT, TAPU_BEKLENIYOR, TAPU_GERCEKLESTI, FATURA_KESILDI, KISMI_TAHSIL_EDILDI, TAHSIL_EDILDI, IPTAL
+  satisBedeli       Decimal   @db.Decimal(14, 2)
+  currency          String    @default("TRY") // TRY, USD, EUR
+  tapuTarihi        DateTime?
+  faturaKesimTarihi DateTime?
+  kdvOrani          Decimal   @default(18) @db.Decimal(5, 2)
+  kdvDahil          Boolean   @default(true)
+  tevkifatOrani     Decimal?  @db.Decimal(5, 2)
+  komisyonOrani     Decimal?  @db.Decimal(5, 2)
+  komisyonTutar     Decimal?  @db.Decimal(14, 2)
+  pesinTaksit       String    @default("PESIN") // PESIN, TAKSIT
+  defaultAccountId  String? // Tahsilat banka hesabı
+  defaultAccount    Account?  @relation(fields: [defaultAccountId], references: [id], onDelete: SetNull)
+  invoiceId         String?   @unique // Kesilen fatura (1-1)
+  invoice           Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  netAmount         Decimal   @default(0) @db.Decimal(14, 2) // snapshot
+  totalVat          Decimal   @default(0) @db.Decimal(14, 2)
+  totalAmount       Decimal   @default(0) @db.Decimal(14, 2)
+  paidAmount        Decimal   @default(0) @db.Decimal(14, 2)
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  installments    PropertySaleInstallment[]
-  transactions    CashTransaction[]
+  installments PropertySaleInstallment[]
+  transactions CashTransaction[]
 
   @@index([propertyId])
   @@index([cashCariId])
@@ -2217,57 +2403,57 @@ model PropertySale {
 }
 
 model PropertySaleInstallment {
-  id                String       @id @default(cuid())
-  propertySaleId    String
-  propertySale      PropertySale @relation(fields: [propertySaleId], references: [id], onDelete: Cascade)
-  vadeTarihi        DateTime
-  tutar             Decimal      @db.Decimal(14, 2)
-  odendi            Boolean      @default(false)
-  odemeTarihi       DateTime?
-  sourceReceiptId   String?
-  sortOrder         Int          @default(0)
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  id              String       @id @default(cuid())
+  propertySaleId  String
+  propertySale    PropertySale @relation(fields: [propertySaleId], references: [id], onDelete: Cascade)
+  vadeTarihi      DateTime
+  tutar           Decimal      @db.Decimal(14, 2)
+  odendi          Boolean      @default(false)
+  odemeTarihi     DateTime?
+  sourceReceiptId String?
+  sortOrder       Int          @default(0)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   @@index([propertySaleId])
 }
 
 // --- Vergi Beyan modülü ---
 model VergiBeyan {
-  id                   String    @id @default(cuid())
-  propertyId           String?
-  property             Property?  @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-  customerId           String?   // Sistemdeki malik (contact)
-  customer             Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  binaNumarataj        String?
-  ekbSinifi            String?
-  ekbBelgeNo           String?
-  ekbSonGecerlilik     DateTime?
-  ekbDosyaPath         String?
-  beyanTuru            String    @default("Satis")   // Satis, Kira, Diger
-  durum                String    @default("Yeni")    // Yeni, Devam, Tamamlandi, Iptal
-  kayitStatusu         String    @default("Aktif") // Aktif, Pasif
-  belediyeAdi          String?
-  sicilNo              String?
-  beyanBedeli          Decimal?  @db.Decimal(14, 2)
-  beyanTarihi          DateTime  @default(now())
-  gecerlilikTarihi     DateTime?
-  hatirlatmaTarihi     DateTime? // Boşsa 7 gün önce mantığı
-  beyanBelgesiPath     String?
-  bildirimGonderildi   Boolean   @default(false)
-  muhatapAdi           String?
-  muhatapRol            String?
-  muhatapTelefon       String?
-  muhatapEmail         String?
-  yetkiAlindi          Boolean   @default(false)
-  yetkiTarihi          DateTime?
-  yetkiBelgesiPath     String?
-  iletisimLoglari      String?
-  adminNotu            String?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  id                 String    @id @default(cuid())
+  propertyId         String?
+  property           Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  customerId         String? // Sistemdeki malik (contact)
+  customer           Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  binaNumarataj      String?
+  ekbSinifi          String?
+  ekbBelgeNo         String?
+  ekbSonGecerlilik   DateTime?
+  ekbDosyaPath       String?
+  beyanTuru          String    @default("Satis") // Satis, Kira, Diger
+  durum              String    @default("Yeni") // Yeni, Devam, Tamamlandi, Iptal
+  kayitStatusu       String    @default("Aktif") // Aktif, Pasif
+  belediyeAdi        String?
+  sicilNo            String?
+  beyanBedeli        Decimal?  @db.Decimal(14, 2)
+  beyanTarihi        DateTime  @default(now())
+  gecerlilikTarihi   DateTime?
+  hatirlatmaTarihi   DateTime? // Boşsa 7 gün önce mantığı
+  beyanBelgesiPath   String?
+  bildirimGonderildi Boolean   @default(false)
+  muhatapAdi         String?
+  muhatapRol         String?
+  muhatapTelefon     String?
+  muhatapEmail       String?
+  yetkiAlindi        Boolean   @default(false)
+  yetkiTarihi        DateTime?
+  yetkiBelgesiPath   String?
+  iletisimLoglari    String?
+  adminNotu          String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  debts    VergiBeyanDebt[]
+  debts           VergiBeyanDebt[]
   kasaHareketleri VergiBeyanKasa[]
 
   @@index([propertyId])
@@ -2279,49 +2465,49 @@ model VergiBeyan {
 }
 
 model VergiBeyanDebt {
-  id              String    @id @default(cuid())
-  beyanId         String
-  beyan           VergiBeyan @relation(fields: [beyanId], references: [id], onDelete: Cascade)
-  tur             String    @default("Emlak Vergisi") // Emlak Vergisi, CTV, ImarHarci, RuhsatHarci, YapiDenetim, Ceza, Diger
-  turAciklama     String?   // Diğer seçilince girilen açıklama
-  tutar           Decimal   @db.Decimal(14, 2)
-  sonOdemeTarihi  DateTime?
-  odendi          Boolean   @default(false)
-  makbuzPath      String?
-  createdAt       DateTime  @default(now())
+  id             String     @id @default(cuid())
+  beyanId        String
+  beyan          VergiBeyan @relation(fields: [beyanId], references: [id], onDelete: Cascade)
+  tur            String     @default("Emlak Vergisi") // Emlak Vergisi, CTV, ImarHarci, RuhsatHarci, YapiDenetim, Ceza, Diger
+  turAciklama    String? // Diğer seçilince girilen açıklama
+  tutar          Decimal    @db.Decimal(14, 2)
+  sonOdemeTarihi DateTime?
+  odendi         Boolean    @default(false)
+  makbuzPath     String?
+  createdAt      DateTime   @default(now())
 
   @@index([beyanId])
   @@index([sonOdemeTarihi])
 }
 
 model VergiBeyanKasa {
-  id        String    @id @default(cuid())
+  id        String     @id @default(cuid())
   beyanId   String
   beyan     VergiBeyan @relation(fields: [beyanId], references: [id], onDelete: Cascade)
-  hareket   String    // IN, OUT
-  tutar     Decimal   @db.Decimal(14, 2)
-  tarih     DateTime  @default(now())
+  hareket   String // IN, OUT
+  tutar     Decimal    @db.Decimal(14, 2)
+  tarih     DateTime   @default(now())
   aciklama  String?
-  createdAt DateTime  @default(now())
+  createdAt DateTime   @default(now())
 
   @@index([beyanId])
 }
 
 // --- Kira Geliri Beyanı modülü ---
 model KiraGeliriBeyan {
-  id               String    @id @default(cuid())
-  propertyId       String
-  property         Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  beyanYili        Int       // 2026
-  usul             String    // GOTURU, GERCek
-  matrah           Decimal   @db.Decimal(14, 2)
-  hesaplananVergi  Decimal   @db.Decimal(14, 2)
-  tahakkukTarihi   DateTime?
-  odemeTarihi      DateTime?
-  durum            String    @default("OLUSTURULDU") // OLUSTURULDU, ODENDI, GECIKMIS
-  notes            String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id              String    @id @default(cuid())
+  propertyId      String
+  property        Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  beyanYili       Int // 2026
+  usul            String // GOTURU, GERCek
+  matrah          Decimal   @db.Decimal(14, 2)
+  hesaplananVergi Decimal   @db.Decimal(14, 2)
+  tahakkukTarihi  DateTime?
+  odemeTarihi     DateTime?
+  durum           String    @default("OLUSTURULDU") // OLUSTURULDU, ODENDI, GECIKMIS
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   kasaHareketleri KiraGeliriBeyanKasa[]
 
@@ -2332,35 +2518,35 @@ model KiraGeliriBeyan {
 }
 
 model KiraGeliriBeyanKasa {
-  id        String    @id @default(cuid())
+  id          String          @id @default(cuid())
   kiraBeyanId String
   kiraBeyan   KiraGeliriBeyan @relation(fields: [kiraBeyanId], references: [id], onDelete: Cascade)
-  hareket   String    // IN, OUT
-  tutar     Decimal   @db.Decimal(14, 2)
-  tarih     DateTime  @default(now())
-  aciklama  String?
-  createdAt DateTime  @default(now())
+  hareket     String // IN, OUT
+  tutar       Decimal         @db.Decimal(14, 2)
+  tarih       DateTime        @default(now())
+  aciklama    String?
+  createdAt   DateTime        @default(now())
 
   @@index([kiraBeyanId])
 }
 
 // --- Değer Artış Kazancı modülü ---
 model DegerArtisHesaplama {
-  id               String   @id @default(cuid())
-  propertyId       String
-  property         Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
-  alisTarihi       DateTime
-  alisBedeli       Decimal  @db.Decimal(14, 2)
-  tapuMasraflari   Decimal  @db.Decimal(14, 2) @default(0)
-  digerGiderler     Decimal  @db.Decimal(14, 2) @default(0)
-  satisTarihi      DateTime
-  satisBedeli      Decimal  @db.Decimal(14, 2)
-  satisMasraflari  Decimal  @db.Decimal(14, 2) @default(0)
-  yiUfeAlis        Decimal  @db.Decimal(14, 4)  // Alış ayı Yİ-ÜFE endeksi
-  yiUfeSatis       Decimal  @db.Decimal(14, 4)  // Satış ayı Yİ-ÜFE endeksi
-  notes            String?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id              String   @id @default(cuid())
+  propertyId      String
+  property        Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  alisTarihi      DateTime
+  alisBedeli      Decimal  @db.Decimal(14, 2)
+  tapuMasraflari  Decimal  @default(0) @db.Decimal(14, 2)
+  digerGiderler   Decimal  @default(0) @db.Decimal(14, 2)
+  satisTarihi     DateTime
+  satisBedeli     Decimal  @db.Decimal(14, 2)
+  satisMasraflari Decimal  @default(0) @db.Decimal(14, 2)
+  yiUfeAlis       Decimal  @db.Decimal(14, 4) // Alış ayı Yİ-ÜFE endeksi
+  yiUfeSatis      Decimal  @db.Decimal(14, 4) // Satış ayı Yİ-ÜFE endeksi
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   @@index([propertyId])
   @@index([satisTarihi])

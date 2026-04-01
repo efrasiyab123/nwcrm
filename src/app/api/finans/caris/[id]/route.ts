@@ -64,6 +64,9 @@ export async function PATCH(
       phone,
       email,
       description,
+      specialties,
+      score,
+      isActiveWorker,
       status,
       iban,
       defaultCurrency,
@@ -80,6 +83,9 @@ export async function PATCH(
       phone?: string
       email?: string
       description?: string
+      specialties?: string[] | null
+      score?: number
+      isActiveWorker?: boolean
       status?: string
       iban?: string
       defaultCurrency?: string
@@ -100,6 +106,9 @@ export async function PATCH(
     if (phone !== undefined) update.phone = phone?.trim() || null
     if (email !== undefined) update.email = email?.trim() || null
     if (description !== undefined) update.description = description?.trim() || null
+    if (specialties !== undefined) update.specialties = Array.isArray(specialties) ? specialties.filter((x) => typeof x === 'string' && x.trim()) : null
+    if (score !== undefined) update.score = score == null ? 0 : Number(score)
+    if (isActiveWorker !== undefined) update.isActiveWorker = !!isActiveWorker
     if (status !== undefined) update.status = validStatus.includes(status) ? status : cari.status
     if (iban !== undefined) update.iban = iban?.trim() || null
     if (defaultCurrency !== undefined) update.defaultCurrency = defaultCurrency || null

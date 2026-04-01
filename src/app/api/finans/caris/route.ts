@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { name, type, vknTckn, vergiDairesi, address, phone, email, description, status, iban, defaultCurrency, riskLimit, defaultDueDays, defaultVatProfile, defaultTevkifat } = body as {
+    const { name, type, vknTckn, vergiDairesi, address, phone, email, description, specialties, score, isActiveWorker, status, iban, defaultCurrency, riskLimit, defaultDueDays, defaultVatProfile, defaultTevkifat } = body as {
       name?: string
       type?: string
       vknTckn?: string
@@ -31,6 +31,9 @@ export async function POST(req: NextRequest) {
       phone?: string
       email?: string
       description?: string
+      specialties?: string[] | null
+      score?: number
+      isActiveWorker?: boolean
       status?: string
       iban?: string
       defaultCurrency?: string
@@ -56,6 +59,9 @@ export async function POST(req: NextRequest) {
         phone: phone?.trim() || null,
         email: email?.trim() || null,
         description: description?.trim() || null,
+        specialties: Array.isArray(specialties) ? specialties.filter((x) => typeof x === 'string' && x.trim()) : null,
+        score: score != null ? Number(score) : 0,
+        isActiveWorker: isActiveWorker ?? true,
         status: cariStatus,
         iban: iban?.trim() || null,
         defaultCurrency: defaultCurrency || 'TRY',
