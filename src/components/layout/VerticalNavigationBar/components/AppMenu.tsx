@@ -84,7 +84,15 @@ const MenuItem = ({ item, className, linkClassName }: SubMenus) => {
 
 const MenuItemLink = ({ item, className }: SubMenus) => {
   return (
-    <Link href={item.url ?? ''} target={item.target} className={clsx(className, { disabled: item.isDisabled })}>
+    <Link
+      href={item.isDisabled ? '#' : (item.url ?? '')}
+      target={item.target}
+      className={clsx(className, { disabled: item.isDisabled })}
+      onClick={(e) => {
+        if (item.isDisabled) e.preventDefault()
+      }}
+      aria-disabled={item.isDisabled}
+    >
       {item.icon && (
         <span className="nav-icon">
           <IconifyIcon icon={item.icon} />

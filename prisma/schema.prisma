@@ -117,9 +117,48 @@ model Property {
   notaryProcesses   NotaryProcess[]
   enforcementLiens  EnforcementLien[]
   contractorProjects ContractorProject[]
+  smartMatches      SmartMatch[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model SmartMatch {
+  id             String   @id @default(cuid())
+  customerId     String
+  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  propertyId     String
+  property       Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  talepId        String
+  score          Int
+  scoreBreakdown Json?
+  status         String   @default("SUGGESTED") // SUGGESTED, ASSIGNED, REJECTED, NOTIFIED
+  assignedBy     String?
+  assignedAt     DateTime?
+  notifiedAt     DateTime?
+  reminderAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  actions        SmartMatchActionLog[]
+
+  @@unique([customerId, propertyId, talepId])
+  @@index([status, score])
+  @@index([customerId])
+  @@index([propertyId])
+}
+
+model SmartMatchActionLog {
+  id           String    @id @default(cuid())
+  smartMatchId String
+  smartMatch   SmartMatch @relation(fields: [smartMatchId], references: [id], onDelete: Cascade)
+  action       String
+  actorUserId  String?
+  note         String?
+  payload      Json?
+  createdAt    DateTime  @default(now())
+
+  @@index([smartMatchId, createdAt])
 }
 
 // --- Taşınmaz Değerleme (Banka Ekspertiz) ---
@@ -1402,6 +1441,7 @@ model Customer {
   tapuTransactionsAsMusteri TapuTransaction[] @relation("TapuMusteriCustomer")
   enforcementLiens          EnforcementLien[]
   contractorProjectsAsOwner ContractorProject[] @relation("ContractorProjectOwner")
+  smartMatches              SmartMatch[]
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt

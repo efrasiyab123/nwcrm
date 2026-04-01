@@ -1,0 +1,124 @@
+import type { PropertyLike, ScorePart, ScoreResult, TalepLike } from './types'
+
+function toNumber(input: unknown): number | null {
+  if (typeof input === 'number' && Number.isFinite(input)) return input
+  if (typeof input !== 'string') return null
+  const normalized = input.replace(/[^\d.,-]/g, '').replace(/\./g, '').replace(',', '.')
+  const n = Number(normalized)
+  return Number.isFinite(n) ? n : null
+}
+
+function inRange(value: number, min: number | null, max: number | null) {
+  if (min != null && value < min) return false
+  if (max != null && value > max) return false
+  return true
+}
+
+function eqIgnoreCase(a: string | null | undefined, b: string | null | undefined) {
+  if (!a || !b) return false
+  return a.trim().toLocaleLowerCase('tr-TR') === b.trim().toLocaleLowerCase('tr-TR')
+}
+
+export function isActiveTalep(talep: TalepLike): boolean {
+  const durum = String(talep.durum || '').toLocaleLowerCase('tr-TR')
+  return ['aktif', 'yeni', 'incelemede'].includes(durum)
+}
+
+export function scoreTalepWithProperty(talep: TalepLike, property: PropertyLike): ScoreResult {
+  const parts: ScorePart[] = []
+
+  const talepType = String(talep.islemTipi || '').toLocaleLowerCase('tr-TR')
+  const propertyType = String(property.type || '').toLocaleLowerCase('tr-TR')
+  const typeMatch =
+    (talepType.includes('sat') && (propertyType.includes('sat') || propertyType.includes('sale'))) ||
+    (talepType.includes('kira') && (propertyType.includes('kira') || propertyType.includes('rent')))
+  parts.push({
+    key: 'islemTipi',
+    label: 'İşlem Tipi',
+    score: typeMatch ? 20 : 0,
+    matched: typeMatch,
+    reason: typeMatch ? 'İşlem tipi uyumlu' : 'İşlem tipi farklı',
+  })
+
+  const kategoriMatch = eqIgnoreCase(talep.kategori, property.propertyType)
+  parts.push({
+    key: 'kategori',
+    label: 'Kategori',
+    score: kategoriMatch ? 12 : 0,
+    matched: kategoriMatch,
+    reason: kategoriMatch ? 'Kategori eşleşti' : 'Kategori farklı',
+  })
+
+  const cityMatch = eqIgnoreCase(talep.sehir, property.city)
+  const districtMatch = eqIgnoreCase(talep.ilce, property.district)
+  const neighborhoodMatch = eqIgnoreCase(talep.mahalle, property.neighborhood)
+  parts.push({
+    key: 'sehir',
+    label: 'Şehir',
+    score: cityMatch ? 15 : 0,
+    matched: cityMatch,
+  })
+  parts.push({
+    key: 'ilce',
+    label: 'İlçe',
+    score: districtMatch ? 10 : 0,
+    matched: districtMatch,
+  })
+  parts.push({
+    key: 'mahalle',
+    label: 'Mahalle',
+    score: neighborhoodMatch ? 8 : 0,
+    matched: neighborhoodMatch,
+  })
+
+  const minBudget = toNumber(talep.butceMin)
+  const maxBudget = toNumber(talep.butceMax)
+  const budgetMatch = property.price != null ? inRange(property.price, minBudget, maxBudget) : false
+  parts.push({
+    key: 'butce',
+    label: 'Bütçe',
+    score: budgetMatch ? 15 : 0,
+    matched: budgetMatch,
+  })
+
+  const minM2 = toNumber(talep.minM2)
+  const maxM2 = toNumber(talep.maxM2)
+  const m2Match = property.sqftGross != null ? inRange(property.sqftGross, minM2, maxM2) : false
+  parts.push({
+    key: 'm2',
+    label: 'm²',
+    score: m2Match ? 8 : 0,
+    matched: m2Match,
+  })
+
+  const odaMin = toNumber(talep.odaMin)
+  const odaMax = toNumber(talep.odaMax)
+  const odaMatch = property.bedrooms != null ? inRange(property.bedrooms, odaMin, odaMax) : false
+  parts.push({
+    key: 'oda',
+    label: 'Oda',
+    score: odaMatch ? 6 : 0,
+    matched: odaMatch,
+  })
+
+  const banyoMin = toNumber(talep.banyoMin)
+  const banyoMatch = property.bathrooms != null ? inRange(property.bathrooms, banyoMin, null) : false
+  parts.push({
+    key: 'banyo',
+    label: 'Banyo',
+    score: banyoMatch ? 4 : 0,
+    matched: banyoMatch,
+  })
+
+  const aciliyet = String(talep.aciliyet || '').toLocaleLowerCase('tr-TR')
+  const urgencyBonus = aciliyet === 'acil' ? 2 : 0
+  parts.push({
+    key: 'aciliyetBonus',
+    label: 'Aciliyet Bonusu',
+    score: urgencyBonus,
+    matched: urgencyBonus > 0,
+  })
+
+  const raw = parts.reduce((sum, p) => sum + p.score, 0)
+  return { score: Math.max(0, Math.min(100, raw)), parts }
+}
