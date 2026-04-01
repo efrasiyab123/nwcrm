@@ -4,13 +4,13 @@ import { getSmartMatchDelegate } from '@/lib/smart-match/delegate'
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
-    const minScore = Number(searchParams.get('minScore') || '70')
+    const minScore = Number(searchParams.get('minScore') || '50')
     const status = searchParams.get('status')
 
     const smartMatch = getSmartMatchDelegate()
     const items = await smartMatch.findMany({
       where: {
-        score: { gte: Number.isFinite(minScore) ? minScore : 70 },
+        score: { gte: Number.isFinite(minScore) ? minScore : 50 },
         ...(status ? { status } : {}),
       },
       include: {

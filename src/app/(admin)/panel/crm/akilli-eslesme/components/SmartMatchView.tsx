@@ -31,6 +31,10 @@ function statusVariant(s: string) {
   return 'secondary'
 }
 
+function matchTier(score: number) {
+  return score >= 80 ? 'Kesin Eşleşen' : 'Yarım Eşleşen'
+}
+
 const SmartMatchView = ({ initialItems }: { initialItems: MatchItem[] }) => {
   const [items, setItems] = useState<MatchItem[]>(initialItems)
   const [savingId, setSavingId] = useState<string | null>(null)
@@ -180,6 +184,7 @@ const SmartMatchView = ({ initialItems }: { initialItems: MatchItem[] }) => {
                     <td>
                       <div className="d-flex align-items-center gap-2">
                         <Badge bg={item.score >= 80 ? 'success' : 'warning'}>{item.score}</Badge>
+                        <Badge bg={item.score >= 80 ? 'success' : 'secondary'}>{matchTier(item.score)}</Badge>
                         <Badge bg={statusVariant(item.status)}>{item.status}</Badge>
                       </div>
                     </td>

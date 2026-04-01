@@ -9,7 +9,7 @@ const SmartMatchPage = async () => {
   try {
     const smartMatch = getSmartMatchDelegate()
     initialItems = await smartMatch.findMany({
-      where: { score: { gte: 70 } },
+      where: { score: { gte: 50 } },
       include: {
         customer: {
           select: { id: true, adSoyad: true, telefon: true, email: true, talepler: true },

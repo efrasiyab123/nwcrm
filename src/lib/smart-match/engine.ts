@@ -6,6 +6,7 @@ import { getSmartMatchDelegate } from './delegate'
 type RunResult = {
   total: number
   suggested: number
+  partial: number
 }
 
 function readActiveTalep(talepler: unknown): TalepLike | null {
@@ -51,6 +52,7 @@ export async function runSmartMatch(topN = 30): Promise<RunResult> {
 
   let total = 0
   let suggested = 0
+  let partial = 0
 
   for (const customer of customers) {
     const talep = readActiveTalep(customer.talepler)
@@ -62,13 +64,14 @@ export async function runSmartMatch(topN = 30): Promise<RunResult> {
         property,
         result: scoreTalepWithProperty(talep, property),
       }))
-      .filter((x) => x.result.score >= 70)
+      .filter((x) => x.result.score >= 50)
       .sort((a, b) => b.result.score - a.result.score)
       .slice(0, topN)
 
     for (const row of scored) {
       total += 1
       if (row.result.score >= 80) suggested += 1
+      else partial += 1
       await smartMatch.upsert({
         where: {
           customerId_propertyId_talepId: {
@@ -94,5 +97,5 @@ export async function runSmartMatch(topN = 30): Promise<RunResult> {
     }
   }
 
-  return { total, suggested }
+  return { total, suggested, partial }
 }
