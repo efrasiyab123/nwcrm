@@ -165,6 +165,12 @@ export const MENU_ITEMS: MenuItemType[] = [
         url: '/panel/crm/musteri-panel-ayar', // musteri_panel_ayar.php
         parentKey: 'crm-customer',
       },
+      {
+        key: 'crm-job-applications',
+        label: 'İş Başvuruları',
+        url: '/panel/personel/is-basvurulari',
+        parentKey: 'crm-customer',
+      },
     ],
   },
 
@@ -546,6 +552,12 @@ export const MENU_ITEMS: MenuItemType[] = [
         key: 'user-permissions',
         label: 'Personel Yetki',
         url: '/panel/personel/kullanicilar', // kullanicilar.php
+        parentKey: 'staff-customer',
+      },
+      {
+        key: 'staff-job-applications',
+        label: 'İş Başvuruları',
+        url: '/panel/personel/is-basvurulari',
         parentKey: 'staff-customer',
       },
       {
