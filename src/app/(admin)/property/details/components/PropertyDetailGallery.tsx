@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { Modal } from 'react-bootstrap'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import placeholder from '@/assets/images/properties/p-1.jpg'
-import { isManagedMediaUrl, resolveMediaUrl } from '@/lib/mediaRef'
+import { canonicalMediaKey, isManagedMediaUrl, resolveMediaUrl } from '@/lib/mediaRef'
 
 function toSrc(url: string | null): string | null {
   return resolveMediaUrl(url)
@@ -14,14 +14,31 @@ function toSrc(url: string | null): string | null {
 type Props = {
   mainimage: string | null
   images: { id: string; url: string }[]
+  /** Kalıcı yedek: API `extra.imageUrls` içine de yazar; ilişki eksik/uyumsuz olduğunda galeri buradan tamamlanır. */
+  extraImageRefs?: string[]
   alt: string
 }
 
-export default function PropertyDetailGallery({ mainimage, images, alt }: Props) {
-  const allUrls = [
-    ...(mainimage ? [mainimage] : []),
-    ...images.map((i) => i.url).filter((u) => u !== mainimage),
-  ].filter(Boolean) as string[]
+function mergeGalleryRefs(mainimage: string | null, images: { url: string }[], extraRefs: string[] | undefined): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  const push = (raw: string | null | undefined) => {
+    if (!raw || typeof raw !== 'string') return
+    const t = raw.trim()
+    if (!t) return
+    const key = canonicalMediaKey(t) ?? t
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push(t)
+  }
+  push(mainimage)
+  for (const i of images) push(i.url)
+  for (const u of extraRefs || []) push(u)
+  return out
+}
+
+export default function PropertyDetailGallery({ mainimage, images, extraImageRefs, alt }: Props) {
+  const allUrls = mergeGalleryRefs(mainimage, images, extraImageRefs)
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [imgError, setImgError] = useState<Record<number, boolean>>({})
@@ -77,9 +94,10 @@ export default function PropertyDetailGallery({ mainimage, images, alt }: Props)
           {displayUrls.slice(0, 8).map((url, idx) => {
             const srcRaw = toSrc(url)
             const src = srcRaw && isManagedMediaUrl(srcRaw) ? `${srcRaw}?v=${cacheBuster}` : srcRaw
+            const dedupeKey = canonicalMediaKey(url) || url
             return (
               <button
-                key={url}
+                key={`${dedupeKey}-${idx}`}
                 type="button"
                 className="border rounded overflow-hidden flex-shrink-0 p-0"
                 style={{ width: 72, height: 48 }}

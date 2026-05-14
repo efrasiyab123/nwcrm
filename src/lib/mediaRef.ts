@@ -29,3 +29,17 @@ export function isManagedMediaUrl(value: string | null | undefined): boolean {
   const normalized = normalizeMediaRef(value)
   return Boolean(normalized && (normalized.startsWith('/uploads/') || normalized.startsWith('/api/media/')))
 }
+
+/** Same physical file may be stored as `db_x.jpg` or `/api/media/db_x.jpg` — use for de-duplication. */
+export function canonicalMediaKey(ref: string | null | undefined): string | null {
+  const n = normalizeMediaRef(ref)
+  if (!n) return null
+  try {
+    const decoded = decodeURIComponent(n)
+    const tail = decoded.split(/[/\\]/).pop()
+    return tail ? tail.trim() : null
+  } catch {
+    const tail = n.split(/[/\\]/).pop()
+    return tail ? tail.trim() : null
+  }
+}

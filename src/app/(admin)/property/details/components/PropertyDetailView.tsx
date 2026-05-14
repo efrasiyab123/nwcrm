@@ -56,6 +56,11 @@ export default function PropertyDetailView({ property, latestInspection = null, 
       : 'Fiyat sorulur'
 
   const extra = (property.extra ?? {}) as Record<string, unknown>
+  const extraImageRefsRaw = extra.imageUrls
+  const extraImageRefs =
+    Array.isArray(extraImageRefsRaw) ?
+      extraImageRefsRaw.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+    : []
   const isSold = property.status === 'Sold' || property.deletedAt != null
   const soldTo = typeof extra.soldTo === 'string' ? extra.soldTo : null
   const archiveReasonLabel =
@@ -148,6 +153,7 @@ export default function PropertyDetailView({ property, latestInspection = null, 
 
   const skippedExtraKeys = new Set([
     'coverPhotoName',
+    'imageUrls',
     'addressQuery',
     'featuresFacade',
     'featuresView',
@@ -190,7 +196,8 @@ export default function PropertyDetailView({ property, latestInspection = null, 
           <div className="position-relative">
             <PropertyDetailGallery
               mainimage={property.mainimage}
-              images={property.images}
+              images={property.images ?? []}
+              extraImageRefs={extraImageRefs}
               alt={property.title}
             />
             <span className="position-absolute top-0 start-0 p-2" style={{ zIndex: 2 }}>

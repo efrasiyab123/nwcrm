@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { logPersonnelAction } from '@/lib/personnel-action-log'
 
@@ -78,6 +79,13 @@ export async function POST(req: NextRequest) {
       ? normalizedCover
       : urls[0] ?? null
 
+    const extraInput =
+      extra && typeof extra === 'object' && !Array.isArray(extra) ? { ...(extra as Record<string, unknown>) } : {}
+    const mergedExtra =
+      Object.keys(extraInput).length > 0 || urls.length > 0
+        ? ({ ...extraInput, ...(urls.length > 0 ? { imageUrls: urls } : {}) } as object)
+        : null
+
     const property = await prisma.property.create({
       data: {
         title: name,
@@ -112,7 +120,7 @@ export async function POST(req: NextRequest) {
         financialNote: financialNote ?? null,
         currency: currency ?? 'USD',
         mainimage: mainImage,
-        extra: extra ?? null,
+        extra: mergedExtra === null ? undefined : (mergedExtra as Prisma.InputJsonValue),
       },
     })
 

@@ -169,9 +169,29 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
   const toId = (value: string) => value.replace(/\s+/g, '-').replace(/[^A-Za-z0-9_-]/g, '')
   const [mapPosition, setMapPosition] = useState<{ lat: number; lng: number } | null>(null)
   const [addressQuery, setAddressQuery] = useState('')
-  const [imageUrls, setImageUrls] = useState<string[]>(() =>
-    initialData?.images?.length ? initialData.images.map((i) => toImageFilename(i.url)) : []
-  )
+  const [imageUrls, setImageUrls] = useState<string[]>(() => {
+    const fromDb =
+      initialData?.images?.length ?
+        initialData.images.map((i) => toImageFilename(i.url)).filter(Boolean)
+      : []
+    const ex = (initialData?.extra ?? {}) as Record<string, unknown>
+    const raw = ex.imageUrls
+    const fromExtra =
+      Array.isArray(raw) ?
+        raw
+          .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+          .map((x) => toImageFilename(x))
+          .filter(Boolean)
+      : []
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const u of [...fromDb, ...fromExtra]) {
+      if (!u || seen.has(u)) continue
+      seen.add(u)
+      out.push(u)
+    }
+    return out
+  })
   const [coverFileName, setCoverFileName] = useState<string | null>(() =>
     initialData?.mainimage ? toImageFilename(initialData.mainimage) : null
   )

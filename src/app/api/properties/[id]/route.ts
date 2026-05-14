@@ -79,6 +79,21 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         ? normalizedCover
         : normalizedUrls?.[0] ?? null
 
+    const shouldSyncImageList = imageUrls !== undefined && Array.isArray(imageUrls)
+    const existingExtraPlain =
+      existing.extra && typeof existing.extra === 'object' && !Array.isArray(existing.extra)
+        ? { ...(existing.extra as Record<string, unknown>) }
+        : {}
+    const bodyExtraPlain =
+      extra !== undefined && typeof extra === 'object' && !Array.isArray(extra) ? { ...(extra as Record<string, unknown>) } : null
+
+    const mergedExtraForDb =
+      bodyExtraPlain != null ?
+        ({ ...bodyExtraPlain, ...(shouldSyncImageList ? { imageUrls: normalizedUrls ?? [] } : {}) } as object)
+      : shouldSyncImageList ?
+        ({ ...existingExtraPlain, imageUrls: normalizedUrls ?? [] } as object)
+      : undefined
+
     const property = await prisma.property.update({
       where: { id },
       data: {
@@ -114,7 +129,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         ...(financialNote !== undefined && { financialNote: financialNote ? String(financialNote) : null }),
         ...(currency !== undefined && { currency: currency ? String(currency) : existing.currency }),
         ...((coverPhotoName !== undefined || normalizedUrls !== undefined) && { mainimage: resolvedMainImage }),
-        ...(extra !== undefined && { extra: extra as object }),
+        ...(mergedExtraForDb !== undefined && { extra: mergedExtraForDb }),
       },
     })
 
