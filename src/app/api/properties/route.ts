@@ -86,49 +86,51 @@ export async function POST(req: NextRequest) {
         ? ({ ...extraInput, ...(urls.length > 0 ? { imageUrls: urls } : {}) } as object)
         : null
 
-    const property = await prisma.property.create({
-      data: {
-        title: name,
-        description: description ?? null,
-        zipCode: zipCode ?? null,
-        type: type ?? 'Sale',
-        propertyType: propertyType ?? 'Daire',
-        status: status ?? 'Active',
-        price: typeof price === 'number' ? price : price ? Number(price) : null,
-        bedrooms: typeof bedrooms === 'number' ? bedrooms : bedrooms ? Number(bedrooms) : null,
-        bathrooms: typeof bathrooms === 'number' ? bathrooms : bathrooms ? Number(bathrooms) : null,
-        sqftGross: typeof sqftGross === 'number' ? sqftGross : sqftGross ? Number(sqftGross) : null,
-        floor: typeof floor === 'number' ? floor : floor ? Number(floor) : null,
-        buildingAge: typeof buildingAge === 'number' ? buildingAge : buildingAge ? Number(buildingAge) : null,
-        totalFloors: typeof totalFloors === 'number' ? totalFloors : totalFloors ? Number(totalFloors) : null,
-        heating: heating ?? null,
-        facade: facade ?? null,
-        country: country ?? null,
-        city: city ?? null,
-        district: district ?? null,
-        neighborhood: neighborhood ?? null,
-        address: address ?? null,
-        latitude: typeof latitude === 'number' ? latitude : latitude ? Number(latitude) : null,
-        longitude: typeof longitude === 'number' ? longitude : longitude ? Number(longitude) : null,
-        ownerName: ownerName ?? null,
-        ownerPhone: ownerPhone ?? null,
-        ownerEmail: ownerEmail ?? null,
-        deedStatus: deedStatus ?? null,
-        legalNotes: legalNotes ?? null,
-        commissionRate: typeof commissionRate === 'number' ? commissionRate : commissionRate ? Number(commissionRate) : null,
-        commissionAmount: typeof commissionAmount === 'number' ? commissionAmount : commissionAmount ? Number(commissionAmount) : null,
-        financialNote: financialNote ?? null,
-        currency: currency ?? 'USD',
-        mainimage: mainImage,
-        extra: mergedExtra === null ? undefined : (mergedExtra as Prisma.InputJsonValue),
-      },
-    })
-
-    if (urls.length > 0) {
-      await prisma.propertyImage.createMany({
-        data: urls.map((url: string) => ({ propertyId: property.id, url })),
+    const property = await prisma.$transaction(async (tx) => {
+      const created = await tx.property.create({
+        data: {
+          title: name,
+          description: description ?? null,
+          zipCode: zipCode ?? null,
+          type: type ?? 'Sale',
+          propertyType: propertyType ?? 'Daire',
+          status: status ?? 'Active',
+          price: typeof price === 'number' ? price : price ? Number(price) : null,
+          bedrooms: typeof bedrooms === 'number' ? bedrooms : bedrooms ? Number(bedrooms) : null,
+          bathrooms: typeof bathrooms === 'number' ? bathrooms : bathrooms ? Number(bathrooms) : null,
+          sqftGross: typeof sqftGross === 'number' ? sqftGross : sqftGross ? Number(sqftGross) : null,
+          floor: typeof floor === 'number' ? floor : floor ? Number(floor) : null,
+          buildingAge: typeof buildingAge === 'number' ? buildingAge : buildingAge ? Number(buildingAge) : null,
+          totalFloors: typeof totalFloors === 'number' ? totalFloors : totalFloors ? Number(totalFloors) : null,
+          heating: heating ?? null,
+          facade: facade ?? null,
+          country: country ?? null,
+          city: city ?? null,
+          district: district ?? null,
+          neighborhood: neighborhood ?? null,
+          address: address ?? null,
+          latitude: typeof latitude === 'number' ? latitude : latitude ? Number(latitude) : null,
+          longitude: typeof longitude === 'number' ? longitude : longitude ? Number(longitude) : null,
+          ownerName: ownerName ?? null,
+          ownerPhone: ownerPhone ?? null,
+          ownerEmail: ownerEmail ?? null,
+          deedStatus: deedStatus ?? null,
+          legalNotes: legalNotes ?? null,
+          commissionRate: typeof commissionRate === 'number' ? commissionRate : commissionRate ? Number(commissionRate) : null,
+          commissionAmount: typeof commissionAmount === 'number' ? commissionAmount : commissionAmount ? Number(commissionAmount) : null,
+          financialNote: financialNote ?? null,
+          currency: currency ?? 'USD',
+          mainimage: mainImage,
+          extra: mergedExtra === null ? undefined : (mergedExtra as Prisma.InputJsonValue),
+        },
       })
-    }
+      if (urls.length > 0) {
+        await tx.propertyImage.createMany({
+          data: urls.map((url: string) => ({ propertyId: created.id, url })),
+        })
+      }
+      return created
+    })
 
     await logPersonnelAction(req, {
       action: 'PROPERTY_CREATED',

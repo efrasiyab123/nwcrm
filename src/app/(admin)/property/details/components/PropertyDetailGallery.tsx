@@ -19,21 +19,38 @@ type Props = {
   alt: string
 }
 
+function mediaKey(ref: string | null | undefined): string | null {
+  if (!ref) return null
+  const t = ref.trim()
+  if (!t) return null
+  return canonicalMediaKey(t) ?? t
+}
+
+/**
+ * İlişkideki her satırı ayrı tut (agresif canonical tekil yapma yok); yalnızca kapakla aynı dosyayı
+ * tekrar göstermeyi engelle. extra.* listesi ile çakışanları tekil tut.
+ */
 function mergeGalleryRefs(mainimage: string | null, images: { url: string }[], extraRefs: string[] | undefined): string[] {
-  const seen = new Set<string>()
+  const mainK = mediaKey(mainimage)
   const out: string[] = []
-  const push = (raw: string | null | undefined) => {
-    if (!raw || typeof raw !== 'string') return
-    const t = raw.trim()
-    if (!t) return
-    const key = canonicalMediaKey(t) ?? t
-    if (seen.has(key)) return
-    seen.add(key)
+  if (mainimage?.trim()) out.push(mainimage.trim())
+  for (const i of images) {
+    const u = (i.url ?? '').trim()
+    if (!u) continue
+    const k = mediaKey(u)
+    if (mainK && k && k === mainK) continue
+    out.push(u)
+  }
+  const seenKeys = new Set(out.map((u) => mediaKey(u) ?? u))
+  for (const raw of extraRefs || []) {
+    const t = typeof raw === 'string' ? raw.trim() : ''
+    if (!t) continue
+    const k = mediaKey(t)
+    if (mainK && k && k === mainK) continue
+    if (k && seenKeys.has(k)) continue
+    if (k) seenKeys.add(k)
     out.push(t)
   }
-  push(mainimage)
-  for (const i of images) push(i.url)
-  for (const u of extraRefs || []) push(u)
   return out
 }
 
@@ -88,9 +105,9 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
         )}
       </div>
 
-      {/* Küçük önizleme şeridi (isteğe bağlı) */}
-      {displayUrls.length > 1 && displayUrls.length <= 12 && (
-        <div className="d-flex gap-2 mt-2 flex-wrap">
+      {/* Küçük önizleme şeridi — 12+ fotoğrafta da görünsün (önceden gizleniyordu) */}
+      {displayUrls.length > 1 && (
+        <div className="d-flex gap-2 mt-2 flex-wrap overflow-auto pb-1">
           {displayUrls.slice(0, 8).map((url, idx) => {
             const srcRaw = toSrc(url)
             const src = srcRaw && isManagedMediaUrl(srcRaw) ? `${srcRaw}?v=${cacheBuster}` : srcRaw

@@ -43,3 +43,36 @@ export function canonicalMediaKey(ref: string | null | undefined): string | null
     return tail ? tail.trim() : null
   }
 }
+
+/** `extra.imageUrls`: dizi, JSON string veya virgüllü metin olabilir (DB / eski kayıtlar). */
+export function parseExtraImageUrlRefs(extra: unknown): string[] {
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) {
+    if (Array.isArray(extra)) return normalizeImageUrlListRaw(extra)
+    return []
+  }
+  return normalizeImageUrlListRaw((extra as Record<string, unknown>).imageUrls)
+}
+
+function normalizeImageUrlListRaw(raw: unknown): string[] {
+  if (raw == null) return []
+  if (Array.isArray(raw)) {
+    return raw
+      .map((x) => (typeof x === 'string' ? x.trim() : typeof x === 'number' ? String(x) : ''))
+      .filter(Boolean)
+  }
+  if (typeof raw === 'string') {
+    const t = raw.trim()
+    if (!t) return []
+    if (t.startsWith('[')) {
+      try {
+        const p = JSON.parse(t) as unknown
+        if (Array.isArray(p)) return normalizeImageUrlListRaw(p)
+      } catch {
+        /* ignore */
+      }
+    }
+    if (t.includes(',')) return t.split(',').map((s) => s.trim()).filter(Boolean)
+    return [t]
+  }
+  return []
+}

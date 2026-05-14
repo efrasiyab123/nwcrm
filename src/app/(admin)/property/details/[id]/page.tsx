@@ -29,7 +29,7 @@ export default async function PropertyDetailPage({ params }: Props) {
     property = await prisma.property.findUnique({
       where: { id },
       include: {
-        images: true,
+        images: { orderBy: { id: 'asc' } },
         documents: true,
         features: true,
         fieldInspections: {

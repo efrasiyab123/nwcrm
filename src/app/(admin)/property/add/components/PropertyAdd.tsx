@@ -15,6 +15,7 @@ import dynamic from 'next/dynamic'
 import PropertyImageUpload from './PropertyImageUpload'
 import PropertyFieldInspectionBand from '../../details/components/PropertyFieldInspectionBand'
 import { reverseGeocode as nominatimReverse, searchAddress as nominatimSearch, parseAddressToForm } from '@/lib/nominatim'
+import { parseExtraImageUrlRefs } from '@/lib/mediaRef'
 
 const PropertyMapOSM = dynamic(() => import('./PropertyMapOSM'), { ssr: false })
 
@@ -174,15 +175,9 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
       initialData?.images?.length ?
         initialData.images.map((i) => toImageFilename(i.url)).filter(Boolean)
       : []
-    const ex = (initialData?.extra ?? {}) as Record<string, unknown>
-    const raw = ex.imageUrls
-    const fromExtra =
-      Array.isArray(raw) ?
-        raw
-          .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
-          .map((x) => toImageFilename(x))
-          .filter(Boolean)
-      : []
+    const fromExtra = parseExtraImageUrlRefs(initialData?.extra)
+      .map((x) => toImageFilename(x))
+      .filter(Boolean)
     const seen = new Set<string>()
     const out: string[] = []
     for (const u of [...fromDb, ...fromExtra]) {

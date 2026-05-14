@@ -6,6 +6,7 @@ import PropertyDetailGallery from './PropertyDetailGallery'
 import PropertyDeleteButton from '../../components/PropertyDeleteButton'
 import PropertyFieldInspectionBand from './PropertyFieldInspectionBand'
 import PropertyDetailMap from './PropertyDetailMap'
+import { parseExtraImageUrlRefs } from '@/lib/mediaRef'
 
 type InspectionSummary = {
   id: string
@@ -56,11 +57,7 @@ export default function PropertyDetailView({ property, latestInspection = null, 
       : 'Fiyat sorulur'
 
   const extra = (property.extra ?? {}) as Record<string, unknown>
-  const extraImageRefsRaw = extra.imageUrls
-  const extraImageRefs =
-    Array.isArray(extraImageRefsRaw) ?
-      extraImageRefsRaw.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
-    : []
+  const extraImageRefs = parseExtraImageUrlRefs(extra)
   const isSold = property.status === 'Sold' || property.deletedAt != null
   const soldTo = typeof extra.soldTo === 'string' ? extra.soldTo : null
   const archiveReasonLabel =
