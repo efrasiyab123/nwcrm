@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { prisma } from '@/lib/db'
+
 const ALLOWED_TYPES = [
   'image/jpeg',
   'image/jpg',
@@ -12,6 +13,8 @@ const ALLOWED_TYPES = [
   'image/gif',
   'image/webp',
   'image/avif',
+  'image/heic',
+  'image/heif',
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -19,7 +22,12 @@ const ALLOWED_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'text/plain',
 ]
-const MAX_SIZE = 10 * 1024 * 1024 // 10MB
+
+/** Arayüz (Dropzone) ile aynı: telefon kamerası / ham JPEG için yeterli üst sınır */
+const MAX_SIZE = 25 * 1024 * 1024 // 25MB
+
+/** Bu boyutun üstündeki raster görselleri yeniden ölçekleyip JPEG'e indir (DB ve tarayıcı uyumu) */
+const LARGE_IMAGE_BYTES = 10 * 1024 * 1024 // 10MB
 
 const ALLOWED_EXTENSIONS = new Set([
   '.jpg',
@@ -29,6 +37,8 @@ const ALLOWED_EXTENSIONS = new Set([
   '.gif',
   '.webp',
   '.avif',
+  '.heic',
+  '.heif',
   '.pdf',
   '.doc',
   '.docx',
@@ -36,6 +46,57 @@ const ALLOWED_EXTENSIONS = new Set([
   '.xlsx',
   '.txt',
 ])
+
+function isHeifFamily(ext: string, mime: string) {
+  return (
+    ext === '.heic' ||
+    ext === '.heif' ||
+    mime === 'image/heic' ||
+    mime === 'image/heif'
+  )
+}
+
+function looksLikeRasterPhoto(ext: string, mime: string) {
+  if (mime.startsWith('image/')) {
+    if (mime === 'image/gif') return false
+    return true
+  }
+  return ['.jpg', '.jpeg', '.png', '.webp', '.avif', '.heic', '.heif'].includes(ext)
+}
+
+async function prepareStoredImage(
+  bytes: Buffer,
+  ext: string,
+  mime: string,
+  fileSize: number
+): Promise<{ buffer: Buffer; ext: string; mime: string }> {
+  const heif = isHeifFamily(ext, mime)
+  const large = fileSize > LARGE_IMAGE_BYTES && looksLikeRasterPhoto(ext, mime)
+
+  if (!heif && !large) {
+    return { buffer: bytes, ext: ext || '.jpg', mime: mime || 'application/octet-stream' }
+  }
+
+  try {
+    const sharp = (await import('sharp')).default
+    let pipeline = sharp(bytes).rotate()
+    pipeline = pipeline.resize({
+      width: 4096,
+      height: 4096,
+      fit: 'inside',
+      withoutEnlargement: true,
+    })
+    const out = await pipeline.jpeg({ quality: heif ? 88 : 82 }).toBuffer()
+    return { buffer: out, ext: '.jpg', mime: 'image/jpeg' }
+  } catch (err) {
+    console.error('Sharp image normalize error:', err)
+    throw new Error(
+      heif
+        ? 'HEIC/HEIF dönüştürülemedi. Fotoğrafı JPEG olarak dışa aktarıp tekrar deneyin.'
+        : 'Büyük görsel işlenemedi. Daha küçük bir dosya deneyin.'
+    )
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -64,28 +125,50 @@ export async function POST(req: NextRequest) {
       }
       if (file.size > MAX_SIZE) {
         return NextResponse.json(
-          { error: `Dosya çok büyük: ${file.name}. Maks 10MB.` },
+          { error: `Dosya çok büyük: ${file.name}. Maks ${Math.round(MAX_SIZE / (1024 * 1024))}MB.` },
           { status: 400 }
         )
       }
-      const safeExt = ext || '.jpg'
+      let safeExt = ext || '.jpg'
+      let mimeOut = mime || 'application/octet-stream'
+      const bytes = Buffer.from(await file.arrayBuffer())
+
+      let content: Buffer
+      try {
+        if (looksLikeRasterPhoto(ext, mime) || isHeifFamily(ext, mime)) {
+          const prepared = await prepareStoredImage(bytes, ext, mime, file.size)
+          content = prepared.buffer
+          safeExt = prepared.ext
+          mimeOut = prepared.mime
+        } else {
+          content = bytes
+        }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : 'Dosya işlenemedi'
+        return NextResponse.json({ error: msg }, { status: 400 })
+      }
+
+      if (content.length > MAX_SIZE) {
+        return NextResponse.json(
+          { error: `İşlendikten sonra dosya hâlâ çok büyük: ${file.name}. Maks ${Math.round(MAX_SIZE / (1024 * 1024))}MB.` },
+          { status: 400 }
+        )
+      }
+
       const name = `db_${randomUUID()}${safeExt}`
-      const bytes = await file.arrayBuffer()
-      const content = Buffer.from(bytes)
       try {
         await prisma.storedMedia.create({
           data: {
             mediaKey: name,
             originalName: file.name,
-            mimeType: mime || 'application/octet-stream',
-            size: file.size,
+            mimeType: mimeOut || 'application/octet-stream',
+            size: content.length,
             content,
           },
         })
         const url = `/api/media/${encodeURIComponent(name)}`
         results.push({ originalName: file.name, url, name })
       } catch (error) {
-        // Fallback for environments where StoredMedia migration is not applied yet.
         const legacyName = `${randomUUID()}${safeExt}`
         await mkdir(legacyDir, { recursive: true })
         await writeFile(path.join(legacyDir, legacyName), content)

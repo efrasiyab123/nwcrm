@@ -1,7 +1,7 @@
 'use client'
 
 import { Card, CardBody, CardHeader, CardTitle, Col, Row } from 'react-bootstrap'
-import Dropzone from 'react-dropzone'
+import Dropzone, { type FileRejection } from 'react-dropzone'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { useState } from 'react'
 import { toast } from 'react-toastify'
@@ -65,16 +65,16 @@ export default function PropertyImageUpload({
     }
   }
 
-  const handleDropRejected = (rejectedFiles: Array<{ file: File; errors: Array<{ code: string; message: string }> }>) => {
+  const handleDropRejected = (rejectedFiles: FileRejection[]) => {
     if (!rejectedFiles.length) return
     const first = rejectedFiles[0]
     const firstError = first.errors[0]
     if (firstError?.code === 'file-too-large') {
-      toast.error(`"${first.file.name}" çok büyük. Maks 25MB yükleyebilirsiniz.`)
+      toast.error(`"${first.file.name}" çok büyük. Maks 25MB yükleyebilirsiniz (sunucu HEIC ve büyük JPEG dosyalarini sikistirir).`)
       return
     }
     if (firstError?.code === 'file-invalid-type') {
-      toast.error(`"${first.file.name}" desteklenmeyen format. JPG, JPEG, PNG, GIF veya WEBP yükleyin.`)
+      toast.error(`"${first.file.name}" desteklenmeyen format. JPG, PNG, HEIC (iPhone), WEBP veya GIF yükleyin.`)
       return
     }
     toast.error(`"${first.file.name}" yüklenemedi: ${firstError?.message || 'Bilinmeyen hata'}`)
@@ -143,7 +143,9 @@ export default function PropertyImageUpload({
             onDrop={handleDrop}
             onDropRejected={handleDropRejected}
             maxSize={MAX_UPLOAD_SIZE}
-            accept={{ 'image/*': ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.jfif', '.avif'] }}
+            accept={{
+              'image/*': ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.jfif', '.avif', '.heic', '.heif'],
+            }}
             disabled={uploading}
           >
             {({ getRootProps, getInputProps }) => (
@@ -153,7 +155,9 @@ export default function PropertyImageUpload({
                 <h3 className="mb-2">
                   {uploading ? 'Yükleniyor...' : 'Resimleri buraya bırakın veya tıklayıp seçin'}
                 </h3>
-                <span className="text-muted fs-13">(1600 x 1200 (4:3) önerilir. JPG/JPEG/PNG/GIF/WEBP/AVIF, maks 25MB.)</span>
+                <span className="text-muted fs-13">
+                  (iPhone HEIC ve büyük fotoğraflar sunucuda JPEG olarak kaydedilir. Maks 25MB.)
+                </span>
               </div>
             )}
           </Dropzone>
