@@ -154,12 +154,15 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
         show={lightboxIndex !== null}
         onHide={closeLightbox}
         centered
-        size="lg"
+        size="xl"
         className="modal-lightbox"
+        contentClassName="border-0 shadow-lg"
+        dialogClassName="modal-lightbox-dialog"
+        backdropClassName="bg-dark opacity-75"
       >
-        <Modal.Body className="p-0 position-relative bg-dark">
+        <Modal.Body className="p-0 position-relative">
           {lightboxIndex !== null && displayUrls[lightboxIndex] && (
-            <div className="position-relative" style={{ minHeight: '70vh' }}>
+            <div className="modal-lightbox-viewport">
               <img
                 src={
                   (() => {
@@ -169,8 +172,14 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
                   })()
                 }
                 alt={`${alt} ${lightboxIndex + 1}`}
-                className="img-fluid w-100 d-block mx-auto"
-                style={{ maxHeight: '85vh', objectFit: 'contain' }}
+                className="d-block mx-auto"
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: 'calc(100vh - 5.5rem)',
+                  width: 'auto',
+                  height: 'auto',
+                  objectFit: 'contain',
+                }}
                 onError={(e) => {
                   (e.target as HTMLImageElement).src = placeholder.src
                 }}
@@ -181,7 +190,7 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
             <>
               <button
                 type="button"
-                className="position-absolute top-50 start-0 translate-middle-y btn btn-light btn-icon rounded-circle shadow ms-2"
+                className="position-absolute top-50 start-0 translate-middle-y btn btn-light btn-icon rounded-circle shadow ms-2 z-3"
                 onClick={(e) => {
                   e.stopPropagation()
                   goPrev()
@@ -191,7 +200,7 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
               </button>
               <button
                 type="button"
-                className="position-absolute top-50 end-0 translate-middle-y btn btn-light btn-icon rounded-circle shadow me-2"
+                className="position-absolute top-50 end-0 translate-middle-y btn btn-light btn-icon rounded-circle shadow me-2 z-3"
                 onClick={(e) => {
                   e.stopPropagation()
                   goNext()
@@ -201,7 +210,7 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
               </button>
             </>
           )}
-          <div className="position-absolute top-0 end-0 m-2">
+          <div className="position-absolute top-0 end-0 m-2 z-3">
             <button
               type="button"
               className="btn btn-light btn-icon rounded-circle"
@@ -212,7 +221,13 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
             </button>
           </div>
           {lightboxIndex !== null && displayUrls.length > 1 && (
-            <div className="position-absolute bottom-0 start-0 end-0 text-center py-2 text-white small">
+            <div
+              className="position-absolute bottom-0 start-0 end-0 text-center py-2 text-white small"
+              style={{
+                background: 'linear-gradient(transparent, rgba(0,0,0,0.75))',
+                pointerEvents: 'none',
+              }}
+            >
               {lightboxIndex + 1} / {displayUrls.length}
             </div>
           )}

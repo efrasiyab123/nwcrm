@@ -52,3 +52,34 @@
         color: $white !important;
     }
 }
+
+// İlan detayı foto lightbox — modal-content varsayılan beyazını kaldır, geniş diyalog
+.modal-lightbox {
+    .modal-content {
+        background-color: #0a0a0a;
+        border: none;
+        color: $white;
+    }
+
+    .modal-body {
+        background-color: #0a0a0a;
+    }
+}
+
+.modal-lightbox-dialog {
+    max-width: min(96vw, 1680px) !important;
+    width: min(96vw, 1680px);
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.modal-lightbox-viewport {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 2.75rem 3.5rem 2.75rem;
+    // Görüntü yüksekliğine göre; altta boş beyaz blok için sabit min-vh yok
+    max-height: 90vh;
+}
