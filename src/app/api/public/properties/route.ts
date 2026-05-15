@@ -140,6 +140,7 @@ export async function GET(req: NextRequest) {
       where: {
         deletedAt: null,
         status: { notIn: ['Deleted', 'Archived', 'Sold'] },
+        publishOnWebsite: true,
       },
       orderBy: { createdAt: 'desc' },
       take: limit,

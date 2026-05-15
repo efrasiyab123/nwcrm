@@ -33,6 +33,8 @@ export async function POST(req: NextRequest) {
     const {
       name,
       description,
+      agentComment,
+      publishOnWebsite,
       zipCode,
       propertyType,
       type,
@@ -91,6 +93,8 @@ export async function POST(req: NextRequest) {
         data: {
           title: name,
           description: description ?? null,
+          agentComment: agentComment ? String(agentComment) : null,
+          publishOnWebsite: publishOnWebsite === false ? false : true,
           zipCode: zipCode ?? null,
           type: type ?? 'Sale',
           propertyType: propertyType ?? 'Daire',

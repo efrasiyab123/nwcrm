@@ -36,6 +36,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const {
       name,
       description,
+      agentComment,
+      publishOnWebsite,
       zipCode,
       propertyType,
       type,
@@ -99,6 +101,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       data: {
         ...(name != null && { title: String(name) }),
         ...(description !== undefined && { description: description ? String(description) : null }),
+        ...(agentComment !== undefined && { agentComment: agentComment ? String(agentComment) : null }),
+        ...(publishOnWebsite !== undefined && { publishOnWebsite: publishOnWebsite === true }),
         ...(zipCode !== undefined && { zipCode: zipCode ? String(zipCode) : null }),
         ...(type !== undefined && { type: type ? String(type) : existing.type }),
         ...(propertyType !== undefined && { propertyType: propertyType ? String(propertyType) : existing.propertyType }),

@@ -23,6 +23,8 @@ export type PropertyForForm = {
   id: string
   title: string
   description: string | null
+  agentComment: string | null
+  publishOnWebsite: boolean
   zipCode: string | null
   type: string
   propertyType: string
@@ -60,6 +62,8 @@ export type PropertyForForm = {
 type FormValues = {
   name: string
   description: string
+  agentComment?: string
+  publishOnWebsite?: boolean
   zipCode: string
   propertyType?: string
   type?: string
@@ -209,12 +213,14 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
 
   const defaultValuesFromData = useMemo((): Partial<FormValues> => {
     if (!initialData) {
-      return { status: 'Active', type: 'Sale', propertyType: 'Daire', currency: 'USD' }
+      return { status: 'Active', type: 'Sale', propertyType: 'Daire', currency: 'USD', publishOnWebsite: true }
     }
     const extra = (initialData.extra ?? {}) as Record<string, unknown>
     return {
       name: initialData.title,
       description: initialData.description ?? '',
+      agentComment: initialData.agentComment ?? '',
+      publishOnWebsite: initialData.publishOnWebsite !== false,
       zipCode: initialData.zipCode ?? '',
       propertyType: initialData.propertyType ?? 'Daire',
       type: initialData.type ?? 'Sale',
@@ -357,6 +363,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
             const {
               name,
               description,
+              agentComment,
+              publishOnWebsite,
               zipCode,
               propertyType,
               type,
@@ -396,6 +404,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
             const payload = {
               name,
               description,
+              agentComment: agentComment?.trim() || null,
+              publishOnWebsite: publishOnWebsite !== false,
               zipCode,
               propertyType,
               type,
@@ -683,6 +693,36 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                     rows={3}
                     placeholder="Açıklama Yazın"
                   />
+                </div>
+              </Col>
+
+              <Col lg={12}>
+                <div className="mb-3">
+                  <TextAreaFormInput
+                    control={control}
+                    name="agentComment"
+                    type="text"
+                    label="Emlakçı Yorumu"
+                    className="form-control"
+                    id="agent-comment-textarea"
+                    rows={3}
+                    placeholder="İç not — müşteri bu alanı görmez"
+                  />
+                  <div className="form-text text-muted">Sadece CRM detayında görünür; web sitesinde yayınlanmaz.</div>
+                </div>
+              </Col>
+
+              <Col lg={12}>
+                <Form.Check
+                  type="switch"
+                  id="publish-on-website"
+                  className="mb-0"
+                  label="Web sitesinde yayınla"
+                  checked={preview.publishOnWebsite !== false}
+                  onChange={(e) => setValue('publishOnWebsite', e.target.checked, { shouldDirty: true })}
+                />
+                <div className="form-text text-muted">
+                  Kapalıysa ilan yalnızca CRM&apos;de görünür; web sitesi listesinde çıkmaz.
                 </div>
               </Col>
             </Row>

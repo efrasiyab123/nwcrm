@@ -74,6 +74,11 @@ export default function PropertyDetailView({ property, latestInspection = null, 
     { key: 'listingType', label: 'İlan türü', value: typeLabel(property.type) },
     { key: 'propertyType', label: 'Gayrimenkul tipi', value: property.propertyType },
     { key: 'status', label: 'Durum', value: property.status },
+    {
+      key: 'publishOnWebsite',
+      label: 'Web sitesinde yayın',
+      value: property.publishOnWebsite === false ? 'Hayır (yalnızca CRM)' : 'Evet',
+    },
     { key: 'bedrooms', label: 'Oda', value: property.bedrooms },
     { key: 'bathrooms', label: 'Banyo', value: property.bathrooms },
     { key: 'sqftGross', label: 'm² (Brüt)', value: property.sqftGross != null ? Math.round(property.sqftGross) : null },
@@ -304,6 +309,24 @@ export default function PropertyDetailView({ property, latestInspection = null, 
               <p className="mt-2 text-muted">{property.description}</p>
             </>
           )}
+          {property.agentComment?.trim() ? (
+            <Card className="mt-4 border-warning-subtle bg-warning-subtle">
+              <CardBody>
+                <h5 className="text-dark fw-medium mb-2 d-flex align-items-center gap-2">
+                  <IconifyIcon icon="solar:chat-round-dots-bold" className="text-warning" />
+                  Emlakçı Yorumu
+                  <span className="badge bg-warning text-dark fs-11">İç not</span>
+                </h5>
+                <p className="mb-0 text-muted">{property.agentComment}</p>
+                <p className="mb-0 mt-2 small text-muted">Bu alan müşteriye ve web sitesine gösterilmez.</p>
+              </CardBody>
+            </Card>
+          ) : null}
+          {property.publishOnWebsite === false ? (
+            <div className="alert alert-info py-2 mt-3 mb-0">
+              Bu ilan web sitesinde yayınlanmıyor; yalnızca CRM&apos;de görünür.
+            </div>
+          ) : null}
 
           {/* Tüm doldurulan alanlar */}
           <Card className="mt-4">

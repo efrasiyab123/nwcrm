@@ -96,6 +96,8 @@ model Property {
   id           String  @id @default(cuid())
   title        String
   description  String?
+  agentComment String? // Emlakçı yorumu — yalnızca CRM (müşteri görmez)
+  publishOnWebsite Boolean @default(true) // Web sitesinde listelensin mi
   type         String // e.g., Sale, Rent
   propertyType String // e.g., Apartment, Villa
   status       String // e.g., Active, Passive

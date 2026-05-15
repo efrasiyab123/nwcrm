@@ -71,6 +71,8 @@ export default async function PropertyEditPage({ params }: Props) {
     id: property.id,
     title: property.title,
     description: property.description,
+    agentComment: property.agentComment,
+    publishOnWebsite: property.publishOnWebsite,
     zipCode: property.zipCode,
     type: property.type,
     propertyType: property.propertyType,
