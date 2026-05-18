@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import PropertyImageUpload from './PropertyImageUpload'
+import PropertyPromoVideoUpload from './PropertyPromoVideoUpload'
 import PropertyFieldInspectionBand from '../../details/components/PropertyFieldInspectionBand'
 import { reverseGeocode as nominatimReverse, searchAddress as nominatimSearch, parseAddressToForm } from '@/lib/nominatim'
 import { parseExtraImageUrlRefs } from '@/lib/mediaRef'
@@ -55,6 +56,7 @@ export type PropertyForForm = {
   financialNote: string | null
   currency: string
   mainimage: string | null
+  promoVideo: string | null
   extra: Record<string, unknown> | null
   images: { id: string; url: string }[]
 }
@@ -193,6 +195,9 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
   })
   const [coverFileName, setCoverFileName] = useState<string | null>(() =>
     initialData?.mainimage ? toImageFilename(initialData.mainimage) : null
+  )
+  const [promoVideo, setPromoVideo] = useState<string | null>(() =>
+    initialData?.promoVideo ? toImageFilename(initialData.promoVideo) : null
   )
   const [mapLoading, setMapLoading] = useState(false)
 
@@ -437,6 +442,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
               currency,
               coverPhotoName: coverName,
               imageUrls: imageUrlList,
+              promoVideo: promoVideo ? toImageFilename(promoVideo) : null,
               extra: {
                 ...rest,
                 coverPhotoName: coverName,
@@ -493,6 +499,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                 reset()
                 setImageUrls([])
                 setCoverFileName(null)
+                setPromoVideo(null)
               }
             }
           } catch (err) {
@@ -517,6 +524,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
           coverPhotoName={coverFileName}
           onCoverSelect={setCoverFileName}
         />
+
+        <PropertyPromoVideoUpload promoVideo={promoVideo} onPromoVideoChange={setPromoVideo} />
 
         <Card className="mb-3">
           <CardHeader className="py-2">

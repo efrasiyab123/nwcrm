@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Button, Card, CardBody, Col, Row } from 'react-bootstrap'
 import type { Property } from '@prisma/client'
 import PropertyDetailGallery from './PropertyDetailGallery'
+import PropertyDetailPromoVideo from './PropertyDetailPromoVideo'
 import PropertyDeleteButton from '../../components/PropertyDeleteButton'
 import PropertyFieldInspectionBand from './PropertyFieldInspectionBand'
 import PropertyDetailMap from './PropertyDetailMap'
@@ -202,6 +203,7 @@ export default function PropertyDetailView({ property, latestInspection = null, 
               extraImageRefs={extraImageRefs}
               alt={property.title}
             />
+            <PropertyDetailPromoVideo promoVideo={property.promoVideo} title={property.title} />
             <span className="position-absolute top-0 start-0 p-2" style={{ zIndex: 2 }}>
               <span className="badge bg-primary text-light px-2 py-1 fs-13">
                 {typeLabel(property.type)}

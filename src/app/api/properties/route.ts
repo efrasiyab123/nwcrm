@@ -66,6 +66,7 @@ export async function POST(req: NextRequest) {
       currency,
       coverPhotoName,
       imageUrls,
+      promoVideo,
       extra,
     } = body as Record<string, any>
 
@@ -77,6 +78,7 @@ export async function POST(req: NextRequest) {
       ? imageUrls.map(normalizeUploadRef).filter((u): u is string => Boolean(u))
       : []
     const normalizedCover = normalizeUploadRef(coverPhotoName)
+    const normalizedPromoVideo = normalizeUploadRef(promoVideo)
     const mainImage = normalizedCover && urls.includes(normalizedCover)
       ? normalizedCover
       : urls[0] ?? null
@@ -125,6 +127,7 @@ export async function POST(req: NextRequest) {
           financialNote: financialNote ?? null,
           currency: currency ?? 'USD',
           mainimage: mainImage,
+          promoVideo: normalizedPromoVideo,
           extra: mergedExtra === null ? undefined : (mergedExtra as Prisma.InputJsonValue),
         },
       })

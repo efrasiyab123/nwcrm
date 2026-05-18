@@ -126,8 +126,9 @@ model Property {
   longitude    Float?
 
   // Media
-  mainimage String?
-  images    PropertyImage[]
+  mainimage  String?
+  promoVideo String? // Tanıtım videosu (StoredMedia db_* veya legacy dosya adı)
+  images     PropertyImage[]
 
   // Owner & Legal
   ownerName  String?

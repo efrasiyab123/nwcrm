@@ -7,6 +7,12 @@ const ignoreTypeErrorsInCi = process.env.CI_IGNORE_TYPE_ERRORS === '1';
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  experimental: {
+    proxyClientMaxBodySize: '500mb',
+    serverActions: {
+      bodySizeLimit: '500mb',
+    },
+  },
   typescript: {
     // Allow CI image builds while existing TS debt is being cleaned up.
     ignoreBuildErrors: ignoreTypeErrorsInCi

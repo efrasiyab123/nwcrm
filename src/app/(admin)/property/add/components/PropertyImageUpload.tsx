@@ -6,6 +6,7 @@ import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { useState } from 'react'
 import { toast } from 'react-toastify'
 import { resolveMediaUrl } from '@/lib/mediaRef'
+import { uploadFilesWithProgress } from '@/lib/uploadWithProgress'
 
 type PropertyImageUploadProps = {
   title?: string
@@ -37,31 +38,30 @@ export default function PropertyImageUpload({
   disabled,
 }: PropertyImageUploadProps) {
   const [uploading, setUploading] = useState(false)
+  const [progress, setProgress] = useState(0)
   const MAX_UPLOAD_SIZE = 25 * 1024 * 1024 // 25MB
   const [cacheBuster, setCacheBuster] = useState<number>(() => Date.now())
 
   const handleDrop = async (acceptedFiles: File[]) => {
     if (!acceptedFiles.length || disabled) return
     setUploading(true)
+    setProgress(0)
     try {
-      const formData = new FormData()
-      acceptedFiles.forEach((f) => formData.append('files', f))
-      const res = await fetch('/api/upload', { method: 'POST', body: formData })
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        toast.error((data as { error?: string }).error || 'Yükleme başarısız')
+      const data = await uploadFilesWithProgress(acceptedFiles, setProgress)
+      const names = (data.files || []).map((f) => f.name)
+      if (!names.length) {
+        toast.error('Yükleme başarısız')
         return
       }
-      const data = (await res.json()) as { files: { name: string; url: string }[] }
-      const names = (data.files || []).map((f) => f.name)
       onImageUrlsChange([...imageUrls, ...names])
       if (!coverPhotoName && names[0]) onCoverSelect(names[0])
       setCacheBuster(Date.now())
       toast.success(`${names.length} resim yüklendi`)
-    } catch {
-      toast.error('Yükleme sırasında hata oluştu')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Yükleme sırasında hata oluştu')
     } finally {
       setUploading(false)
+      setProgress(0)
     }
   }
 
@@ -137,6 +137,24 @@ export default function PropertyImageUpload({
               )
             })}
           </Row>
+        )}
+        {uploading && (
+          <div className="mb-3">
+            <div className="d-flex justify-content-between small text-muted mb-1">
+              <span>Fotoğraflar yükleniyor…</span>
+              <span>{progress}%</span>
+            </div>
+            <div className="progress" style={{ height: 8 }}>
+              <div
+                className="progress-bar progress-bar-striped progress-bar-animated bg-primary"
+                role="progressbar"
+                style={{ width: `${progress}%` }}
+                aria-valuenow={progress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              />
+            </div>
+          </div>
         )}
         {!disabled && (
           <Dropzone

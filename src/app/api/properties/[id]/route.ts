@@ -69,6 +69,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       currency,
       coverPhotoName,
       imageUrls,
+      promoVideo,
       extra,
     } = body as Record<string, unknown>
 
@@ -76,6 +77,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       ? imageUrls.map(normalizeUploadRef).filter((u): u is string => Boolean(u))
       : undefined
     const normalizedCover = normalizeUploadRef(coverPhotoName)
+    const normalizedPromoVideo =
+      promoVideo === null || promoVideo === '' ? null : normalizeUploadRef(promoVideo)
     const resolvedMainImage =
       normalizedCover && (normalizedUrls ? normalizedUrls.includes(normalizedCover) : true)
         ? normalizedCover
@@ -133,6 +136,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         ...(financialNote !== undefined && { financialNote: financialNote ? String(financialNote) : null }),
         ...(currency !== undefined && { currency: currency ? String(currency) : existing.currency }),
         ...((coverPhotoName !== undefined || normalizedUrls !== undefined) && { mainimage: resolvedMainImage }),
+        ...(promoVideo !== undefined && { promoVideo: normalizedPromoVideo }),
         ...(mergedExtraForDb !== undefined && { extra: mergedExtraForDb }),
       },
     })

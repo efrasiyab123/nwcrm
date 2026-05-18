@@ -4,6 +4,9 @@ import path from 'path'
 import { randomUUID } from 'crypto'
 import { prisma } from '@/lib/db'
 
+export const maxDuration = 600
+export const dynamic = 'force-dynamic'
+
 const ALLOWED_TYPES = [
   'image/jpeg',
   'image/jpg',
@@ -21,10 +24,15 @@ const ALLOWED_TYPES = [
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'text/plain',
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'video/x-msvideo',
 ]
 
 /** Arayüz (Dropzone) ile aynı: telefon kamerası / ham JPEG için yeterli üst sınır */
 const MAX_SIZE = 25 * 1024 * 1024 // 25MB
+const MAX_VIDEO_SIZE = 500 * 1024 * 1024 // 500MB tanıtım videosu
 
 /** Bu boyutun üstündeki raster görselleri yeniden ölçekleyip JPEG'e indir (DB ve tarayıcı uyumu) */
 const LARGE_IMAGE_BYTES = 10 * 1024 * 1024 // 10MB
@@ -45,7 +53,15 @@ const ALLOWED_EXTENSIONS = new Set([
   '.xls',
   '.xlsx',
   '.txt',
+  '.mp4',
+  '.webm',
+  '.mov',
+  '.m4v',
 ])
+
+function isVideoFile(ext: string, mime: string) {
+  return mime.startsWith('video/') || ['.mp4', '.webm', '.mov', '.m4v'].includes(ext)
+}
 
 function isHeifFamily(ext: string, mime: string) {
   return (
@@ -115,17 +131,24 @@ export async function POST(req: NextRequest) {
       if (!(file instanceof File)) continue
       const ext = (path.extname(file.name) || '').toLowerCase()
       const mime = (file.type || '').toLowerCase()
-      const hasAllowedMime = ALLOWED_TYPES.includes(mime) || mime.startsWith('image/')
+      const isVideo = isVideoFile(ext, mime)
+      const hasAllowedMime =
+        ALLOWED_TYPES.includes(mime) || mime.startsWith('image/') || mime.startsWith('video/')
       const hasAllowedExtension = ALLOWED_EXTENSIONS.has(ext)
       if (!hasAllowedMime && !hasAllowedExtension) {
         return NextResponse.json(
-          { error: `Desteklenmeyen format: ${file.name}. Görsel, PDF, Word, Excel veya TXT yükleyin.` },
+          {
+            error: `Desteklenmeyen format: ${file.name}. Görsel, video (MP4/WebM/MOV), PDF, Word, Excel veya TXT yükleyin.`,
+          },
           { status: 400 }
         )
       }
-      if (file.size > MAX_SIZE) {
+      const sizeLimit = isVideo ? MAX_VIDEO_SIZE : MAX_SIZE
+      if (file.size > sizeLimit) {
         return NextResponse.json(
-          { error: `Dosya çok büyük: ${file.name}. Maks ${Math.round(MAX_SIZE / (1024 * 1024))}MB.` },
+          {
+            error: `Dosya çok büyük: ${file.name}. Maks ${Math.round(sizeLimit / (1024 * 1024))}MB.`,
+          },
           { status: 400 }
         )
       }
@@ -135,7 +158,11 @@ export async function POST(req: NextRequest) {
 
       let content: Buffer
       try {
-        if (looksLikeRasterPhoto(ext, mime) || isHeifFamily(ext, mime)) {
+        if (isVideo) {
+          content = bytes
+          safeExt = ext || '.mp4'
+          mimeOut = mime || 'video/mp4'
+        } else if (looksLikeRasterPhoto(ext, mime) || isHeifFamily(ext, mime)) {
           const prepared = await prepareStoredImage(bytes, ext, mime, file.size)
           content = prepared.buffer
           safeExt = prepared.ext
@@ -148,9 +175,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: msg }, { status: 400 })
       }
 
-      if (content.length > MAX_SIZE) {
+      if (content.length > sizeLimit) {
         return NextResponse.json(
-          { error: `İşlendikten sonra dosya hâlâ çok büyük: ${file.name}. Maks ${Math.round(MAX_SIZE / (1024 * 1024))}MB.` },
+          {
+            error: `İşlendikten sonra dosya hâlâ çok büyük: ${file.name}. Maks ${Math.round(sizeLimit / (1024 * 1024))}MB.`,
+          },
           { status: 400 }
         )
       }

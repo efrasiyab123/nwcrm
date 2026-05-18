@@ -103,6 +103,7 @@ export default async function PropertyEditPage({ params }: Props) {
     financialNote: property.financialNote,
     currency: property.currency,
     mainimage: property.mainimage,
+    promoVideo: property.promoVideo,
     extra: property.extra as Record<string, unknown> | null,
     images: property.images,
   }
