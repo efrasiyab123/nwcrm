@@ -3,7 +3,7 @@ import type { SpkValuationReportData } from './spk-valuation-report'
 import { SPK_EXPERT_OPINIONS } from './spk-valuation-report'
 import { ensurePdfkitAfmAssets } from './pdfkit-afm'
 import { registerPdfFonts, resolveFontPaths } from './spk-pdf-fonts'
-import { prepareImageForPdf } from './spk-pdf-images'
+import { prepareImageForPdf, getImageDimensions } from './spk-pdf-images'
 import {
   beginPage,
   CONTENT_TOP,
@@ -13,17 +13,18 @@ import {
   drawDataTable,
   drawKeyValueTable,
   drawPageHeaders,
+  drawPageFooters,
   drawParagraph,
   drawPhotoPages,
   drawQuadGridTable,
   drawSectionBar,
   drawSignatureStampSection,
   drawSubTitle,
-  ensureSpace,
+  ensureSection,
+  estimateDataTableHeight,
   FOOTER_HEIGHT,
   MARGIN_L,
   MARGIN_R,
-  PAGE_BOTTOM,
   type PreparedPhoto,
 } from './spk-pdf-tables'
 
@@ -38,6 +39,8 @@ export type PdfAttachmentInput = {
 
 type PreparedAttachment = PdfAttachmentInput & {
   image: Buffer | null
+  imageWidth: number
+  imageHeight: number
 }
 
 const DOC_TYPE_LABELS: Record<string, string> = {
@@ -104,12 +107,14 @@ function yesNo(v: boolean | null | undefined): string {
 }
 
 function drawLegalPages(doc: PDFKit.PDFDocument, purposeText: string, reportDate: string) {
+  // Kapak sonrası temiz sayfa — kapak tablosu artık bölünmez
   beginPage(doc)
   for (const section of LEGAL_SECTIONS) {
-    ensureSpace(doc, 40)
+    ensureSection(doc, 48)
     drawSubTitle(doc, section.title)
     drawBulletList(doc, section.items)
   }
+  ensureSection(doc, 40)
   drawSubTitle(doc, 'AMAÇ')
   drawParagraph(doc, purposeText)
   drawSubTitle(doc, 'GENEL KOŞULLAR')
@@ -128,9 +133,13 @@ async function prepareAttachments(attachments: PdfAttachmentInput[]): Promise<Pr
     while (index < sorted.length) {
       const i = index++
       const a = sorted[i]
+      const image = await prepareImageForPdf(a.filePath, a.mimeType, a.documentType)
+      const dims = image ? await getImageDimensions(image) : { width: 1100, height: 800 }
       results[i] = {
         ...a,
-        image: await prepareImageForPdf(a.filePath, a.mimeType, a.documentType),
+        image,
+        imageWidth: dims.width,
+        imageHeight: dims.height,
       }
     }
   }
@@ -153,9 +162,16 @@ export async function generateSpkValuationPdf(
   const prepared = await prepareAttachments(meta.attachments ?? [])
   const coverPhoto = prepared.find((a) => a.documentType === 'COVER_PHOTO' && a.image)
   const satelliteImages = prepared.filter((a) => a.documentType === 'SATELLITE' && a.image)
-  const photos: PreparedPhoto[] = prepared
-    .filter((a) => a.documentType === 'PHOTO' && a.image)
-    .map((a) => ({ image: a.image!, caption: a.caption, originalFileName: a.originalFileName }))
+  const photos: PreparedPhoto[] = []
+  for (const a of prepared.filter((x) => x.documentType === 'PHOTO' && x.image)) {
+    photos.push({
+      image: a.image!,
+      caption: a.caption,
+      originalFileName: a.originalFileName,
+      width: a.imageWidth,
+      height: a.imageHeight,
+    })
+  }
   const signatureStamps = prepared.filter((a) => a.documentType === 'SIGNATURE_STAMP' && a.image).map((a) => a.image!)
   const floorPlans = prepared.filter((a) => a.documentType === 'FLOOR_PLAN' && a.image)
   const officialDocs = prepared.filter((a) => ['TAKBIS', 'IMAR', 'TAPU', 'OTHER'].includes(a.documentType) && a.image)
@@ -198,7 +214,7 @@ export async function generateSpkValuationPdf(
     drawLegalPages(doc, purposeText, reportDate)
 
     // 1. Özet
-    beginPage(doc)
+    ensureSection(doc, 200)
     drawSectionBar(doc, '1. ÖZET BİLGİLER')
     drawKeyValueTable(doc, [
       { label: 'DEĞERLEMEYİ TALEP EDEN', value: data.summary.requestedBy },
@@ -218,7 +234,25 @@ export async function generateSpkValuationPdf(
         `(TCMB ${data.summary.tcmbUsdRateDate || reportDate} tarihli USD/TL efektif alış kuru: ${fmt(data.summary.tcmbUsdRate, 4)} TL)`
       )
     }
-    drawSubTitle(doc, 'TAKDİR EDİLEN DEĞER')
+    drawSubTitle(doc, 'TAKDİR EDİLEN DEĞER', estimateDataTableHeight(
+      doc,
+      ['Durum', 'Birim Fiyat', 'Alan', 'Toplam Değer'],
+      [
+        [
+          'Mevcut Durum',
+          `${fmt(data.summary.marketValue.unitPrice)} ${data.summary.marketValue.unit}`,
+          data.summary.marketValue.areaSqm != null ? `${fmt(data.summary.marketValue.areaSqm, 2)} m²` : '—',
+          `${fmt(data.summary.marketValue.total)} TL`,
+        ],
+        [
+          'Acil Satış',
+          `${fmt(data.summary.urgentSaleValue.unitPrice)} ${data.summary.urgentSaleValue.unit}`,
+          data.summary.urgentSaleValue.areaSqm != null ? `${fmt(data.summary.urgentSaleValue.areaSqm, 2)} m²` : '—',
+          `${fmt(data.summary.urgentSaleValue.total)} TL`,
+        ],
+      ],
+      [70, 120, 80, 120]
+    ))
     drawDataTable(
       doc,
       ['Durum', 'Birim Fiyat', 'Alan', 'Toplam Değer'],
@@ -246,7 +280,7 @@ export async function generateSpkValuationPdf(
     }
 
     // 2. Tapu
-    beginPage(doc)
+    ensureSection(doc, 160)
     drawSectionBar(doc, '2. TAPU SİCİL KAYITLARI')
     const t = data.tapu
     drawQuadGridTable(doc, [
@@ -270,7 +304,8 @@ export async function generateSpkValuationPdf(
       { label: 'Tapu Açıklaması', value: t.tapuNotes },
     ])
 
-    // 3. Takyidat
+    // 3. Takyidat — önceki sayfada yer varsa devam
+    ensureSection(doc, 80)
     drawSectionBar(doc, '3. TAKYİDAT KAYITLARI')
     drawKeyValueTable(doc, [
       { label: 'TAKYİDAT DURUMU', value: data.takyidat.hasEncumbrance ? 'Var' : data.takyidat.hasEncumbrance === false ? 'Yok' : '—' },
@@ -283,7 +318,7 @@ export async function generateSpkValuationPdf(
     }
 
     // 4. Özellikler
-    beginPage(doc)
+    ensureSection(doc, 100)
     drawSectionBar(doc, '4. ANA GAYRİMENKULÜN ÖZELLİKLERİ')
     drawParagraph(doc, data.propertyFeatures.description)
     if (data.propertyFeatures.distances.length) {
@@ -292,6 +327,7 @@ export async function generateSpkValuationPdf(
     }
 
     // 5. Konum / çevre
+    ensureSection(doc, 120)
     drawSectionBar(doc, '5. GAYRİMENKULÜN KONUMU, ULAŞIMI VE ÇEVRESEL ÖZELLİKLERİ')
     drawParagraph(doc, data.locationEnvironment.description)
     drawKeyValueTable(doc, [
@@ -304,7 +340,7 @@ export async function generateSpkValuationPdf(
     ])
 
     // 6. İmar
-    beginPage(doc)
+    ensureSection(doc, 100)
     drawSectionBar(doc, '6. İMAR BİLGİLERİ')
     drawQuadGridTable(doc, [
       { label: 'İmar Lejandı', value: data.zoning.zoningLegend },
@@ -321,6 +357,7 @@ export async function generateSpkValuationPdf(
     }
 
     // 7. Faktörler
+    ensureSection(doc, 80)
     drawSectionBar(doc, '7. GAYRİMENKULÜN DEĞERİNİ ETKİLEYEN FAKTÖRLER')
     drawSubTitle(doc, 'Olumlu Faktörler')
     const positive = data.factors.positive.filter(Boolean)
@@ -332,7 +369,7 @@ export async function generateSpkValuationPdf(
     else drawParagraph(doc, '—')
 
     // 8. Emsaller
-    beginPage(doc)
+    ensureSection(doc, 120)
     drawSectionBar(doc, '8. GAYRİMENKULÜN DEĞERLEMESİNE REFERANS EMSALLER')
     if (data.comparables.rows.length) {
       drawDataTable(
@@ -358,7 +395,7 @@ export async function generateSpkValuationPdf(
     }
 
     // 9. Değerleme
-    beginPage(doc)
+    ensureSection(doc, 100)
     drawSectionBar(doc, '9. DEĞERLEME BİLGİLERİ')
     drawKeyValueTable(doc, [
       { label: 'DEĞERLEME UZMANI KANAATİ', value: opinionLabel(data.valuation.expertOpinion) },
@@ -376,7 +413,7 @@ export async function generateSpkValuationPdf(
 
     // 10. Kroki / uydu
     if ((data.satellite.lat != null && data.satellite.lng != null) || satelliteImages.length) {
-      beginPage(doc)
+      ensureSection(doc, 180)
       drawSectionBar(doc, '10. KONUM KROKİSİ / UYDU GÖRÜNTÜSÜ')
       if (data.satellite.lat != null && data.satellite.lng != null) {
         drawKeyValueTable(doc, [{ label: 'KOORDİNAT', value: `${data.satellite.lat} : ${data.satellite.lng}` }])
@@ -385,18 +422,15 @@ export async function generateSpkValuationPdf(
       satelliteImages.forEach((img, i) => {
         if (!img.image) return
         const subtitle = img.caption || (satelliteImages.length > 1 ? `Uydu Görüntüsü ${i + 1}` : null)
-        if (i === 0 && doc.y < PAGE_BOTTOM - 200) {
-          const imgTop = doc.y + 8
-          const maxH = PAGE_BOTTOM - imgTop - 8
-          try {
-            doc.image(img.image, MARGIN_L, imgTop, { fit: [495, maxH], align: 'center' })
-            doc.y = imgTop + maxH + 8
-          } catch {
-            /* skip */
-          }
-        } else {
-          drawAttachmentImagePage(doc, '10. KONUM KROKİSİ / UYDU GÖRÜNTÜSÜ', subtitle, img.image)
-        }
+        drawAttachmentImagePage(
+          doc,
+          i === 0 ? '10. KONUM KROKİSİ / UYDU GÖRÜNTÜSÜ' : 'UYDU GÖRÜNTÜSÜ',
+          subtitle,
+          img.image,
+          img.imageWidth,
+          img.imageHeight,
+          { showSectionBar: false }
+        )
       })
     }
 
@@ -408,7 +442,15 @@ export async function generateSpkValuationPdf(
         if (!att.image) return
         const base = DOC_TYPE_LABELS[att.documentType] ?? att.documentType
         const title = items.length > 1 ? `${base} (${i + 1})` : base
-        drawAttachmentImagePage(doc, `RESMİ BELGELER — ${title}`, att.caption, att.image)
+        drawAttachmentImagePage(
+          doc,
+          `RESMİ BELGELER — ${base}`,
+          i === 0 ? title : att.caption || title,
+          att.image,
+          att.imageWidth,
+          att.imageHeight,
+          { showSectionBar: i === 0 }
+        )
       })
     }
 
@@ -417,17 +459,25 @@ export async function generateSpkValuationPdf(
       floorPlans.forEach((fp, i) => {
         if (!fp.image) return
         const sub = fp.caption || (floorPlans.length > 1 ? `Kat Planı ${i + 1}` : 'Kat Planı')
-        drawAttachmentImagePage(doc, 'RUHSAT / PROJE FOTOĞRAFLARI', sub, fp.image)
+        drawAttachmentImagePage(
+          doc,
+          'RUHSAT / PROJE FOTOĞRAFLARI',
+          sub,
+          fp.image,
+          fp.imageWidth,
+          fp.imageHeight,
+          { showSectionBar: i === 0 }
+        )
       })
     }
 
-    // Fotoğraflar — her biri ayrı sayfa
+    // Fotoğraflar — 2 sütunlu grid
     drawPhotoPages(doc, photos, '11')
 
     // Görsel olmayan ekler
     const nonImageAttachments = prepared.filter((a) => !a.image)
     if (nonImageAttachments.length) {
-      beginPage(doc)
+      ensureSection(doc, 60)
       drawSectionBar(doc, 'EKLER (DOSYA LİSTESİ)')
       drawDataTable(
         doc,
@@ -449,7 +499,8 @@ export async function generateSpkValuationPdf(
       const last = doc.bufferedPageRange().count - 1
       skipHeaderPages.push(last)
     }
-    drawPageHeaders(doc, reportDate, skipHeaderPages)
+    drawPageHeaders(doc, reportDate, skipHeaderPages, fonts)
+    drawPageFooters(doc, fonts)
     doc.end()
   })
 }

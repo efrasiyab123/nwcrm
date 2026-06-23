@@ -15,6 +15,16 @@ const MAX_WIDTH: Record<string, number> = {
 
 const DEFAULT_MAX_WIDTH = 1100
 
+/** Görsel boyutları — sayfa akışı hesabı için */
+export async function getImageDimensions(buffer: Buffer): Promise<{ width: number; height: number }> {
+  try {
+    const meta = await sharp(buffer).metadata()
+    return { width: meta.width ?? 1100, height: meta.height ?? 800 }
+  } catch {
+    return { width: 1100, height: 800 }
+  }
+}
+
 /** PDF için küçültülmüş JPEG buffer — büyük fotoğraflarda donmayı önler */
 export async function prepareImageForPdf(
   filePath: string,
