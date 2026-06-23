@@ -5,11 +5,22 @@ import { logPersonnelAction } from '@/lib/personnel-action-log'
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
-    const tip = searchParams.get('tip') // Malik, Musteri vb. filtre
+    const tip = searchParams.get('tip')
+    const q = searchParams.get('q')?.trim()
+    const where: Record<string, unknown> = {}
+    if (tip) where.tip = tip
+    if (q) {
+      where.OR = [
+        { adSoyad: { contains: q, mode: 'insensitive' } },
+        { firmaAdi: { contains: q, mode: 'insensitive' } },
+        { telefon: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+      ]
+    }
     const list = await prisma.customer.findMany({
-      where: tip ? { tip } : undefined,
+      where: Object.keys(where).length ? where : undefined,
       orderBy: { createdAt: 'desc' },
-      take: 500,
+      take: q ? 50 : 500,
     })
     return NextResponse.json(list)
   } catch (error) {

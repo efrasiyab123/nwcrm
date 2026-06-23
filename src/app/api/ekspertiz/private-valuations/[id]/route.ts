@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-
-const STATUS_LIST = ['DRAFT', 'REQUESTED', 'ASSIGNED', 'IN_PROGRESS', 'WAITING_INFO', 'COMPLETED', 'REPORT_READY', 'DELIVERED', 'CANCELLED'] as const
+import { isSpkValuationStatus } from '@/lib/spk-valuation-status'
+import { unlink } from 'fs/promises'
+import path from 'path'
 
 /** Tek talep detayı */
 export async function GET(
@@ -32,6 +33,7 @@ export async function GET(
       vatRate: req_.vatRate != null ? Number(req_.vatRate) : null,
       totalFee: req_.totalFee != null ? Number(req_.totalFee) : null,
       emsalList: req_.emsalList as unknown,
+      reportData: req_.reportData as unknown,
     })
   } catch (error) {
     console.error('Private valuation get error:', error)
@@ -57,14 +59,15 @@ export async function PATCH(
       'region', 'emsalList', 'avgUnitPrice', 'locationScore', 'buildingAgeScore', 'transportScore', 'riskScore', 'totalScore',
       'suggestedSaleMin', 'suggestedSaleMax', 'valuationAmount', 'valuationCurrency', 'valuationReason', 'preparedBy', 'approvedBy',
       'serviceFee', 'vatRate', 'vatIncluded', 'totalFee', 'invoiceRequired', 'paymentMethod', 'invoiceId', 'receiptId', 'deliveredAt',
+      'reportNo', 'reportDate', 'propertyNature', 'unitLabel', 'scheduledDate', 'inspectionDate', 'reportData', 'parentRequestId', 'propertyLabel',
     ]
     for (const key of scalarFields) {
       const v = body[key]
       if (v === undefined) continue
-      if (key === 'requestDate' || key === 'deadline' || key === 'deliveredAt') data[key] = v ? new Date(String(v)) : null
-      else if (key === 'status' && STATUS_LIST.includes(v as (typeof STATUS_LIST)[number])) data[key] = v
+      if (key === 'requestDate' || key === 'deadline' || key === 'deliveredAt' || key === 'reportDate' || key === 'scheduledDate' || key === 'inspectionDate') data[key] = v ? new Date(String(v)) : null
+      else if (key === 'status' && isSpkValuationStatus(String(v))) data[key] = v
       else if (['checklistTapu', 'checklistFotograf', 'checklistKonum', 'checklistEmsal', 'vatIncluded', 'invoiceRequired'].includes(key)) data[key] = !!v
-      else if (key === 'emsalList') data[key] = v
+      else if (key === 'emsalList' || key === 'reportData') data[key] = v
       else if (['avgUnitPrice', 'suggestedSaleMin', 'suggestedSaleMax', 'valuationAmount', 'serviceFee', 'vatRate', 'totalFee'].includes(key)) data[key] = v != null ? Number(v) : null
       else if (['locationScore', 'buildingAgeScore', 'transportScore', 'riskScore', 'totalScore'].includes(key)) data[key] = v != null ? Number(v) : null
       else if (key === 'malikAdi') data[key] = v != null ? String(v).trim() || null : undefined
@@ -102,14 +105,34 @@ export async function PATCH(
   }
 }
 
-/** Sil */
+/** Sil — ilişkili dosyaları da kaldırır */
 export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params
+    const existing = await prisma.privateValuationRequest.findUnique({
+      where: { id },
+      include: { documents: { select: { filePath: true } } },
+    })
+    if (!existing) return NextResponse.json({ error: 'Talep bulunamadı' }, { status: 404 })
+
     await prisma.privateValuationRequest.delete({ where: { id } })
+
+    await Promise.all(
+      existing.documents.map(async (doc) => {
+        try {
+          const filePath = path.isAbsolute(doc.filePath)
+            ? doc.filePath
+            : path.join(process.cwd(), doc.filePath)
+          await unlink(filePath)
+        } catch {
+          /* dosya zaten yok */
+        }
+      })
+    )
+
     return NextResponse.json({ ok: true })
   } catch (error) {
     console.error('Private valuation delete error:', error)

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Button, Card, CardBody, CardFooter, CardHeader, CardTitle, Col, ListGroup } from 'react-bootstrap'
+import { Card, CardBody, CardFooter, CardHeader, CardTitle, Col, ListGroup, ListGroupItem } from 'react-bootstrap'
 
 type RecentProperty = {
   id: string
@@ -15,22 +15,22 @@ type Props = {
 
 const WeeklySales = ({ items = [] }: Props) => {
   return (
-    <Col xl={3} lg={6}>
+    <Col xl={5} lg={6}>
       <Card>
         <CardHeader>
           <CardTitle as={'h4'}>En Son Eklenen İlanlar</CardTitle>
         </CardHeader>
         <CardBody>
           <ListGroup variant="flush">
-            {items.length === 0 && <ListGroup.Item className="text-muted">Henuz ilan yok.</ListGroup.Item>}
+            {items.length === 0 && <ListGroupItem className="text-muted">Henüz ilan yok.</ListGroupItem>}
             {items.map((item) => (
-              <ListGroup.Item key={item.id} className="px-0">
+              <ListGroupItem key={item.id} className="px-0">
                 <div className="fw-semibold text-truncate">{item.title}</div>
                 <div className="small text-muted">
                   {[item.city, item.district].filter(Boolean).join(' / ') || 'Konum yok'} -{' '}
                   {new Date(item.createdAt).toLocaleDateString('tr-TR')}
                 </div>
-              </ListGroup.Item>
+              </ListGroupItem>
             ))}
           </ListGroup>
         </CardBody>
@@ -40,9 +40,9 @@ const WeeklySales = ({ items = [] }: Props) => {
             {items.length}
           </p>
           <div>
-            <Button as={Link} href="/property/grid" variant="primary" size="sm">
-              Tum ilanlar
-            </Button>
+            <Link href="/property/grid" className="btn btn-primary btn-sm">
+              Tüm ilanlar
+            </Link>
           </div>
         </CardFooter>
       </Card>

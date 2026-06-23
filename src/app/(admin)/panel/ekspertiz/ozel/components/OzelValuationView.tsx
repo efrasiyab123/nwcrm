@@ -1,65 +1,46 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Card, Form, Table, Button, Badge, Modal } from 'react-bootstrap'
+import { useEffect, useMemo, useState } from 'react'
+import { Badge, Button, Card, Col, Dropdown, Form, Row, Table } from 'react-bootstrap'
 import { toast } from 'react-toastify'
-import OzelValuationForm from './OzelValuationForm'
-import OzelValuationDetayModal from './OzelValuationDetayModal'
-
-const STATUS_LABELS: Record<string, string> = {
-  DRAFT: 'Taslak',
-  REQUESTED: 'Talep alındı',
-  ASSIGNED: 'Sorumlu atandı',
-  IN_PROGRESS: 'Süreçte',
-  WAITING_INFO: 'Bilgi bekleniyor',
-  COMPLETED: 'Tamamlandı',
-  REPORT_READY: 'Rapor hazır',
-  DELIVERED: 'Teslim edildi',
-  CANCELLED: 'İptal',
-}
-
-const PAYMENT_LABELS: Record<string, string> = {
-  PAYMENT_NOT_REQUIRED: 'Ücret yok',
-  PAYMENT_PENDING: 'Beklemede',
-  INVOICED: 'Faturalandı',
-  PAID: 'Ödendi',
-}
-
-const SORT_OPTIONS = [
-  { value: 'request_desc', label: 'Talep tarihi (yeniden eskiye)' },
-  { value: 'request_asc', label: 'Talep tarihi (eskiden yeniye)' },
-  { value: 'created_desc', label: 'Kayıt tarihi (yeniden eskiye)' },
-  { value: 'deadline_asc', label: 'Son teslim (yakına)' },
-]
-
-function formatMoney(n: number, currency = 'TRY') {
-  return new Intl.NumberFormat('tr-TR', { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n)
-}
+import OzelReportEditor from './OzelReportEditor'
+import CustomerPickerModal, { customerDisplayLabel, type CustomerOption } from './CustomerPickerModal'
+import {
+  SPK_ACTIVE_STATUSES,
+  SPK_DONE_STATUSES,
+  SPK_STATUS_LABELS,
+  confirmDeleteReport,
+} from './ozel-valuation-helpers'
 
 type Row = {
   id: string
-  propertyId: string
-  requestedByType: string
+  propertyId: string | null
+  propertyLabel: string | null
   requestDate: string
-  deadline: string | null
+  scheduledDate: string | null
   status: string
-  paymentStatus: string
-  priority: string
-  valuationAmount: number | null
-  totalFee: number | null
+  reportNo: string | null
+  unitLabel: string | null
+  propertyNature: string | null
   hasDocument: boolean
-  property: { id: string; title: string; city: string | null }
-  cashCari: { id: string; name: string } | null
+  property: { id: string; title: string; city: string | null } | null
   customer: { id: string; adSoyad: string | null; firmaAdi: string | null } | null
-  malikAdi: string | null
   assignedUser: { id: string; firstName: string | null; lastName: string | null } | null
+  parentRequest: { id: string; unitLabel: string | null; reportNo: string | null } | null
 }
 
-function requesterLabel(r: Row): string {
-  if (r.requestedByType === 'CARI' && r.cashCari?.name) return r.cashCari.name
-  if ((r.requestedByType === 'CUSTOMER' || r.requestedByType === 'MALIK') && r.customer) return [r.customer.firmaAdi, r.customer.adSoyad].filter(Boolean).join(' / ') || '—'
-  if (r.requestedByType === 'MALIK' && r.malikAdi?.trim()) return r.malikAdi.trim()
-  return '—'
+type ListTab = 'all' | 'active' | 'scheduled' | 'done' | 'archive'
+
+function propertyTitle(r: Row): string {
+  return r.propertyLabel?.trim() || r.property?.title || '—'
+}
+
+function statusBadgeBg(status: string): string {
+  if (status === 'ARCHIVED') return 'dark'
+  if (SPK_DONE_STATUSES.includes(status as (typeof SPK_DONE_STATUSES)[number])) return 'success'
+  if (status === 'DRAFT') return 'secondary'
+  if (status === 'CANCELLED') return 'danger'
+  return 'warning'
 }
 
 export default function OzelValuationView() {
@@ -67,24 +48,20 @@ export default function OzelValuationView() {
   const [loading, setLoading] = useState(true)
   const [searchQ, setSearchQ] = useState('')
   const [searchInput, setSearchInput] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [paymentFilter, setPaymentFilter] = useState('')
-  const [sortBy, setSortBy] = useState('request_desc')
-  const [properties, setProperties] = useState<{ id: string; title: string }[]>([])
-  const [caris, setCaris] = useState<{ id: string; name: string }[]>([])
-  const [customers, setCustomers] = useState<{ id: string; adSoyad: string | null; firmaAdi: string | null }[]>([])
+  const [selectedCustomerId, setSelectedCustomerId] = useState('')
+  const [selectedCustomerLabel, setSelectedCustomerLabel] = useState('')
+  const [showCustomerPicker, setShowCustomerPicker] = useState(false)
+  const [tab, setTab] = useState<ListTab>('all')
   const [users, setUsers] = useState<{ id: string; firstName: string | null; lastName: string | null; email: string }[]>([])
-  const [showForm, setShowForm] = useState(false)
-  const [editId, setEditId] = useState<string | null>(null)
-  const [detayId, setDetayId] = useState<string | null>(null)
+  const [editorId, setEditorId] = useState<string | null | 'new'>(null)
+  const [actionId, setActionId] = useState<string | null>(null)
 
   const fetchList = () => {
     setLoading(true)
     const params = new URLSearchParams()
     if (searchQ.trim()) params.set('q', searchQ.trim())
-    if (statusFilter) params.set('status', statusFilter)
-    if (paymentFilter) params.set('paymentStatus', paymentFilter)
-    if (sortBy) params.set('sort', sortBy)
+    if (selectedCustomerId) params.set('customerId', selectedCustomerId)
+    if (tab === 'archive') params.set('archiveOnly', 'true')
     fetch(`/api/ekspertiz/private-valuations?${params.toString()}`)
       .then((r) => r.json())
       .then((d) => setList(Array.isArray(d) ? d : []))
@@ -96,64 +73,234 @@ export default function OzelValuationView() {
     const t = setTimeout(() => setSearchQ(searchInput), 400)
     return () => clearTimeout(t)
   }, [searchInput])
-  useEffect(() => { fetchList() }, [searchQ, statusFilter, paymentFilter, sortBy])
-  const refetchCaris = () => fetch('/api/finans/caris').then((r) => r.json()).then((d) => setCaris(Array.isArray(d) ? d : []))
+
   useEffect(() => {
-    fetch('/api/properties').then((r) => r.json()).then((d) => setProperties(Array.isArray(d) ? d : []))
-    refetchCaris()
-    fetch('/api/customers').then((r) => r.json()).then((d) => setCustomers(Array.isArray(d) ? d : []))
-    fetch('/api/users').then((r) => r.json()).then((d) => setUsers(Array.isArray(d) ? d : []))
+    fetchList()
+  }, [searchQ, selectedCustomerId, tab])
+
+  useEffect(() => {
+    fetch('/api/users')
+      .then((r) => r.json())
+      .then((d) => setUsers(Array.isArray(d) ? d : []))
   }, [])
 
-  const onFormSuccess = () => { setShowForm(false); setEditId(null); fetchList() }
-  const onDetayClose = () => { setDetayId(null); fetchList() }
+  const filtered = useMemo(() => {
+    const now = new Date()
+    if (tab === 'archive') return list
+    return list.filter((r) => {
+      if (r.status === 'ARCHIVED') return false
+      if (tab === 'active') return SPK_ACTIVE_STATUSES.includes(r.status as (typeof SPK_ACTIVE_STATUSES)[number])
+      if (tab === 'done') return SPK_DONE_STATUSES.includes(r.status as (typeof SPK_DONE_STATUSES)[number])
+      if (tab === 'scheduled') {
+        return (
+          r.scheduledDate &&
+          new Date(r.scheduledDate) >= now &&
+          SPK_ACTIVE_STATUSES.includes(r.status as (typeof SPK_ACTIVE_STATUSES)[number])
+        )
+      }
+      return true
+    })
+  }, [list, tab])
+
+  const stats = useMemo(() => {
+    const now = new Date()
+    const visible = list.filter((r) => r.status !== 'ARCHIVED')
+    return {
+      total: visible.length,
+      active: visible.filter((r) => SPK_ACTIVE_STATUSES.includes(r.status as (typeof SPK_ACTIVE_STATUSES)[number])).length,
+      scheduled: visible.filter(
+        (r) =>
+          r.scheduledDate &&
+          new Date(r.scheduledDate) >= now &&
+          SPK_ACTIVE_STATUSES.includes(r.status as (typeof SPK_ACTIVE_STATUSES)[number])
+      ).length,
+      done: visible.filter((r) => SPK_DONE_STATUSES.includes(r.status as (typeof SPK_DONE_STATUSES)[number])).length,
+    }
+  }, [list])
+
+  const duplicateReport = async (id: string) => {
+    if (
+      !window.confirm(
+        'Tüm form bilgileri ve yüklenen fotoğraf/belgeler eksiksiz kopyalanır. Yeni rapor taslak olarak açılır. Devam edilsin mi?'
+      )
+    ) {
+      return
+    }
+    const unitAnswer = window.prompt(
+      'Birim etiketi (isteğe bağlı — aynı binada farklı daire için, boş bırakabilirsiniz):',
+      ''
+    )
+    const unitLabel = unitAnswer === null ? undefined : unitAnswer.trim()
+    setActionId(id)
+    try {
+      const res = await fetch(`/api/ekspertiz/private-valuations/${id}/duplicate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ unitLabel, copyDocuments: true }),
+      })
+      const d = await res.json()
+      if (d.error) throw new Error(d.error)
+      const docMsg = d.documentsCopied > 0 ? ` (${d.documentsCopied} belge/fotoğraf)` : ''
+      toast.success(`Rapor kopyalandı${docMsg}.`)
+      setEditorId(d.id)
+      fetchList()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Kopyalama hatası')
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  const archiveReport = async (id: string) => {
+    if (!window.confirm('Bu rapor arşive taşınacak. Listeden gizlenir; Arşiv sekmesinden erişebilirsiniz. Devam edilsin mi?')) return
+    setActionId(id)
+    try {
+      const res = await fetch(`/api/ekspertiz/private-valuations/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'ARCHIVED' }),
+      })
+      const d = await res.json()
+      if (d.error) throw new Error(d.error)
+      toast.success('Rapor arşive alındı.')
+      fetchList()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Arşivleme hatası')
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  const restoreReport = async (id: string, hasDocument: boolean) => {
+    const status = hasDocument ? 'REPORT_READY' : 'DRAFT'
+    setActionId(id)
+    try {
+      const res = await fetch(`/api/ekspertiz/private-valuations/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      })
+      const d = await res.json()
+      if (d.error) throw new Error(d.error)
+      toast.success('Rapor arşivden çıkarıldı.')
+      setTab('all')
+      fetchList()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Geri yükleme hatası')
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  const deleteReport = async (r: Row) => {
+    if (!confirmDeleteReport(propertyTitle(r))) return
+    setActionId(r.id)
+    try {
+      const res = await fetch(`/api/ekspertiz/private-valuations/${r.id}`, { method: 'DELETE' })
+      const d = await res.json()
+      if (d.error) throw new Error(d.error)
+      toast.success('Rapor silindi.')
+      fetchList()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Silme hatası')
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  const onCustomerFilter = (c: CustomerOption) => {
+    setSelectedCustomerId(c.id)
+    setSelectedCustomerLabel(customerDisplayLabel(c))
+  }
+
+  if (editorId !== null) {
+    return (
+      <OzelReportEditor
+        reportId={editorId === 'new' ? null : editorId}
+        users={users}
+        onBack={() => {
+          setEditorId(null)
+          fetchList()
+        }}
+        onSaved={(id) => {
+          setEditorId(id)
+          fetchList()
+        }}
+        onDeleted={() => {
+          setEditorId(null)
+          fetchList()
+        }}
+      />
+    )
+  }
 
   return (
     <>
+      <Row className="g-3 mb-3">
+        {[
+          { label: 'Toplam rapor', value: stats.total, cls: 'text-primary' },
+          { label: 'Devam eden', value: stats.active, cls: 'text-warning' },
+          { label: 'Planlanan inceleme', value: stats.scheduled, cls: 'text-info' },
+          { label: 'Tamamlanan', value: stats.done, cls: 'text-success' },
+        ].map((s) => (
+          <Col key={s.label} xs={6} md={3}>
+            <Card className="h-100">
+              <Card.Body className="py-3">
+                <div className="text-muted small">{s.label}</div>
+                <div className={`fs-4 fw-semibold ${s.cls}`}>{s.value}</div>
+              </Card.Body>
+            </Card>
+          </Col>
+        ))}
+      </Row>
+
       <Card className="mb-3">
         <Card.Body>
-          <p className="text-muted small mb-3">
-            Banka ekspertizinden ayrı olarak şirketin yürüttüğü özel değerleme talepleri. Talep oluşturma, sorumlu atama, süreç takibi, ücret/fatura ve rapor PDF yönetimi.
-          </p>
-          <div className="row g-2 align-items-end">
-            <div className="col-12 col-md-3">
-              <Form.Group className="mb-0">
-                <Form.Label className="small">Ara (taşınmaz, talep eden, bölge)</Form.Label>
-                <Form.Control type="search" placeholder="Ara..." value={searchInput} onChange={(e) => setSearchInput(e.target.value)} size="sm" />
-              </Form.Group>
+          <div className="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+            <div className="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+              <Form.Control
+                type="search"
+                placeholder="Ara (taşınmaz, rapor no, müşteri...)"
+                size="sm"
+                style={{ maxWidth: 260 }}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+              />
+              <Button size="sm" variant="outline-secondary" onClick={() => setShowCustomerPicker(true)}>
+                {selectedCustomerId ? `Müşteri: ${selectedCustomerLabel}` : 'Müşteri filtrele'}
+              </Button>
+              {selectedCustomerId && (
+                <Button
+                  size="sm"
+                  variant="link"
+                  className="text-muted p-0"
+                  onClick={() => {
+                    setSelectedCustomerId('')
+                    setSelectedCustomerLabel('')
+                  }}
+                >
+                  Filtreyi kaldır
+                </Button>
+              )}
+              <div className="btn-group btn-group-sm flex-wrap">
+                {(
+                  [
+                    ['all', 'Tümü'],
+                    ['active', 'Devam eden'],
+                    ['scheduled', 'Planlanan'],
+                    ['done', 'Tamamlanan'],
+                    ['archive', 'Arşiv'],
+                  ] as const
+                ).map(([t, label]) => (
+                  <Button key={t} variant={tab === t ? 'primary' : 'outline-secondary'} onClick={() => setTab(t)}>
+                    {label}
+                  </Button>
+                ))}
+              </div>
             </div>
-            <div className="col-12 col-md-2">
-              <Form.Group className="mb-0">
-                <Form.Label className="small">Durum</Form.Label>
-                <Form.Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} size="sm">
-                  <option value="">Tümü</option>
-                  {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </Form.Select>
-              </Form.Group>
-            </div>
-            <div className="col-12 col-md-2">
-              <Form.Group className="mb-0">
-                <Form.Label className="small">Ödeme durumu</Form.Label>
-                <Form.Select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)} size="sm">
-                  <option value="">Tümü</option>
-                  {Object.entries(PAYMENT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </Form.Select>
-              </Form.Group>
-            </div>
-            <div className="col-12 col-md-2">
-              <Form.Group className="mb-0">
-                <Form.Label className="small">Sırala</Form.Label>
-                <Form.Select value={sortBy} onChange={(e) => setSortBy(e.target.value)} size="sm">
-                  {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </Form.Select>
-              </Form.Group>
-            </div>
-            <div className="col-12 col-md-1">
-              <Button variant="outline-secondary" size="sm" onClick={() => { setSearchInput(''); setStatusFilter(''); setPaymentFilter(''); setSortBy('request_desc') }}>Temizle</Button>
-            </div>
-            <div className="col-12 col-md-auto ms-md-auto">
-              <Button variant="primary" size="sm" onClick={() => { setEditId(null); setShowForm(true) }}>+ Yeni Talep</Button>
-            </div>
+            <Button variant="primary" size="sm" onClick={() => setEditorId('new')}>
+              + Yeni Değerleme Raporu
+            </Button>
           </div>
         </Card.Body>
       </Card>
@@ -161,78 +308,93 @@ export default function OzelValuationView() {
       <Card>
         <Card.Body className="p-0">
           {loading && <p className="text-muted p-3 mb-0">Yükleniyor...</p>}
-          {!loading && list.length > 0 && <p className="text-muted small px-3 pt-2 mb-0">{list.length} talep</p>}
-          {!loading && list.length > 0 && (
+          {!loading && filtered.length > 0 && (
             <div className="table-responsive">
-              <Table size="sm" className="mb-0">
+              <Table hover size="sm" className="mb-0 align-middle">
                 <thead>
                   <tr>
                     <th>Taşınmaz</th>
-                    <th>Talep eden</th>
-                    <th>Talep tarihi</th>
-                    <th>Son teslim</th>
+                    <th>Müşteri</th>
+                    <th>Birim</th>
                     <th>Durum</th>
-                    <th>Ödeme</th>
-                    <th>Sorumlu</th>
-                    <th className="text-end">Değer / Ücret</th>
+                    <th>Talep</th>
+                    <th>Planlanan</th>
                     <th>PDF</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {list.map((r) => (
-                    <tr key={r.id}>
-                      <td><span className="fw-medium">{r.property?.title ?? '—'}</span></td>
-                      <td>{requesterLabel(r)}</td>
-                      <td>{new Date(r.requestDate).toLocaleDateString('tr-TR')}</td>
-                      <td>{r.deadline ? new Date(r.deadline).toLocaleDateString('tr-TR') : '—'}</td>
-                      <td>
-                        <Badge bg={r.status === 'DELIVERED' ? 'success' : r.status === 'CANCELLED' ? 'danger' : r.status === 'REPORT_READY' || r.status === 'COMPLETED' ? 'info' : 'secondary'}>
-                          {STATUS_LABELS[r.status] ?? r.status}
-                        </Badge>
-                        {r.priority === 'acil' && <Badge bg="warning" className="ms-1">Acil</Badge>}
-                      </td>
-                      <td><Badge bg={r.paymentStatus === 'PAID' ? 'success' : 'secondary'}>{PAYMENT_LABELS[r.paymentStatus] ?? r.paymentStatus}</Badge></td>
-                      <td>{r.assignedUser ? [r.assignedUser.firstName, r.assignedUser.lastName].filter(Boolean).join(' ') : '—'}</td>
-                      <td className="text-end">{r.valuationAmount != null ? formatMoney(r.valuationAmount) : '—'} {r.totalFee != null && <>/ {formatMoney(r.totalFee)}</>}</td>
-                      <td>{r.hasDocument ? <span className="text-success">Var</span> : <span className="text-warning">Yok</span>}</td>
-                      <td>
-                        <Button size="sm" variant="outline-primary" className="me-1" onClick={() => setDetayId(r.id)}>Detay</Button>
-                        <Button size="sm" variant="outline-secondary" onClick={() => { setEditId(r.id); setShowForm(true) }}>Düzenle</Button>
-                      </td>
-                    </tr>
-                  ))}
+                  {filtered.map((r) => {
+                    const busy = actionId === r.id
+                    const isArchived = r.status === 'ARCHIVED'
+                    return (
+                      <tr key={r.id}>
+                        <td>
+                          <div className="fw-medium">{propertyTitle(r)}</div>
+                          <div className="text-muted" style={{ fontSize: 11 }}>
+                            {r.propertyNature ?? '—'} {r.reportNo && `· ${r.reportNo}`}
+                          </div>
+                        </td>
+                        <td>{customerDisplayLabel(r.customer)}</td>
+                        <td>{r.unitLabel || (r.parentRequest ? `↳ ${r.parentRequest.unitLabel || 'Kopya'}` : '—')}</td>
+                        <td>
+                          <Badge bg={statusBadgeBg(r.status)}>{SPK_STATUS_LABELS[r.status] ?? r.status}</Badge>
+                        </td>
+                        <td>{new Date(r.requestDate).toLocaleDateString('tr-TR')}</td>
+                        <td>{r.scheduledDate ? new Date(r.scheduledDate).toLocaleDateString('tr-TR') : '—'}</td>
+                        <td>{r.hasDocument ? <span className="text-success">✓</span> : <span className="text-warning">—</span>}</td>
+                        <td className="text-end text-nowrap">
+                          <Button
+                            size="sm"
+                            variant={r.status === 'DRAFT' ? 'primary' : 'outline-primary'}
+                            className="me-1"
+                            disabled={busy}
+                            onClick={() => setEditorId(r.id)}
+                          >
+                            {r.status === 'DRAFT' ? 'Düzenle' : 'Aç'}
+                          </Button>
+                          <Dropdown align="end" className="d-inline-block">
+                            <Dropdown.Toggle size="sm" variant="outline-secondary" disabled={busy}>
+                              İşlemler
+                            </Dropdown.Toggle>
+                            <Dropdown.Menu>
+                              {!isArchived && <Dropdown.Item onClick={() => duplicateReport(r.id)}>Kopyala</Dropdown.Item>}
+                              {!isArchived && <Dropdown.Item onClick={() => archiveReport(r.id)}>Arşive al</Dropdown.Item>}
+                              {isArchived && (
+                                <Dropdown.Item onClick={() => restoreReport(r.id, r.hasDocument)}>Arşivden çıkar</Dropdown.Item>
+                              )}
+                              <Dropdown.Divider />
+                              <Dropdown.Item className="text-danger" onClick={() => deleteReport(r)}>
+                                Sil…
+                              </Dropdown.Item>
+                            </Dropdown.Menu>
+                          </Dropdown>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </Table>
             </div>
           )}
-          {!loading && list.length === 0 && (
-            <p className="text-muted p-3 mb-0">
-              {searchQ || statusFilter || paymentFilter ? 'Filtreye uygun kayıt yok.' : 'Kayıt yok. "Yeni Talep" ile ekleyin.'}
+          {!loading && filtered.length === 0 && (
+            <p className="text-muted p-4 mb-0 text-center">
+              {tab === 'archive'
+                ? 'Arşivde rapor yok.'
+                : searchQ || selectedCustomerId || tab !== 'all'
+                  ? 'Filtreye uygun kayıt yok.'
+                  : 'Henüz değerleme raporu yok. Yeni rapor oluşturun.'}
             </p>
           )}
         </Card.Body>
       </Card>
 
-      <Modal show={showForm} onHide={() => { setShowForm(false); setEditId(null) }} size="xl" scrollable>
-        <Modal.Header closeButton>
-          <Modal.Title>{editId ? 'Talep düzenle' : 'Yeni özel değerleme talebi'}</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <OzelValuationForm
-            properties={properties}
-            caris={caris}
-            customers={customers}
-            users={users}
-            editId={editId}
-            onSuccess={onFormSuccess}
-            onCancel={() => { setShowForm(false); setEditId(null) }}
-            onCariRefetch={refetchCaris}
-          />
-        </Modal.Body>
-      </Modal>
-
-      {detayId && <OzelValuationDetayModal requestId={detayId} onClose={onDetayClose} onRefresh={fetchList} />}
+      <CustomerPickerModal
+        show={showCustomerPicker}
+        onHide={() => setShowCustomerPicker(false)}
+        onSelect={onCustomerFilter}
+        title="Müşteriye göre filtrele"
+      />
     </>
   )
 }

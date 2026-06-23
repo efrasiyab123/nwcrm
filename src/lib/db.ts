@@ -28,7 +28,8 @@ const stale =
   !(globalForPrisma.prisma as unknown as Record<string, unknown>).customerPortalPackage ||
   !(globalForPrisma.prisma as unknown as Record<string, unknown>).personnelActionLog ||
   !(globalForPrisma.prisma as unknown as Record<string, unknown>).supplierDispatch ||
-  !(globalForPrisma.prisma as unknown as Record<string, unknown>).broadcastNotification
+  !(globalForPrisma.prisma as unknown as Record<string, unknown>).broadcastNotification ||
+  !(globalForPrisma.prisma as unknown as Record<string, unknown>).whatsappCarousel
 const prismaClient = stale ? createPrismaClient() : (globalForPrisma.prisma as PrismaClient)
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prismaClient

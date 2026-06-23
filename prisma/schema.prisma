@@ -38,6 +38,9 @@ model User {
   personnelActionLogs              PersonnelActionLog[]
   createdNotifications             BroadcastNotification[] @relation("BroadcastCreatedBy")
   notificationReadReceipts         NotificationReadReceipt[]
+  whatsappCarousels                WhatsappCarousel[]        @relation("WhatsappCarouselCreatedBy")
+  whatsappMessageLogs              WhatsappMessageLog[]      @relation("WhatsappLogCreatedBy")
+  whatsappCampaigns               WhatsappCampaign[]        @relation("WhatsappCampaignCreatedBy")
 }
 
 model PersonnelActionLog {
@@ -276,8 +279,19 @@ model PropertyValuationDocument {
 // --- Özel Taşınmaz Değerleme Talep (Banka'dan ayrı) ---
 model PrivateValuationRequest {
   id                String    @id @default(cuid())
-  propertyId        String
-  property          Property  @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  propertyId        String?
+  property          Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  propertyLabel     String?   // CRM dışı serbest taşınmaz tanımı (liste görünümü)
+  parentRequestId   String?
+  parentRequest     PrivateValuationRequest?  @relation("PrivateValuationClones", fields: [parentRequestId], references: [id], onDelete: SetNull)
+  childRequests     PrivateValuationRequest[] @relation("PrivateValuationClones")
+  reportNo          String?
+  reportDate        DateTime?
+  propertyNature    String?   @default("ARSA") // ARSA, KONUT, TİCARİ, TURİZM...
+  unitLabel         String?   // Kat/daire no — aynı binadan kopya raporlar için
+  scheduledDate     DateTime?
+  inspectionDate    DateTime?
+  reportData        Json?
   requestedByType   String    @default("CARI") // CARI, CUSTOMER, MALIK
   cashCariId        String? // Talep eden (Cari seçildiyse)
   cashCari          CashCari? @relation(fields: [cashCariId], references: [id], onDelete: SetNull)
@@ -328,6 +342,7 @@ model PrivateValuationRequest {
   documents PrivateValuationDocument[]
 
   @@index([propertyId])
+  @@index([parentRequestId])
   @@index([cashCariId])
   @@index([customerId])
   @@index([assignedUserId])
@@ -345,12 +360,16 @@ model PrivateValuationDocument {
   filePath         String
   fileSize         Int
   mimeType         String                  @default("application/pdf")
+  documentType     String                  @default("PDF_REPORT") // PDF_REPORT, PHOTO, TAKBIS, IMAR, TAPU, SATELLITE, OTHER
+  caption          String?
+  sortOrder        Int                     @default(0)
   uploadedById     String?
   uploadedAt       DateTime                @default(now())
   versionNumber    Int                     @default(1)
   isActiveVersion  Boolean                 @default(true)
 
   @@index([requestId])
+  @@index([documentType])
 }
 
 // --- Tapu Takip Modülü (Alış/Satış/Devir) ---
@@ -1483,6 +1502,7 @@ model Customer {
   mahalle      String?
   adres        String?
   kaynak       String?
+  whatsappOptOut Boolean @default(false)
   aralikMin    String?
   aralikMax    String?
   puan         Int?    @default(0)
@@ -1506,6 +1526,8 @@ model Customer {
   portalPropertyAccesses    CustomerPropertyAccess[]
   portalInvites             CustomerPortalInvite[]
   portalAuditLogs           CustomerPortalAuditLog[]
+  whatsappMessageLogs       WhatsappMessageLog[]
+  whatsappAudienceSnapshots WhatsappAudienceSnapshot[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2579,4 +2601,135 @@ model CvSubmission {
   @@index([status, createdAt])
   @@index([reviewedAt])
   @@index([createdAt])
+}
+
+// =========================================================
+// WHATSAPP CLOUD API MODULE
+// =========================================================
+
+// Tekil yapılandırma satırı (Meta WhatsApp Cloud API erişim bilgileri).
+// Admin panelinden doldurulur; boşsa ortam değişkenlerine düşülür.
+model WhatsappSetting {
+  id                String   @id @default(cuid())
+  accessToken       String   @default("")
+  phoneNumberId     String   @default("")
+  businessAccountId String?
+  apiVersion        String   @default("v23.0")
+  defaultLanguage   String   @default("tr")
+  profileName       String   @default("test")
+  isActive          Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([profileName])
+}
+
+// Onaylı bir WhatsApp carousel template'inin gönderim hazır hali.
+model WhatsappCarousel {
+  id              String   @id @default(cuid())
+  name            String // Panelde görünen dahili ad
+  templateName    String // Meta'da onaylı template adı
+  languageCode    String   @default("tr")
+  templateKind    String   @default("simple") // simple | carousel
+  messageStyle    String? // bilgilendirme | pazarlama | kutlama | destek
+  scenario        String? // welcome | portfolio_showcase | ...
+  bodyParams      Json? // Mesaj gövdesi değişkenleri (string dizisi)
+  isActive        Boolean  @default(true)
+  createdByUserId String?
+  createdByUser   User?    @relation("WhatsappCarouselCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  cards WhatsappCarouselCard[]
+  logs  WhatsappMessageLog[]
+  campaigns WhatsappCampaign[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([createdAt])
+}
+
+// Carousel içindeki tek bir ürün kartı (2-10 adet).
+model WhatsappCarouselCard {
+  id          String           @id @default(cuid())
+  carouselId  String
+  carousel    WhatsappCarousel @relation(fields: [carouselId], references: [id], onDelete: Cascade)
+  sortOrder   Int              @default(0)
+  imageUrl    String // Kart başlık görseli (link)
+  title       String? // Görünen başlık
+  description String? // Görünen açıklama
+  bodyParams  Json? // Kart gövdesi değişkenleri (string dizisi)
+  buttons     Json? // [{ subType: 'quick_reply'|'url', text?, payload? }]
+  createdAt   DateTime         @default(now())
+
+  @@index([carouselId, sortOrder])
+}
+
+// Her gönderim denemesinin kaydı.
+model WhatsappMessageLog {
+  id              String            @id @default(cuid())
+  carouselId      String?
+  carousel        WhatsappCarousel? @relation(fields: [carouselId], references: [id], onDelete: SetNull)
+  customerId      String?
+  customer        Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  campaignId      String?
+  campaign        WhatsappCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  toPhone         String
+  templateName    String
+  status          String            @default("SENT") // SENT, FAILED
+  mode            String            @default("single")
+  messageId       String?
+  errorMessage    String?
+  responseJson    Json?
+  webhookPayload  Json?
+  createdByUserId String?
+  createdByUser   User?             @relation("WhatsappLogCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime          @default(now())
+
+  @@index([createdAt])
+  @@index([carouselId, createdAt])
+  @@index([customerId, createdAt])
+  @@index([campaignId, createdAt])
+  @@index([messageId])
+  @@index([status])
+}
+
+model WhatsappCampaign {
+  id              String               @id @default(cuid())
+  name            String
+  scenario        String?
+  templateName    String
+  languageCode    String               @default("tr")
+  bodyParams      Json?
+  carouselId      String?
+  carousel        WhatsappCarousel?    @relation(fields: [carouselId], references: [id], onDelete: SetNull)
+  recipientMode   String               @default("single")
+  recipientFilter Json?
+  selectedCount   Int                  @default(0)
+  status          String               @default("DRAFT")
+  createdByUserId String?
+  createdByUser   User?                @relation("WhatsappCampaignCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  logs      WhatsappMessageLog[]
+  audience  WhatsappAudienceSnapshot[]
+
+  @@index([status, createdAt])
+}
+
+model WhatsappAudienceSnapshot {
+  id          String            @id @default(cuid())
+  campaignId  String?
+  campaign    WhatsappCampaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  customerId  String?
+  customer    Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  toPhone     String
+  payloadJson Json?
+  status      String            @default("PENDING")
+  createdAt   DateTime          @default(now())
+
+  @@index([campaignId, createdAt])
+  @@index([customerId, createdAt])
 }

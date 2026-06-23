@@ -17,7 +17,7 @@ export async function GET(
     return new NextResponse(buffer, {
       headers: {
         'Content-Type': doc.mimeType || 'application/pdf',
-        'Content-Disposition': `attachment; filename="${encodeURIComponent(filename)}"`,
+        'Content-Disposition': `inline; filename="${encodeURIComponent(filename)}"`,
         'Content-Length': String(buffer.length),
       },
     })

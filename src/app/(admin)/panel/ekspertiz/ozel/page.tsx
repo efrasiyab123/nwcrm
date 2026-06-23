@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 export default function OzelDegerlemePage() {
   return (
     <>
-      <PageTitle title="Özel Taşınmaz Değerleme Talep" subName="Ekspertiz" />
+      <PageTitle title="SPK Özel Değerleme Raporları" subName="Ekspertiz" />
       <OzelValuationView />
     </>
   )

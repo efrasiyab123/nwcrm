@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-
-const STATUS_LIST = ['DRAFT', 'REQUESTED', 'ASSIGNED', 'IN_PROGRESS', 'WAITING_INFO', 'COMPLETED', 'REPORT_READY', 'DELIVERED', 'CANCELLED'] as const
+import { isSpkValuationStatus } from '@/lib/spk-valuation-status'
 
 /** Liste: propertyId, status, paymentStatus, cashCariId, q, sort */
 export async function GET(req: NextRequest) {
@@ -11,20 +10,30 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get('status')
     const paymentStatus = searchParams.get('paymentStatus')
     const cashCariId = searchParams.get('cashCariId')
+    const customerId = searchParams.get('customerId')
     const q = searchParams.get('q')?.trim()
     const sort = searchParams.get('sort') || 'request_desc'
+    const archiveOnly = searchParams.get('archiveOnly') === 'true'
+    const includeArchived = searchParams.get('includeArchived') === 'true'
 
     const where: Record<string, unknown> = {}
+    if (archiveOnly) where.status = 'ARCHIVED'
+    else if (!includeArchived) where.status = { not: 'ARCHIVED' }
     if (propertyId) where.propertyId = propertyId
     if (status) where.status = status
     if (paymentStatus) where.paymentStatus = paymentStatus
     if (cashCariId) where.cashCariId = cashCariId
+    if (customerId) where.customerId = customerId
     if (q) {
       where.OR = [
         { property: { title: { contains: q, mode: 'insensitive' } } },
+        { propertyLabel: { contains: q, mode: 'insensitive' } },
         { cashCari: { name: { contains: q, mode: 'insensitive' } } },
+        { customer: { adSoyad: { contains: q, mode: 'insensitive' } } },
+        { customer: { firmaAdi: { contains: q, mode: 'insensitive' } } },
         { region: { contains: q, mode: 'insensitive' } },
         { notes: { contains: q, mode: 'insensitive' } },
+        { reportNo: { contains: q, mode: 'insensitive' } },
       ]
     }
 
@@ -43,7 +52,9 @@ export async function GET(req: NextRequest) {
         cashCari: { select: { id: true, name: true } },
         customer: { select: { id: true, adSoyad: true, firmaAdi: true } },
         assignedUser: { select: { id: true, firstName: true, lastName: true, email: true } },
-        documents: { where: { isActiveVersion: true }, take: 1 },
+        documents: { where: { isActiveVersion: true, documentType: 'PDF_REPORT' }, take: 1 },
+        parentRequest: { select: { id: true, unitLabel: true, reportNo: true } },
+        _count: { select: { childRequests: true } },
       },
     })
 
@@ -109,10 +120,24 @@ export async function POST(req: NextRequest) {
       totalFee,
       invoiceRequired,
       paymentMethod,
+      reportNo,
+      reportDate,
+      propertyNature,
+      unitLabel,
+      scheduledDate,
+      inspectionDate,
+      reportData,
+      propertyLabel,
     } = body as Record<string, unknown>
 
-    if (!propertyId || !requestDate) {
-      return NextResponse.json({ error: 'Taşınmaz ve talep tarihi zorunludur' }, { status: 400 })
+    if (!requestDate) {
+      return NextResponse.json({ error: 'Talep tarihi zorunludur' }, { status: 400 })
+    }
+
+    const rd = reportData as { property?: { title?: string } } | null | undefined
+    const label = propertyLabel ? String(propertyLabel).trim() : rd?.property?.title?.trim() || ''
+    if (!propertyId && !label) {
+      return NextResponse.json({ error: 'Taşınmaz tanımı zorunludur' }, { status: 400 })
     }
 
     const type = requestedByType === 'CUSTOMER' || requestedByType === 'MALIK' ? requestedByType : 'CARI'
@@ -120,8 +145,10 @@ export async function POST(req: NextRequest) {
     if (type === 'CUSTOMER' && !customerId) return NextResponse.json({ error: 'Müşteri seçiniz' }, { status: 400 })
     if (type === 'MALIK' && !customerId && !malikAdi) return NextResponse.json({ error: 'Malik seçiniz veya malik adı yazınız' }, { status: 400 })
 
-    const property = await prisma.property.findUnique({ where: { id: String(propertyId) } })
-    if (!property) return NextResponse.json({ error: 'Taşınmaz bulunamadı' }, { status: 404 })
+    if (propertyId) {
+      const property = await prisma.property.findUnique({ where: { id: String(propertyId) } })
+      if (!property) return NextResponse.json({ error: 'Taşınmaz bulunamadı' }, { status: 404 })
+    }
     if (type === 'CARI') {
       const cari = await prisma.cashCari.findUnique({ where: { id: String(cashCariId) } })
       if (!cari) return NextResponse.json({ error: 'Cari bulunamadı' }, { status: 404 })
@@ -131,11 +158,12 @@ export async function POST(req: NextRequest) {
       if (!cust) return NextResponse.json({ error: 'Müşteri bulunamadı' }, { status: 404 })
     }
 
-    const st = status && STATUS_LIST.includes(status as (typeof STATUS_LIST)[number]) ? status : 'DRAFT'
+    const st = status && isSpkValuationStatus(String(status)) ? status : 'DRAFT'
 
     const req_ = await prisma.privateValuationRequest.create({
       data: {
-        propertyId: String(propertyId),
+        propertyId: propertyId ? String(propertyId) : null,
+        propertyLabel: label || null,
         requestedByType: type,
         cashCariId: type === 'CARI' && cashCariId ? String(cashCariId) : null,
         customerId: (type === 'CUSTOMER' || type === 'MALIK') && customerId ? String(customerId) : null,
@@ -174,6 +202,13 @@ export async function POST(req: NextRequest) {
         totalFee: totalFee != null ? Number(totalFee) : null,
         invoiceRequired: !!invoiceRequired,
         paymentMethod: paymentMethod ? String(paymentMethod) : null,
+        reportNo: reportNo ? String(reportNo) : null,
+        reportDate: reportDate ? new Date(String(reportDate)) : null,
+        propertyNature: propertyNature ? String(propertyNature) : 'ARSA',
+        unitLabel: unitLabel ? String(unitLabel) : null,
+        scheduledDate: scheduledDate ? new Date(String(scheduledDate)) : null,
+        inspectionDate: inspectionDate ? new Date(String(inspectionDate)) : null,
+        reportData: reportData ?? null,
       },
       include: {
         property: { select: { id: true, title: true } },

@@ -19,19 +19,19 @@ const SalesLocation = ({
   topPaths = [],
 }: Props) => {
   return (
-    <Col xl={6} lg={6}>
+    <Col xl={7} lg={6}>
       <Card>
         <CardHeader className="d-flex justify-content-between align-items-center pb-1">
           <div>
-            <CardTitle as={'h4'}>Site Giris Analitigi</CardTitle>
+            <CardTitle as={'h4'}>Site Giriş Analitiği</CardTitle>
           </div>
-          <div className="text-muted small">Canli ziyaret ozeti</div>
+          <div className="text-muted small">Canlı ziyaret özeti</div>
         </CardHeader>
         <CardBody>
           <Row>
             <Col md={4}>
               <div className="p-3 rounded bg-light-subtle h-100">
-                <div className="text-muted small">Toplam giris</div>
+                <div className="text-muted small">Toplam giriş</div>
                 <div className="fs-3 fw-bold">{totalVisits}</div>
               </div>
             </Col>
@@ -43,7 +43,7 @@ const SalesLocation = ({
             </Col>
             <Col md={4}>
               <div className="p-3 rounded bg-light-subtle h-100">
-                <div className="text-muted small">Tekrar giris</div>
+                <div className="text-muted small">Tekrar giriş</div>
                 <div className="fs-3 fw-bold">{repeatVisits}</div>
               </div>
             </Col>
@@ -51,7 +51,7 @@ const SalesLocation = ({
           <div className="mt-4">
             <h6 className="mb-2">
               <IconifyIcon icon="ri:global-line" className="me-1" />
-              Nereden girdi?
+              Nereden geldi?
             </h6>
             <Table size="sm" className="mb-3">
               <tbody>
@@ -67,7 +67,7 @@ const SalesLocation = ({
             </Table>
             <h6 className="mb-2">
               <IconifyIcon icon="ri:route-line" className="me-1" />
-              Ne yapti? (sayfa hareketleri)
+              Hangi sayfalar ziyaret edildi?
             </h6>
             <Table size="sm" className="mb-0">
               <tbody>

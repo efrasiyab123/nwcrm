@@ -3,23 +3,35 @@ import { prisma } from '@/lib/db'
 import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
+import { DOCUMENT_TYPES, type DocumentType } from '@/lib/spk-valuation-report'
 
 const UPLOAD_DIR = path.join(process.cwd(), 'uploads', 'private-valuations')
-const MAX_PDF_SIZE = 20 * 1024 * 1024
-const ALLOWED_MIME = 'application/pdf'
+const MAX_FILE_SIZE = 20 * 1024 * 1024
+
+const ALLOWED_MIMES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+])
+
+function isValidDocType(v: string): v is DocumentType {
+  return DOCUMENT_TYPES.some((d) => d.value === v)
+}
 
 /** Belge listesi */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params
+    const docType = req.nextUrl.searchParams.get('documentType')
     const req_ = await prisma.privateValuationRequest.findUnique({ where: { id }, select: { id: true } })
     if (!req_) return NextResponse.json({ error: 'Talep bulunamadı' }, { status: 404 })
     const docs = await prisma.privateValuationDocument.findMany({
-      where: { requestId: id },
-      orderBy: { versionNumber: 'desc' },
+      where: { requestId: id, ...(docType ? { documentType: docType } : {}) },
+      orderBy: [{ documentType: 'asc' }, { sortOrder: 'asc' }, { versionNumber: 'desc' }],
     })
     return NextResponse.json(docs)
   } catch (error) {
@@ -28,7 +40,7 @@ export async function GET(
   }
 }
 
-/** PDF yükle */
+/** PDF / fotoğraf / belge yükle */
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -40,27 +52,37 @@ export async function POST(
 
     const formData = await req.formData()
     const file = formData.get('file') ?? formData.get('pdf')
-    if (!(file instanceof File)) return NextResponse.json({ error: 'PDF dosyası yükleyin' }, { status: 400 })
-    if (file.type !== ALLOWED_MIME) return NextResponse.json({ error: 'Sadece PDF kabul edilir' }, { status: 400 })
-    if (file.size > MAX_PDF_SIZE) return NextResponse.json({ error: 'Dosya en fazla 20MB olabilir' }, { status: 400 })
+    const docTypeRaw = (formData.get('documentType') as string) || 'PDF_REPORT'
+    const documentType = isValidDocType(docTypeRaw) ? docTypeRaw : 'OTHER'
+    const caption = (formData.get('caption') as string) || null
+    const sortOrder = Number(formData.get('sortOrder') || 0)
+
+    if (!(file instanceof File)) return NextResponse.json({ error: 'Dosya yükleyin' }, { status: 400 })
+    if (!ALLOWED_MIMES.has(file.type)) {
+      return NextResponse.json({ error: 'PDF veya görsel (JPG/PNG/WebP) yükleyin' }, { status: 400 })
+    }
+    if (file.size > MAX_FILE_SIZE) return NextResponse.json({ error: 'Dosya en fazla 20MB olabilir' }, { status: 400 })
 
     await mkdir(UPLOAD_DIR, { recursive: true })
-    const ext = path.extname(file.name) || '.pdf'
-    const storedName = `PV_${id.slice(-8)}_v${Date.now()}_${randomUUID().slice(0, 6)}${ext}`
+    const ext = path.extname(file.name) || (file.type === 'application/pdf' ? '.pdf' : '.jpg')
+    const storedName = `PV_${id.slice(-8)}_${documentType}_${Date.now()}_${randomUUID().slice(0, 6)}${ext}`
     const filePath = path.join(UPLOAD_DIR, storedName)
     const bytes = await file.arrayBuffer()
     await writeFile(filePath, Buffer.from(bytes))
 
-    const lastDoc = await prisma.privateValuationDocument.findFirst({
-      where: { requestId: id },
-      orderBy: { versionNumber: 'desc' },
-    })
-    const versionNumber = lastDoc ? lastDoc.versionNumber + 1 : 1
-
-    await prisma.privateValuationDocument.updateMany({
-      where: { requestId: id },
-      data: { isActiveVersion: false },
-    })
+    const versioned = documentType === 'PDF_REPORT'
+    let versionNumber = 1
+    if (versioned) {
+      const lastDoc = await prisma.privateValuationDocument.findFirst({
+        where: { requestId: id, documentType: 'PDF_REPORT' },
+        orderBy: { versionNumber: 'desc' },
+      })
+      versionNumber = lastDoc ? lastDoc.versionNumber + 1 : 1
+      await prisma.privateValuationDocument.updateMany({
+        where: { requestId: id, documentType: 'PDF_REPORT' },
+        data: { isActiveVersion: false },
+      })
+    }
 
     const relativePath = path.relative(process.cwd(), filePath)
     const doc = await prisma.privateValuationDocument.create({
@@ -71,6 +93,9 @@ export async function POST(
         filePath: relativePath,
         fileSize: file.size,
         mimeType: file.type,
+        documentType,
+        caption,
+        sortOrder,
         versionNumber,
         isActiveVersion: true,
       },
@@ -80,11 +105,12 @@ export async function POST(
       fileName: doc.fileName,
       originalFileName: doc.originalFileName,
       fileSize: doc.fileSize,
+      documentType: doc.documentType,
       versionNumber: doc.versionNumber,
       isActiveVersion: doc.isActiveVersion,
     })
   } catch (error) {
     console.error('Private valuation document upload error:', error)
-    return NextResponse.json({ error: 'PDF yüklenemedi' }, { status: 500 })
+    return NextResponse.json({ error: 'Dosya yüklenemedi' }, { status: 500 })
   }
 }

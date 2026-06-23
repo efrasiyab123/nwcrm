@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useRouter } from 'next/navigation'
@@ -12,14 +12,12 @@ import {
   CardHeader,
   CardTitle,
   Col,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownToggle,
   Row,
 } from 'react-bootstrap'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
+import { parseVcfContent, type ParsedVcfEntry, type VcfImportPreview } from '@/lib/vcard-import'
 import CustomerDetailModal from './CustomerDetailModal'
+import VcfImportModal from './VcfImportModal'
 import PageTitle from '@/components/PageTitle'
 
 type CustomerRow = {
@@ -94,6 +92,23 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
   const [detailCustomer, setDetailCustomer] = useState<CustomerRow | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [quickSearch, setQuickSearch] = useState('')
+  const vcfInputRef = useRef<HTMLInputElement>(null)
+  const [importModalOpen, setImportModalOpen] = useState(false)
+  const [importFileName, setImportFileName] = useState('')
+  const [importContacts, setImportContacts] = useState<ParsedVcfEntry[]>([])
+  const [importPreview, setImportPreview] = useState<VcfImportPreview | null>(null)
+  const [importPreviewLoading, setImportPreviewLoading] = useState(false)
+  const [importPreviewError, setImportPreviewError] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [importResult, setImportResult] = useState<{
+    created: number
+    skippedExisting: number
+    skippedInFile: number
+    skippedDuplicates: number
+    invalid: number
+    duplicateDetails: string[]
+    errors: string[]
+  } | null>(null)
 
   const filteredCustomerData = useMemo(() => {
     const query = quickSearch.trim().toLocaleLowerCase('tr-TR')
@@ -110,6 +125,115 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
   const openDetail = (c: CustomerRow) => {
     setDetailCustomer(c)
     setShowModal(true)
+  }
+
+  const resetImportState = () => {
+    setImportFileName('')
+    setImportContacts([])
+    setImportPreview(null)
+    setImportPreviewLoading(false)
+    setImportPreviewError(null)
+    setImporting(false)
+    setImportResult(null)
+  }
+
+  const closeImportModal = () => {
+    const hadImport = importResult?.created
+    setImportModalOpen(false)
+    resetImportState()
+    if (hadImport) router.refresh()
+  }
+
+  const loadImportPreview = async (contacts: ParsedVcfEntry[]) => {
+    setImportPreviewLoading(true)
+    setImportPreviewError(null)
+    try {
+      const res = await fetch('/api/customers/import-vcf/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contacts }),
+      })
+      const data = (await res.json().catch(() => ({}))) as VcfImportPreview & { error?: string }
+      if (!res.ok) {
+        setImportPreviewError(data.error || 'Önizleme oluşturulamadı.')
+        return
+      }
+      setImportPreview(data)
+    } catch {
+      setImportPreviewError('Bağlantı hatası oluştu.')
+    } finally {
+      setImportPreviewLoading(false)
+    }
+  }
+
+  const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!file.name.toLowerCase().endsWith('.vcf')) {
+      alert('Lütfen .vcf uzantılı bir dosya seçin.')
+      return
+    }
+
+    resetImportState()
+    setImportFileName(file.name)
+    setImportModalOpen(true)
+
+    try {
+      const content = await file.text()
+      const contacts = parseVcfContent(content)
+      if (contacts.length === 0) {
+        setImportPreviewError('Dosyada okunabilir kişi bulunamadı.')
+        return
+      }
+      setImportContacts(contacts)
+      await loadImportPreview(contacts)
+    } catch {
+      setImportPreviewError('Dosya okunamadı veya format desteklenmiyor.')
+    }
+  }
+
+  const handleConfirmImport = async (skipDuplicates: boolean) => {
+    if (!importContacts.length) return
+    setImporting(true)
+    try {
+      const res = await fetch('/api/customers/import-vcf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contacts: importContacts,
+          confirmed: true,
+          skipDuplicates,
+        }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        created?: number
+        skippedExisting?: number
+        skippedInFile?: number
+        skippedDuplicates?: number
+        invalid?: number
+        duplicateDetails?: string[]
+        errors?: string[]
+        error?: string
+      }
+      if (!res.ok) {
+        setImportPreviewError(data.error || 'İçe aktarma başarısız.')
+        return
+      }
+      setImportResult({
+        created: data.created ?? 0,
+        skippedExisting: data.skippedExisting ?? 0,
+        skippedInFile: data.skippedInFile ?? 0,
+        skippedDuplicates: data.skippedDuplicates ?? 0,
+        invalid: data.invalid ?? 0,
+        duplicateDetails: data.duplicateDetails ?? [],
+        errors: data.errors ?? [],
+      })
+    } catch {
+      setImportPreviewError('Bağlantı hatası oluştu.')
+    } finally {
+      setImporting(false)
+    }
   }
 
   const handleDelete = async (id: string, name: string) => {
@@ -169,21 +293,21 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
                   <IconifyIcon icon="solar:printer-minimalistic-bold" className="me-1" />
                   Yazdır
                 </Button>
-                <Dropdown>
-                  <DropdownToggle
-                    as="button"
-                    variant="outline-light"
-                    size="sm"
-                    className="rounded content-none d-flex align-items-center"
-                  >
-                    Bu Ay <IconifyIcon className="ms-1" width={16} height={16} icon="ri:arrow-down-s-line" />
-                  </DropdownToggle>
-                  <DropdownMenu className="dropdown-menu-end">
-                    <DropdownItem>İndir</DropdownItem>
-                    <DropdownItem>Dışa aktar</DropdownItem>
-                    <DropdownItem>İçe aktar</DropdownItem>
-                  </DropdownMenu>
-                </Dropdown>
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  onClick={() => vcfInputRef.current?.click()}
+                >
+                  <IconifyIcon icon="solar:upload-minimalistic-bold" className="me-1" />
+                  Rehberden İçe Aktar
+                </Button>
+                <input
+                  ref={vcfInputRef}
+                  type="file"
+                  accept=".vcf,text/vcard,text/x-vcard"
+                  className="d-none"
+                  onChange={handleImportFileChange}
+                />
               </div>
             </CardHeader>
             <CardBody className="p-0">
@@ -191,12 +315,6 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
                 <table className="table align-middle text-nowrap table-hover table-centered mb-0">
                   <thead className="bg-light-subtle">
                     <tr>
-                      <th style={{ width: 20 }}>
-                        <div className="form-check">
-                          <input type="checkbox" className="form-check-input" id="customCheck1" />
-                          <label className="form-check-label" htmlFor="customCheck1" />
-                        </div>
-                      </th>
                       <th>Ad Soyad</th>
                       <th>Telefon</th>
                       <th>Tip</th>
@@ -209,7 +327,7 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
                   <tbody>
                     {filteredCustomerData.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="text-center text-muted py-5">
+                        <td colSpan={7} className="text-center text-muted py-5">
                           {customerData.length === 0 ? (
                             <>
                               Henüz müşteri yok. <Link href="/customers/add">Yeni müşteri ekleyin</Link>.
@@ -222,12 +340,6 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
                     ) : (
                       filteredCustomerData.map((item) => (
                         <tr key={item.id}>
-                          <td>
-                            <div className="form-check">
-                              <input type="checkbox" className="form-check-input" id={`check-${item.id}`} />
-                              <label className="form-check-label" htmlFor={`check-${item.id}`} />
-                            </div>
-                          </td>
                           <td>
                             <div className="d-flex align-items-center gap-2">
                               <div className="avatar-sm bg-primary-subtle rounded-circle d-flex align-items-center justify-content-center">
@@ -309,6 +421,19 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
         customer={detailCustomer}
         show={showModal}
         onHide={() => setShowModal(false)}
+      />
+
+      <VcfImportModal
+        show={importModalOpen}
+        onHide={closeImportModal}
+        fileName={importFileName}
+        contacts={importContacts}
+        preview={importPreview}
+        previewLoading={importPreviewLoading}
+        previewError={importPreviewError}
+        onConfirm={handleConfirmImport}
+        importing={importing}
+        importResult={importResult}
       />
     </>
   )

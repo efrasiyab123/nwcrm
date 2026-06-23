@@ -77,6 +77,12 @@ export const MENU_ITEMS: MenuItemType[] = [
         url: '/panel/hizli-mesajlar', // hizli_mesajlar.php
         parentKey: 'general-admin',
       },
+      {
+        key: 'whatsapp-module',
+        label: 'WhatsApp Modülü',
+        url: '/panel/whatsapp',
+        parentKey: 'general-admin',
+      },
     ],
   },
 
