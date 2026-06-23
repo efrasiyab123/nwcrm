@@ -4,8 +4,12 @@ import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { DOCUMENT_TYPES, type DocumentType } from '@/lib/spk-valuation-report'
+import {
+  PRIVATE_VALUATION_UPLOAD_DIR,
+  resolvePrivateValuationFilePath,
+  toStoredRelativePath,
+} from '@/lib/private-valuation-uploads'
 
-const UPLOAD_DIR = path.join(process.cwd(), 'uploads', 'private-valuations')
 const MAX_FILE_SIZE = 20 * 1024 * 1024
 
 const ALLOWED_MIMES = new Set([
@@ -63,10 +67,10 @@ export async function POST(
     }
     if (file.size > MAX_FILE_SIZE) return NextResponse.json({ error: 'Dosya en fazla 20MB olabilir' }, { status: 400 })
 
-    await mkdir(UPLOAD_DIR, { recursive: true })
+    await mkdir(PRIVATE_VALUATION_UPLOAD_DIR, { recursive: true })
     const ext = path.extname(file.name) || (file.type === 'application/pdf' ? '.pdf' : '.jpg')
     const storedName = `PV_${id.slice(-8)}_${documentType}_${Date.now()}_${randomUUID().slice(0, 6)}${ext}`
-    const filePath = path.join(UPLOAD_DIR, storedName)
+    const filePath = path.join(PRIVATE_VALUATION_UPLOAD_DIR, storedName)
     const bytes = await file.arrayBuffer()
     await writeFile(filePath, Buffer.from(bytes))
 
@@ -84,7 +88,7 @@ export async function POST(
       })
     }
 
-    const relativePath = path.relative(process.cwd(), filePath)
+    const relativePath = toStoredRelativePath(filePath)
     const doc = await prisma.privateValuationDocument.create({
       data: {
         requestId: id,

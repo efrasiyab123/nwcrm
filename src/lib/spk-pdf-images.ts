@@ -1,5 +1,7 @@
+import { readFile } from 'fs/promises'
 import path from 'path'
 import sharp from 'sharp'
+import { resolvePrivateValuationFilePath } from './private-valuation-uploads'
 
 const MAX_WIDTH: Record<string, number> = {
   COVER_PHOTO: 1100,
@@ -15,6 +17,29 @@ const MAX_WIDTH: Record<string, number> = {
 
 const DEFAULT_MAX_WIDTH = 1100
 
+const EXT_MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+}
+
+function inferImageMime(mimeType: string, filePath: string): string | null {
+  const mime = (mimeType || '').toLowerCase().trim()
+  if (mime.startsWith('image/')) return mime
+  const ext = path.extname(filePath).toLowerCase()
+  return EXT_MIME[ext] ?? null
+}
+
+async function resizeForPdf(input: Buffer | string, maxWidth: number): Promise<Buffer> {
+  return sharp(input)
+    .rotate()
+    .resize({ width: maxWidth, withoutEnlargement: true })
+    .jpeg({ quality: 82, mozjpeg: true })
+    .toBuffer()
+}
+
 /** Görsel boyutları — sayfa akışı hesabı için */
 export async function getImageDimensions(buffer: Buffer): Promise<{ width: number; height: number }> {
   try {
@@ -25,22 +50,37 @@ export async function getImageDimensions(buffer: Buffer): Promise<{ width: numbe
   }
 }
 
-/** PDF için küçültülmüş JPEG buffer — büyük fotoğraflarda donmayı önler */
+/** PDF için küçültülmüş JPEG buffer */
 export async function prepareImageForPdf(
   filePath: string,
   mimeType: string,
   documentType?: string
 ): Promise<Buffer | null> {
-  if (!mimeType.startsWith('image/')) return null
-  const abs = path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath)
-  const maxWidth = MAX_WIDTH[documentType ?? ''] ?? DEFAULT_MAX_WIDTH
-  try {
-    return await sharp(abs)
-      .rotate()
-      .resize({ width: maxWidth, withoutEnlargement: true })
-      .jpeg({ quality: 80, mozjpeg: true })
-      .toBuffer()
-  } catch {
+  const abs = resolvePrivateValuationFilePath(filePath)
+  if (!abs) {
+    console.warn('[pdf] image file not found:', filePath)
     return null
+  }
+
+  const effectiveMime = inferImageMime(mimeType, abs)
+  if (!effectiveMime) return null
+
+  const maxWidth = MAX_WIDTH[documentType ?? ''] ?? DEFAULT_MAX_WIDTH
+
+  try {
+    return await resizeForPdf(abs, maxWidth)
+  } catch (err) {
+    console.warn('[pdf] sharp(file) failed, trying buffer fallback:', abs, err)
+    try {
+      const raw = await readFile(abs)
+      return await resizeForPdf(raw, maxWidth)
+    } catch (err2) {
+      console.warn('[pdf] sharp(buffer) failed, using raw file:', abs, err2)
+      try {
+        return await readFile(abs)
+      } catch {
+        return null
+      }
+    }
   }
 }

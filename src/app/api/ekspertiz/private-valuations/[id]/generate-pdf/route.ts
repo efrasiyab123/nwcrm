@@ -6,8 +6,7 @@ import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { ensurePdfkitAfmAssets } from '@/lib/pdfkit-afm'
-
-const UPLOAD_DIR = path.join(process.cwd(), 'uploads', 'private-valuations')
+import { PRIVATE_VALUATION_UPLOAD_DIR, toStoredRelativePath } from '@/lib/private-valuation-uploads'
 
 export const maxDuration = 120
 export const dynamic = 'force-dynamic'
@@ -52,9 +51,9 @@ export async function POST(
       attachments: req_.documents,
     })
 
-    await mkdir(UPLOAD_DIR, { recursive: true })
+    await mkdir(PRIVATE_VALUATION_UPLOAD_DIR, { recursive: true })
     const storedName = `PV_${id.slice(-8)}_GEN_${Date.now()}_${randomUUID().slice(0, 6)}.pdf`
-    const filePath = path.join(UPLOAD_DIR, storedName)
+    const filePath = path.join(PRIVATE_VALUATION_UPLOAD_DIR, storedName)
     await writeFile(filePath, buffer)
 
     const lastDoc = await prisma.privateValuationDocument.findFirst({
@@ -68,7 +67,7 @@ export async function POST(
       data: { isActiveVersion: false },
     })
 
-    const relativePath = path.relative(process.cwd(), filePath)
+    const relativePath = toStoredRelativePath(filePath)
     const title = (req_.propertyLabel || reportData.property.title || req_.property?.title || 'Rapor').replace(/[^a-z0-9ğüşıöçĞÜŞİÖÇ ]/gi, '').trim()
     const doc = await prisma.privateValuationDocument.create({
       data: {

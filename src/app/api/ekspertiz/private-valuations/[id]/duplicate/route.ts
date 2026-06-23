@@ -3,8 +3,11 @@ import { prisma } from '@/lib/db'
 import { copyFile, mkdir } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
-
-const UPLOAD_DIR = path.join(process.cwd(), 'uploads', 'private-valuations')
+import {
+  PRIVATE_VALUATION_UPLOAD_DIR,
+  resolvePrivateValuationFilePath,
+  toStoredRelativePath,
+} from '@/lib/private-valuation-uploads'
 
 function cloneReportData(raw: unknown): unknown {
   if (raw == null) return undefined
@@ -90,14 +93,16 @@ export async function POST(
 
     let documentsCopied = 0
     if (copyDocuments && source.documents.length) {
-      await mkdir(UPLOAD_DIR, { recursive: true })
+      await mkdir(PRIVATE_VALUATION_UPLOAD_DIR, { recursive: true })
       for (const doc of source.documents) {
-        const srcPath = path.isAbsolute(doc.filePath)
-          ? doc.filePath
-          : path.join(process.cwd(), doc.filePath)
+        const srcPath = resolvePrivateValuationFilePath(doc.filePath)
+        if (!srcPath) {
+          console.warn('Belge kaynağı bulunamadı:', doc.id, doc.filePath)
+          continue
+        }
         const ext = path.extname(doc.fileName) || path.extname(doc.originalFileName) || ''
         const storedName = `PV_${clone.id.slice(-8)}_${doc.documentType}_${Date.now()}_${randomUUID().slice(0, 6)}${ext}`
-        const destPath = path.join(UPLOAD_DIR, storedName)
+        const destPath = path.join(PRIVATE_VALUATION_UPLOAD_DIR, storedName)
         try {
           await copyFile(srcPath, destPath)
         } catch (err) {
@@ -109,7 +114,7 @@ export async function POST(
             requestId: clone.id,
             fileName: storedName,
             originalFileName: doc.originalFileName,
-            filePath: path.relative(process.cwd(), destPath),
+            filePath: toStoredRelativePath(destPath),
             fileSize: doc.fileSize,
             mimeType: doc.mimeType,
             documentType: doc.documentType,

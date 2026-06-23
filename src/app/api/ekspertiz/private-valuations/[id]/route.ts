@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { isSpkValuationStatus } from '@/lib/spk-valuation-status'
 import { unlink } from 'fs/promises'
-import path from 'path'
+import { resolvePrivateValuationFilePath } from '@/lib/private-valuation-uploads'
 
 /** Tek talep detayı */
 export async function GET(
@@ -123,10 +123,8 @@ export async function DELETE(
     await Promise.all(
       existing.documents.map(async (doc) => {
         try {
-          const filePath = path.isAbsolute(doc.filePath)
-            ? doc.filePath
-            : path.join(process.cwd(), doc.filePath)
-          await unlink(filePath)
+          const filePath = resolvePrivateValuationFilePath(doc.filePath)
+          if (filePath) await unlink(filePath)
         } catch {
           /* dosya zaten yok */
         }
