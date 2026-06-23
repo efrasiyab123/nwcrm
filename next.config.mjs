@@ -7,6 +7,8 @@ const ignoreTypeErrorsInCi = process.env.CI_IGNORE_TYPE_ERRORS === '1';
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // PDFKit .afm font metrics — bundle edilince production'da ENOENT verir
+  serverExternalPackages: ['pdfkit'],
   experimental: {
     proxyClientMaxBodySize: '500mb',
     serverActions: {

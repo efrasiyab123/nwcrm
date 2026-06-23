@@ -1,6 +1,7 @@
-import PDFDocument from 'pdfkit'
+import type PDFKit from 'pdfkit'
 import type { SpkValuationReportData } from './spk-valuation-report'
 import { SPK_EXPERT_OPINIONS } from './spk-valuation-report'
+import { ensurePdfkitAfmAssets } from './pdfkit-afm'
 import { registerPdfFonts, resolveFontPaths } from './spk-pdf-fonts'
 import { prepareImageForPdf } from './spk-pdf-images'
 import {
@@ -146,6 +147,8 @@ export async function generateSpkValuationPdf(
     attachments?: PdfAttachmentInput[]
   }
 ): Promise<Buffer> {
+  await ensurePdfkitAfmAssets()
+  const PDFDocument = (await import('pdfkit')).default
   const fonts = resolveFontPaths()
   const prepared = await prepareAttachments(meta.attachments ?? [])
   const coverPhoto = prepared.find((a) => a.documentType === 'COVER_PHOTO' && a.image)
@@ -168,6 +171,7 @@ export async function generateSpkValuationPdf(
       margins: { top: CONTENT_TOP, bottom: FOOTER_HEIGHT, left: MARGIN_L, right: MARGIN_R },
       bufferPages: true,
       autoFirstPage: true,
+      font: fonts.regular,
     })
     const chunks: Buffer[] = []
     doc.on('data', (c) => chunks.push(c as Buffer))

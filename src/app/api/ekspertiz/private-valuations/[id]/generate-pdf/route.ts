@@ -2,50 +2,15 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { mergeReportData } from '@/lib/spk-valuation-report'
 import { generateSpkValuationPdf } from '@/lib/spk-valuation-pdf'
-import { writeFile, mkdir, copyFile, access, readdir } from 'fs/promises'
+import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
+import { ensurePdfkitAfmAssets } from '@/lib/pdfkit-afm'
 
 const UPLOAD_DIR = path.join(process.cwd(), 'uploads', 'private-valuations')
 
 export const maxDuration = 120
 export const dynamic = 'force-dynamic'
-
-let afmAssetsReady: Promise<void> | null = null
-
-async function ensurePdfkitAfmAssets() {
-  if (afmAssetsReady) return afmAssetsReady
-  afmAssetsReady = (async () => {
-    const srcDir = path.join(process.cwd(), 'node_modules', 'pdfkit', 'js', 'data')
-    const destDirs = [
-      path.join(process.cwd(), '.next', 'dev', 'server', 'vendor-chunks', 'data'),
-      path.join(process.cwd(), '.next', 'server', 'vendor-chunks', 'data'),
-      path.join(process.cwd(), '.cache', 'pdfkit-data'),
-    ]
-    for (const destDir of destDirs) {
-      const probe = path.join(destDir, 'Helvetica.afm')
-      try {
-        await access(probe)
-        return
-      } catch {
-        await mkdir(destDir, { recursive: true })
-        const files = await readdir(srcDir)
-        await Promise.all(
-          files
-            .filter((f) => f.endsWith('.afm') || f.endsWith('.icc'))
-            .map((f) => copyFile(path.join(srcDir, f), path.join(destDir, f)))
-        )
-        try {
-          await access(probe)
-          return
-        } catch {
-          /* try next dest */
-        }
-      }
-    }
-  })()
-  return afmAssetsReady
-}
 
 /** Form verilerinden SPK rapor PDF üret ve kaydet */
 export async function POST(
