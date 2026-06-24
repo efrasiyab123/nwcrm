@@ -6,6 +6,8 @@ import { resolvePrivateValuationFilePath } from './private-valuation-uploads'
 const MAX_WIDTH: Record<string, number> = {
   COVER_PHOTO: 1100,
   PHOTO: 800,
+  EMSAL_PHOTO: 700,
+  INSPECTION_SELFIE: 900,
   SIGNATURE_STAMP: 1000,
   FLOOR_PLAN: 1200,
   SATELLITE: 1100,

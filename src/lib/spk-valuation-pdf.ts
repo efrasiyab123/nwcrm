@@ -2,6 +2,7 @@ import type PDFKit from 'pdfkit'
 import type { SpkValuationReportData } from './spk-valuation-report'
 import { SPK_EXPERT_OPINIONS } from './spk-valuation-report'
 import { ensurePdfkitAfmAssets } from './pdfkit-afm'
+import { parseEmsalPhotoCaption } from './emsal-document'
 import { registerPdfFonts, resolveFontPaths } from './spk-pdf-fonts'
 import { prepareImageForPdf, getImageDimensions } from './spk-pdf-images'
 import {
@@ -175,6 +176,27 @@ export async function generateSpkValuationPdf(
   const signatureStamps = prepared.filter((a) => a.documentType === 'SIGNATURE_STAMP' && a.image).map((a) => a.image!)
   const floorPlans = prepared.filter((a) => a.documentType === 'FLOOR_PLAN' && a.image)
   const officialDocs = prepared.filter((a) => ['TAKBIS', 'IMAR', 'TAPU', 'OTHER'].includes(a.documentType) && a.image)
+  const emsalPhotos: PreparedPhoto[] = []
+  for (const a of prepared.filter((x) => x.documentType === 'EMSAL_PHOTO' && x.image)) {
+    const { emsalIndex, userCaption } = parseEmsalPhotoCaption(a.caption)
+    const label = `Emsal ${(emsalIndex ?? 0) + 1}${userCaption ? ` — ${userCaption}` : ''}`
+    emsalPhotos.push({
+      image: a.image!,
+      caption: label,
+      originalFileName: a.originalFileName,
+      width: a.imageWidth,
+      height: a.imageHeight,
+    })
+  }
+  const inspectionSelfies: PreparedPhoto[] = prepared
+    .filter((a) => a.documentType === 'INSPECTION_SELFIE' && a.image)
+    .map((a, i) => ({
+      image: a.image!,
+      caption: a.caption || `İspat selfie ${i + 1}`,
+      originalFileName: a.originalFileName,
+      width: a.imageWidth,
+      height: a.imageHeight,
+    }))
 
   const reportDate = meta.reportDate || data.summary.reportDate || '—'
   const purposeText =
@@ -326,6 +348,11 @@ export async function generateSpkValuationPdf(
       drawKeyValueTable(doc, data.propertyFeatures.distances.map((d) => ({ label: d.label, value: d.value })))
     }
 
+    if (inspectionSelfies.length) {
+      ensureSection(doc, 120)
+      drawPhotoPages(doc, inspectionSelfies, 'YERİNDE İNCELEME İSPATI (SELFİE)')
+    }
+
     // 5. Konum / çevre
     ensureSection(doc, 120)
     drawSectionBar(doc, '5. GAYRİMENKULÜN KONUMU, ULAŞIMI VE ÇEVRESEL ÖZELLİKLERİ')
@@ -392,6 +419,10 @@ export async function generateSpkValuationPdf(
     }
     if (data.comparables.optimizedUnitPriceUsd) {
       drawKeyValueTable(doc, [{ label: 'OPTİMUM BİRİM DEĞER (TL/m²)', value: fmt(data.comparables.optimizedUnitPriceUsd) }])
+    }
+    if (emsalPhotos.length) {
+      ensureSection(doc, 120)
+      drawPhotoPages(doc, emsalPhotos, '8. EMSAL FOTOĞRAFLARI')
     }
 
     // 9. Değerleme
@@ -472,7 +503,7 @@ export async function generateSpkValuationPdf(
     }
 
     // Fotoğraflar — 2 sütunlu grid
-    drawPhotoPages(doc, photos, '11')
+    drawPhotoPages(doc, photos, '11. FOTOĞRAFLAR')
 
     // Görsel olmayan ekler
     const nonImageAttachments = prepared.filter((a) => !a.image)

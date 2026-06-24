@@ -4,6 +4,7 @@ import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { DOCUMENT_TYPES, type DocumentType } from '@/lib/spk-valuation-report'
+import { buildEmsalPhotoCaption } from '@/lib/emsal-document'
 import {
   PRIVATE_VALUATION_UPLOAD_DIR,
   resolvePrivateValuationFilePath,
@@ -58,8 +59,14 @@ export async function POST(
     const file = formData.get('file') ?? formData.get('pdf')
     const docTypeRaw = (formData.get('documentType') as string) || 'PDF_REPORT'
     const documentType = isValidDocType(docTypeRaw) ? docTypeRaw : 'OTHER'
-    const caption = (formData.get('caption') as string) || null
-    const sortOrder = Number(formData.get('sortOrder') || 0)
+    const captionRaw = (formData.get('caption') as string) || null
+    const emsalIndexRaw = formData.get('emsalIndex')
+    const sortOrderInput = Number(formData.get('sortOrder') || 0)
+
+    let caption = captionRaw?.trim() || null
+    if (documentType === 'EMSAL_PHOTO' && emsalIndexRaw != null && String(emsalIndexRaw) !== '') {
+      caption = buildEmsalPhotoCaption(Number(emsalIndexRaw), captionRaw)
+    }
 
     if (!(file instanceof File)) return NextResponse.json({ error: 'Dosya yükleyin' }, { status: 400 })
     if (!ALLOWED_MIMES.has(file.type)) {
@@ -86,6 +93,16 @@ export async function POST(
         where: { requestId: id, documentType: 'PDF_REPORT' },
         data: { isActiveVersion: false },
       })
+    }
+
+    let sortOrder = sortOrderInput
+    if (!sortOrder) {
+      const last = await prisma.privateValuationDocument.findFirst({
+        where: { requestId: id, documentType },
+        orderBy: { sortOrder: 'desc' },
+        select: { sortOrder: true },
+      })
+      sortOrder = (last?.sortOrder ?? 0) + 1
     }
 
     const relativePath = toStoredRelativePath(filePath)

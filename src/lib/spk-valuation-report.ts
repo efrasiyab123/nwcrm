@@ -202,6 +202,8 @@ export const DOCUMENT_TYPES = [
   { value: 'COVER_PHOTO', label: 'Kapak Fotoğrafı', accept: 'image/jpeg,image/png,image/webp' },
   { value: 'FLOOR_PLAN', label: 'Kat Planı', accept: 'application/pdf,image/jpeg,image/png' },
   { value: 'PHOTO', label: 'Fotoğraf', accept: 'image/jpeg,image/png,image/webp' },
+  { value: 'EMSAL_PHOTO', label: 'Emsal Fotoğrafı', accept: 'image/jpeg,image/png,image/webp' },
+  { value: 'INSPECTION_SELFIE', label: 'İspat Kanıtı (Selfie)', accept: 'image/jpeg,image/png,image/webp' },
   { value: 'SIGNATURE_STAMP', label: 'İmza ve Kaşe', accept: 'image/jpeg,image/png,image/webp' },
   { value: 'TAKBIS', label: 'TAKBİS', accept: 'application/pdf,image/jpeg,image/png' },
   { value: 'IMAR', label: 'İmar Durum Belgesi', accept: 'application/pdf,image/jpeg,image/png' },

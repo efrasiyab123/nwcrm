@@ -503,7 +503,7 @@ export function photoCaptionLabel(photo: PreparedPhoto, index: number): string {
   return `Fotoğraf ${index + 1}`
 }
 
-export function drawPhotoPages(doc: PDFKit.PDFDocument, photos: PreparedPhoto[], sectionNo = '11') {
+export function drawPhotoPages(doc: PDFKit.PDFDocument, photos: PreparedPhoto[], sectionTitle = '11. FOTOĞRAFLAR') {
   if (!photos.length) return
 
   const gap = 10
@@ -522,7 +522,7 @@ export function drawPhotoPages(doc: PDFKit.PDFDocument, photos: PreparedPhoto[],
 
     if (!sectionOpened) {
       if (remainingSpace(doc) < 40 + cellH) beginPage(doc)
-      drawSectionBar(doc, `${sectionNo}. FOTOĞRAFLAR`)
+      drawSectionBar(doc, sectionTitle)
       sectionOpened = true
       rowY = doc.y
       col = 0

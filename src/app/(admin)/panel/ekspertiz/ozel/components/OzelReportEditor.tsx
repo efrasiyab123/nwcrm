@@ -19,18 +19,13 @@ import {
 
 import CustomerPickerModal, { customerDisplayLabel, type CustomerOption } from './CustomerPickerModal'
 import { SPK_STATUS_LABELS, confirmDeleteReport } from './ozel-valuation-helpers'
+import { TrMoneyInput } from './TrMoneyInput'
+import { DocumentFileList, EmsalPhotoPreviewGrid, type EditorDocRow } from './DocumentFileList'
+import type { SpkComparableRow } from '@/lib/spk-valuation-report'
 
 const STATUS_LABELS = SPK_STATUS_LABELS
 
-type DocRow = {
-  id: string
-  originalFileName: string
-  fileSize: number
-  documentType: string
-  caption: string | null
-  uploadedAt: string
-  mimeType: string
-}
+type DocRow = EditorDocRow
 
 type Props = {
   reportId: string | null
@@ -126,6 +121,26 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
   const hasNextSection = activeSectionIndex < REPORT_SECTIONS.length - 1
   const setR = useCallback((patch: Partial<SpkValuationReportData>) => setReportData((p) => ({ ...p, ...patch })), [])
   const setSummary = (patch: Partial<SpkValuationReportData['summary']>) => setReportData((p) => ({ ...p, summary: { ...p.summary, ...patch } }))
+
+  const patchComparableRow = useCallback((index: number, patch: Partial<SpkComparableRow>) => {
+    setReportData((prev) => ({
+      ...prev,
+      comparables: {
+        ...prev.comparables,
+        rows: prev.comparables.rows.map((row, j) => {
+          if (j !== index) return row
+          const next = { ...row, ...patch }
+          const price = next.negotiatedPrice ?? next.salePrice
+          if (price != null && next.areaSqm != null && next.areaSqm > 0) {
+            const unit = Number((price / next.areaSqm).toFixed(2))
+            next.unitPriceTl = unit
+            next.unitPriceUsd = unit
+          }
+          return next
+        }),
+      },
+    }))
+  }, [])
 
   useEffect(() => {
     const unitPrice = reportData.summary.marketValue.unitPrice
@@ -443,7 +458,11 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
     }
   }
 
-  const uploadFile = async (file: File, documentType: DocumentType, caption?: string, silent = false) => {
+  const uploadFile = async (
+    file: File,
+    documentType: DocumentType,
+    opts?: { caption?: string; emsalIndex?: number; silent?: boolean }
+  ) => {
     let id = reportId
     if (!id) {
       id = await save(true)
@@ -452,11 +471,12 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
     const fd = new FormData()
     fd.append('file', file)
     fd.append('documentType', documentType)
-    if (caption) fd.append('caption', caption)
+    if (opts?.caption) fd.append('caption', opts.caption)
+    if (opts?.emsalIndex != null) fd.append('emsalIndex', String(opts.emsalIndex))
     const res = await fetch(`/api/ekspertiz/private-valuations/${id}/documents`, { method: 'POST', body: fd })
     const d = await res.json()
     if (d.error) throw new Error(d.error)
-    if (!silent) toast.success('Dosya yüklendi.')
+    if (!opts?.silent) toast.success('Dosya yüklendi.')
     loadDocs(id)
     if (!reportId) onSaved(id)
   }
@@ -485,6 +505,48 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
       setDocuments((prev) => prev.map((doc) => (doc.id === documentId ? { ...doc, caption: d.caption } : doc)))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Açıklama kaydedilemedi')
+    }
+  }
+
+  const deleteDocument = async (documentId: string) => {
+    if (!window.confirm('Bu dosyayı silmek istediğinize emin misiniz?')) return
+    try {
+      const res = await fetch(`/api/ekspertiz/private-valuations/documents/${documentId}`, { method: 'DELETE' })
+      const d = await res.json()
+      if (d.error) throw new Error(d.error)
+      toast.success('Dosya silindi.')
+      if (reportId) loadDocs(reportId)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Silme hatası')
+    }
+  }
+
+  const moveDocument = async (documentId: string, direction: 'up' | 'down') => {
+    const doc = documents.find((d) => d.id === documentId)
+    if (!doc || !reportId) return
+    const siblings = documents
+      .filter((d) => d.documentType === doc.documentType)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+    const idx = siblings.findIndex((d) => d.id === documentId)
+    const swapIdx = direction === 'up' ? idx - 1 : idx + 1
+    if (swapIdx < 0 || swapIdx >= siblings.length) return
+    const other = siblings[swapIdx]
+    try {
+      await Promise.all([
+        fetch(`/api/ekspertiz/private-valuations/documents/${documentId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sortOrder: other.sortOrder }),
+        }),
+        fetch(`/api/ekspertiz/private-valuations/documents/${other.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sortOrder: doc.sortOrder }),
+        }),
+      ])
+      loadDocs(reportId)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Sıra değiştirilemedi')
     }
   }
 
@@ -676,17 +738,17 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                   <Col md={6}><Form.Label>Değerlemeyi talep eden</Form.Label><Form.Control value={reportData.summary.requestedBy} onChange={(e) => setSummary({ requestedBy: e.target.value })} /></Col>
                   <Col md={6}><Form.Label>Müşteri adı</Form.Label><Form.Control value={reportData.summary.customerName} onChange={(e) => setSummary({ customerName: e.target.value })} /></Col>
                   <Col md={6}><Form.Label>Değerleme konusu</Form.Label><Form.Control value={reportData.summary.subjectDescription} placeholder="1 ADET ARSA" onChange={(e) => setSummary({ subjectDescription: e.target.value })} /></Col>
-                  <Col md={3}><Form.Label>TCMB kur bilgisi</Form.Label><Form.Control type="number" step="0.0001" value={reportData.summary.tcmbUsdRate ?? ''} onChange={(e) => setSummary({ tcmbUsdRate: e.target.value ? Number(e.target.value) : null })} /></Col>
+                  <Col md={3}><Form.Label>TCMB kur bilgisi</Form.Label><TrMoneyInput decimals="decimal" value={reportData.summary.tcmbUsdRate} onChange={(v) => setSummary({ tcmbUsdRate: v })} /></Col>
                   <Col md={3}><Form.Label>Kur tarihi</Form.Label><Form.Control type="date" value={reportData.summary.tcmbUsdRateDate} onChange={(e) => setSummary({ tcmbUsdRateDate: e.target.value })} /></Col>
                   <Col xs={12}><hr /><h6>Mevcut Durum Piyasa Değeri</h6></Col>
-                  <Col md={3}><Form.Label>Birim fiyat</Form.Label><Form.Control type="number" value={reportData.summary.marketValue.unitPrice ?? ''} onChange={(e) => setSummary({ marketValue: { ...reportData.summary.marketValue, unitPrice: e.target.value ? Number(e.target.value) : null } })} /></Col>
+                  <Col md={3}><TrMoneyInput label="Birim fiyat (TL/m²)" value={reportData.summary.marketValue.unitPrice} onChange={(v) => setSummary({ marketValue: { ...reportData.summary.marketValue, unitPrice: v } })} /></Col>
                   <Col md={3}><Form.Label>Birim</Form.Label><Form.Control value="TL/m²" readOnly /></Col>
-                  <Col md={3}><Form.Label>Alan m²</Form.Label><Form.Control type="number" value={reportData.summary.marketValue.areaSqm ?? ''} onChange={(e) => setSummary({ marketValue: { ...reportData.summary.marketValue, areaSqm: e.target.value ? Number(e.target.value) : null } })} /></Col>
-                  <Col md={3}><Form.Label>Toplam (otomatik)</Form.Label><Form.Control type="number" value={reportData.summary.marketValue.total ?? ''} readOnly /></Col>
+                  <Col md={3}><TrMoneyInput label="Alan m²" decimals="decimal" value={reportData.summary.marketValue.areaSqm} onChange={(v) => setSummary({ marketValue: { ...reportData.summary.marketValue, areaSqm: v } })} /></Col>
+                  <Col md={3}><TrMoneyInput label="Toplam (otomatik)" value={reportData.summary.marketValue.total} onChange={() => {}} readOnly /></Col>
                   <Col xs={12}><Form.Label>Yazıyla (otomatik)</Form.Label><Form.Control value={reportData.summary.marketValue.totalWritten} readOnly /></Col>
                   <Col xs={12}><hr /><h6>Acil Satış Piyasa Değeri</h6></Col>
-                  <Col md={4}><Form.Label>Birim fiyat</Form.Label><Form.Control type="number" value={reportData.summary.urgentSaleValue.unitPrice ?? ''} onChange={(e) => setSummary({ urgentSaleValue: { ...reportData.summary.urgentSaleValue, unitPrice: e.target.value ? Number(e.target.value) : null } })} /></Col>
-                  <Col md={4}><Form.Label>Toplam (otomatik)</Form.Label><Form.Control type="number" value={reportData.summary.urgentSaleValue.total ?? ''} readOnly /></Col>
+                  <Col md={4}><TrMoneyInput label="Birim fiyat (TL/m²)" value={reportData.summary.urgentSaleValue.unitPrice} onChange={(v) => setSummary({ urgentSaleValue: { ...reportData.summary.urgentSaleValue, unitPrice: v } })} /></Col>
+                  <Col md={4}><TrMoneyInput label="Toplam (otomatik)" value={reportData.summary.urgentSaleValue.total} onChange={() => {}} readOnly /></Col>
                   <Col md={4}><Form.Label>Yazıyla (otomatik)</Form.Label><Form.Control value={reportData.summary.urgentSaleValue.totalWritten} readOnly /></Col>
                   <Col xs={12}><Form.Label>Tam adres</Form.Label><Form.Control as="textarea" rows={2} value={reportData.summary.address.full} onChange={(e) => setSummary({ address: { ...reportData.summary.address, full: e.target.value } })} /></Col>
                   <Col md={3}><Form.Label>İl</Form.Label><Form.Control value={reportData.summary.address.city} onChange={(e) => setSummary({ address: { ...reportData.summary.address, city: e.target.value } })} /></Col>
@@ -714,7 +776,7 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                       <Form.Control value={String(reportData.tapu[key] ?? '')} onChange={(e) => setR({ tapu: { ...reportData.tapu, [key]: e.target.value } })} />
                     </Col>
                   ))}
-                  <Col md={4}><Form.Label>Yüzölçümü m²</Form.Label><Form.Control type="number" value={reportData.tapu.areaSqm ?? ''} onChange={(e) => setR({ tapu: { ...reportData.tapu, areaSqm: e.target.value ? Number(e.target.value) : null } })} /></Col>
+                  <Col md={4}><TrMoneyInput label="Yüzölçümü m²" decimals="decimal" value={reportData.tapu.areaSqm} onChange={(v) => setR({ tapu: { ...reportData.tapu, areaSqm: v } })} /></Col>
                   <Col md={4}>
                     <Form.Label>İlk kez satışa konu mu?</Form.Label>
                     <Form.Select value={reportData.tapu.firstTimeForSale === null ? '' : reportData.tapu.firstTimeForSale ? 'yes' : 'no'} onChange={(e) => setR({ tapu: { ...reportData.tapu, firstTimeForSale: e.target.value === '' ? null : e.target.value === 'yes' } })}>
@@ -826,13 +888,38 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                           <Button size="sm" variant="outline-danger" onClick={() => setR({ comparables: { ...reportData.comparables, rows: reportData.comparables.rows.filter((_, j) => j !== i) } })}>Sil</Button>
                         </div>
                         <Row className="g-1">
-                          <Col md={6}><Form.Control size="sm" placeholder="Konum" value={row.location} onChange={(e) => setR({ comparables: { ...reportData.comparables, rows: reportData.comparables.rows.map((r, j) => j === i ? { ...r, location: e.target.value } : r) } })} /></Col>
-                          <Col md={6}><Form.Control size="sm" placeholder="Kaynak URL" value={row.sourceUrl} onChange={(e) => setR({ comparables: { ...reportData.comparables, rows: reportData.comparables.rows.map((r, j) => j === i ? { ...r, sourceUrl: e.target.value } : r) } })} /></Col>
-                          <Col md={3}><Form.Control size="sm" placeholder="Sahibinden ilan no" value={row.listingNo ?? ''} onChange={(e) => setR({ comparables: { ...reportData.comparables, rows: reportData.comparables.rows.map((r, j) => j === i ? { ...r, listingNo: e.target.value } : r) } })} /></Col>
-                          <Col md={2}><Form.Control size="sm" type="number" placeholder="m²" value={row.areaSqm ?? ''} onChange={(e) => setR({ comparables: { ...reportData.comparables, rows: reportData.comparables.rows.map((r, j) => j === i ? { ...r, areaSqm: e.target.value ? Number(e.target.value) : null } : r) } })} /></Col>
-                          <Col md={2}><Form.Control size="sm" placeholder="KAKS" value={row.kaks} onChange={(e) => setR({ comparables: { ...reportData.comparables, rows: reportData.comparables.rows.map((r, j) => j === i ? { ...r, kaks: e.target.value } : r) } })} /></Col>
-                          <Col md={3}><Form.Control size="sm" type="number" placeholder="Pazarlıklı fiyat TL" value={row.negotiatedPrice ?? ''} onChange={(e) => setR({ comparables: { ...reportData.comparables, rows: reportData.comparables.rows.map((r, j) => j === i ? { ...r, negotiatedPrice: e.target.value ? Number(e.target.value) : null } : r) } })} /></Col>
-                          <Col md={2}><Form.Control size="sm" type="number" placeholder="TL/m²" value={row.unitPriceUsd ?? ''} onChange={(e) => setR({ comparables: { ...reportData.comparables, rows: reportData.comparables.rows.map((r, j) => j === i ? { ...r, unitPriceUsd: e.target.value ? Number(e.target.value) : null } : r) } })} /></Col>
+                          <Col md={6}><Form.Control size="sm" placeholder="Konum" value={row.location} onChange={(e) => patchComparableRow(i, { location: e.target.value })} /></Col>
+                          <Col md={6}><Form.Control size="sm" placeholder="Kaynak URL" value={row.sourceUrl} onChange={(e) => patchComparableRow(i, { sourceUrl: e.target.value })} /></Col>
+                          <Col md={3}><Form.Control size="sm" placeholder="Sahibinden ilan no" value={row.listingNo ?? ''} onChange={(e) => patchComparableRow(i, { listingNo: e.target.value })} /></Col>
+                          <Col md={2}>
+                            <TrMoneyInput size="sm" placeholder="m²" decimals="decimal" value={row.areaSqm} onChange={(v) => patchComparableRow(i, { areaSqm: v })} />
+                          </Col>
+                          <Col md={2}><Form.Control size="sm" placeholder="KAKS" value={row.kaks} onChange={(e) => patchComparableRow(i, { kaks: e.target.value })} /></Col>
+                          <Col md={3}>
+                            <TrMoneyInput size="sm" placeholder="Pazarlıklı fiyat TL" value={row.negotiatedPrice} onChange={(v) => patchComparableRow(i, { negotiatedPrice: v })} />
+                          </Col>
+                          <Col md={2}>
+                            <TrMoneyInput size="sm" placeholder="TL/m² (otomatik)" value={row.unitPriceTl ?? row.unitPriceUsd} onChange={() => {}} readOnly />
+                          </Col>
+                          <Col md={12}>
+                            <Form.Label className="small mb-1">Emsal fotoğrafı</Form.Label>
+                            <Form.Control
+                              type="file"
+                              size="sm"
+                              accept="image/jpeg,image/png,image/webp"
+                              onChange={async (e) => {
+                                const input = e.target as HTMLInputElement
+                                const file = input.files?.[0]
+                                if (!file) return
+                                try {
+                                  await uploadFile(file, 'EMSAL_PHOTO', { emsalIndex: i })
+                                } catch (err) {
+                                  toast.error(err instanceof Error ? err.message : 'Yükleme hatası')
+                                }
+                                input.value = ''
+                              }}
+                            />
+                          </Col>
                         </Row>
                       </Card.Body>
                     </Card>
@@ -841,11 +928,12 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                   <Form.Label>Emsal seçim gerekçesi</Form.Label>
                   <Form.Control as="textarea" rows={3} className="mb-2" value={reportData.comparables.selectionRationale} onChange={(e) => setR({ comparables: { ...reportData.comparables, selectionRationale: e.target.value } })} />
                   <Form.Label>Hesaplama notları</Form.Label>
-                  <Form.Control as="textarea" rows={3} value={reportData.comparables.calculationNotes} onChange={(e) => setR({ comparables: { ...reportData.comparables, calculationNotes: e.target.value } })} />
+                  <Form.Control as="textarea" rows={3} className="mb-2" value={reportData.comparables.calculationNotes} onChange={(e) => setR({ comparables: { ...reportData.comparables, calculationNotes: e.target.value } })} />
                   <Row className="g-2 mt-2">
-                    <Col md={3}><Form.Label>Ort. TL/m²</Form.Label><Form.Control type="number" value={reportData.comparables.averageUnitPriceTl ?? ''} onChange={(e) => setR({ comparables: { ...reportData.comparables, averageUnitPriceTl: e.target.value ? Number(e.target.value) : null } })} /></Col>
-                    <Col md={3}><Form.Label>Ort. TL/m²</Form.Label><Form.Control type="number" value={reportData.comparables.optimizedUnitPriceUsd ?? ''} onChange={(e) => setR({ comparables: { ...reportData.comparables, optimizedUnitPriceUsd: e.target.value ? Number(e.target.value) : null } })} /></Col>
+                    <Col md={3}><TrMoneyInput label="Ort. TL/m²" value={reportData.comparables.averageUnitPriceTl} onChange={(v) => setR({ comparables: { ...reportData.comparables, averageUnitPriceTl: v } })} /></Col>
+                    <Col md={3}><TrMoneyInput label="Optimum TL/m²" value={reportData.comparables.optimizedUnitPriceUsd} onChange={(v) => setR({ comparables: { ...reportData.comparables, optimizedUnitPriceUsd: v } })} /></Col>
                   </Row>
+                  <EmsalPhotoPreviewGrid documents={documents} emsalCount={reportData.comparables.rows.length} />
                 </>
               )}
 
@@ -872,10 +960,10 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
               {activeSection === 'attachments' && (
                 <>
                   <Row className="g-2 mb-3">
-                    {DOCUMENT_TYPES.filter((d) => d.value !== 'PDF_REPORT').map((dt) => (
+                    {DOCUMENT_TYPES.filter((d) => !['PDF_REPORT', 'EMSAL_PHOTO'].includes(d.value)).map((dt) => (
                       <Col md={6} key={dt.value}>
                         <Form.Label>{dt.label}</Form.Label>
-                        <Form.Control type="file" multiple={dt.value === 'PHOTO'} accept={dt.accept} onChange={async (e) => {
+                        <Form.Control type="file" multiple={dt.value === 'PHOTO'} accept={dt.accept} capture={dt.value === 'INSPECTION_SELFIE' ? 'user' : undefined} onChange={async (e) => {
                           const input = e.target as HTMLInputElement
                           const files = Array.from(input.files || [])
                           if (!files.length) return
@@ -884,7 +972,12 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                         }} />
                         {dt.value === 'PHOTO' && (
                           <Form.Text className="text-muted">
-                            Birden fazla fotoğraf yükleyebilirsiniz. PDF&apos;te her fotoğrafın altında açıklama görünür — listeden düzenleyin.
+                            Birden fazla fotoğraf yükleyebilirsiniz. Sıralamayı aşağıdaki listeden değiştirin.
+                          </Form.Text>
+                        )}
+                        {dt.value === 'INSPECTION_SELFIE' && (
+                          <Form.Text className="text-muted">
+                            Yerinde inceleme ispatı için selfie yükleyin. Mobilde kamera doğrudan açılır.
                           </Form.Text>
                         )}
                         {dt.value === 'SIGNATURE_STAMP' && (
@@ -893,38 +986,12 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                       </Col>
                     ))}
                   </Row>
-                  {documents.length === 0 ? <p className="text-muted">Henüz dosya yüklenmedi.</p> : (
-                    <div className="table-responsive">
-                      <table className="table table-sm">
-                        <thead><tr><th>Tür</th><th>Dosya</th><th>PDF alt yazısı</th><th>Boyut</th><th></th></tr></thead>
-                        <tbody>
-                          {documents.map((d) => (
-                            <tr key={d.id}>
-                              <td>{DOCUMENT_TYPES.find((t) => t.value === d.documentType)?.label ?? d.documentType}</td>
-                              <td>{d.originalFileName}</td>
-                              <td style={{ minWidth: 160 }}>
-                                {d.documentType === 'PHOTO' ? (
-                                  <Form.Control
-                                    size="sm"
-                                    placeholder="Örn: Cephe, Salon, Mutfak"
-                                    defaultValue={d.caption ?? ''}
-                                    onBlur={(e) => {
-                                      const next = e.target.value.trim()
-                                      if (next !== (d.caption ?? '')) saveDocumentCaption(d.id, next)
-                                    }}
-                                  />
-                                ) : (
-                                  <span className="text-muted">—</span>
-                                )}
-                              </td>
-                              <td>{(d.fileSize / 1024).toFixed(1)} KB</td>
-                              <td><a href={`/api/ekspertiz/private-valuations/documents/${d.id}/download`} target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-secondary">Görüntüle</a></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                  <DocumentFileList
+                    documents={documents.filter((d) => d.documentType !== 'PDF_REPORT')}
+                    onDelete={deleteDocument}
+                    onMove={moveDocument}
+                    onCaptionBlur={saveDocumentCaption}
+                  />
                 </>
               )}
               <div className="d-none d-lg-flex justify-content-between gap-2 mt-4">
