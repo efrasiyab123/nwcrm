@@ -56,6 +56,20 @@ export default function OzelValuationView() {
   const [editorId, setEditorId] = useState<string | null | 'new'>(null)
   const [actionId, setActionId] = useState<string | null>(null)
 
+  const [sortKey, setSortKey] = useState<'property' | 'customer' | 'unit' | 'request' | null>(null)
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+
+  const toggleSort = (key: 'property' | 'customer' | 'unit' | 'request') => {
+    if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSortKey(key)
+      setSortDir('asc')
+    }
+  }
+
+  const sortIndicator = (key: 'property' | 'customer' | 'unit' | 'request') =>
+    sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''
+
   const fetchList = () => {
     setLoading(true)
     const params = new URLSearchParams()
@@ -101,6 +115,22 @@ export default function OzelValuationView() {
       return true
     })
   }, [list, tab])
+
+  const sortedFiltered = useMemo(() => {
+    if (!sortKey) return filtered
+    const rows = [...filtered]
+    const getVal = (r: Row): string => {
+      if (sortKey === 'property') return propertyTitle(r)
+      if (sortKey === 'customer') return customerDisplayLabel(r.customer)
+      if (sortKey === 'unit') return r.unitLabel || r.parentRequest?.unitLabel || ''
+      return r.requestDate || ''
+    }
+    rows.sort((a, b) => {
+      const cmp = getVal(a).localeCompare(getVal(b), 'tr', { sensitivity: 'base' })
+      return sortDir === 'asc' ? cmp : -cmp
+    })
+    return rows
+  }, [filtered, sortKey, sortDir])
 
   const stats = useMemo(() => {
     const now = new Date()
@@ -308,23 +338,23 @@ export default function OzelValuationView() {
       <Card>
         <Card.Body className="p-0">
           {loading && <p className="text-muted p-3 mb-0">Yükleniyor...</p>}
-          {!loading && filtered.length > 0 && (
+          {!loading && sortedFiltered.length > 0 && (
             <div className="table-responsive">
               <Table hover size="sm" className="mb-0 align-middle">
                 <thead>
                   <tr>
-                    <th>Taşınmaz</th>
-                    <th>Müşteri</th>
-                    <th>Birim</th>
+                    <th role="button" style={{ cursor: 'pointer' }} onClick={() => toggleSort('property')}>Taşınmaz{sortIndicator('property')}</th>
+                    <th role="button" style={{ cursor: 'pointer' }} onClick={() => toggleSort('customer')}>Müşteri{sortIndicator('customer')}</th>
+                    <th role="button" style={{ cursor: 'pointer' }} onClick={() => toggleSort('unit')}>Birim{sortIndicator('unit')}</th>
                     <th>Durum</th>
-                    <th>Talep</th>
+                    <th role="button" style={{ cursor: 'pointer' }} onClick={() => toggleSort('request')}>Talep{sortIndicator('request')}</th>
                     <th>Planlanan</th>
                     <th>PDF</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((r) => {
+                  {sortedFiltered.map((r) => {
                     const busy = actionId === r.id
                     const isArchived = r.status === 'ARCHIVED'
                     return (
@@ -377,7 +407,7 @@ export default function OzelValuationView() {
               </Table>
             </div>
           )}
-          {!loading && filtered.length === 0 && (
+          {!loading && sortedFiltered.length === 0 && (
             <p className="text-muted p-4 mb-0 text-center">
               {tab === 'archive'
                 ? 'Arşivde rapor yok.'

@@ -3,6 +3,7 @@ import type { SpkValuationReportData } from './spk-valuation-report'
 import { SPK_EXPERT_OPINIONS } from './spk-valuation-report'
 import { ensurePdfkitAfmAssets } from './pdfkit-afm'
 import { parseEmsalPhotoCaption } from './emsal-document'
+import { formatTrDate } from './tr-date'
 import { registerPdfFonts, resolveFontPaths } from './spk-pdf-fonts'
 import { prepareImageForPdf, getImageDimensions } from './spk-pdf-images'
 import {
@@ -19,6 +20,7 @@ import {
   drawPhotoPages,
   drawQuadGridTable,
   drawSectionBar,
+  drawExpertCredentialsPage,
   drawSignatureStampSection,
   drawSubTitle,
   ensureSection,
@@ -54,6 +56,8 @@ const DOC_TYPE_LABELS: Record<string, string> = {
   TAPU: 'Tapu Belgesi',
   SATELLITE: 'Uydu Görüntüsü',
   OTHER: 'Resmi Belge',
+  EXPERT_CREDENTIAL_SUPERVISOR: 'SPK Uzman Belgeleri',
+  EXPERT_CREDENTIAL_VALUER: 'Uzman Diploma / Oda Kaydı',
 }
 
 const LEGAL_SECTIONS: { title: string; items: string[] }[] = [
@@ -197,6 +201,17 @@ export async function generateSpkValuationPdf(
       width: a.imageWidth,
       height: a.imageHeight,
     }))
+  const expertCredentialItems = prepared
+    .filter((a) => ['EXPERT_CREDENTIAL_SUPERVISOR', 'EXPERT_CREDENTIAL_VALUER'].includes(a.documentType) && a.image)
+    .map((a) => ({
+      image: a.image!,
+      width: a.imageWidth,
+      height: a.imageHeight,
+      label:
+        a.documentType === 'EXPERT_CREDENTIAL_SUPERVISOR'
+          ? 'SPK Lisanslı Uzman — Murat Aytemir'
+          : 'Gayrimenkul Değerleme Uzmanı — Halil Aytemir',
+    }))
 
   const reportDate = meta.reportDate || data.summary.reportDate || '—'
   const purposeText =
@@ -228,7 +243,7 @@ export async function generateSpkValuationPdf(
         locationLabel: data.cover.locationLabel,
         summary: data.summary,
       },
-      { propertyTitle: meta.propertyTitle, reportNo: meta.reportNo, reportDate },
+      { propertyTitle: meta.propertyTitle, reportNo: meta.reportNo, reportDate, tapuOwnerName: data.tapu.ownerName },
       coverPhoto?.image ?? null
     )
 
@@ -242,8 +257,8 @@ export async function generateSpkValuationPdf(
       { label: 'DEĞERLEMEYİ TALEP EDEN', value: data.summary.requestedBy },
       { label: 'MÜŞTERİ ADI', value: data.summary.customerName },
       { label: 'DEĞERLEME KONUSU', value: data.summary.subjectDescription || meta.propertyTitle },
-      { label: 'TALEP TARİHİ', value: data.summary.requestDate },
-      { label: 'RAPOR TARİHİ', value: reportDate },
+      { label: 'TALEP TARİHİ', value: formatTrDate(data.summary.requestDate) },
+      { label: 'RAPOR TARİHİ', value: formatTrDate(reportDate) },
       { label: 'GAYRİMENKULÜN AÇIK ADRESİ', value: data.summary.address.full },
       { label: 'İL / İLÇE', value: `${data.summary.address.city} / ${data.summary.address.district}` },
       { label: 'MAHALLE / KÖY', value: data.summary.address.neighborhood },
@@ -300,6 +315,16 @@ export async function generateSpkValuationPdf(
     if (data.summary.urgentSaleValue.totalWritten) {
       drawKeyValueTable(doc, [{ label: 'YAZIYLA (ACİL SATIŞ)', value: data.summary.urgentSaleValue.totalWritten }])
     }
+    if (data.summary.municipalAppraisedValue != null || data.summary.municipalDebts?.trim()) {
+      drawSubTitle(doc, 'Belediye Rayiç ve Borç Bilgileri')
+      drawKeyValueTable(doc, [
+        {
+          label: 'BELEDİYE RAYİÇ BEDEL',
+          value: data.summary.municipalAppraisedValue != null ? `${fmt(data.summary.municipalAppraisedValue)} TL` : '—',
+        },
+        { label: 'BELEDİYE BORÇLARI', value: data.summary.municipalDebts || '—' },
+      ])
+    }
 
     // 2. Tapu
     ensureSection(doc, 160)
@@ -318,10 +343,12 @@ export async function generateSpkValuationPdf(
       { label: 'Yevmiye No', value: t.journalNo },
       { label: 'Cilt No', value: t.volumeNo },
       { label: 'Sahife No', value: t.pageNo },
-      { label: 'Malik', value: t.ownerNameShare },
+      { label: 'Malik', value: t.ownerName || t.ownerNameShare },
+      { label: 'Hisse', value: t.ownerShare || '—' },
       { label: 'Tapu Türü', value: t.tapuType },
       { label: 'Adres No', value: t.addressNo },
       { label: 'Enerji Kimlik', value: t.energyCertificate },
+      { label: 'Parsel Satış Yoğunluğu', value: t.parcelSalesDensity || '—' },
       { label: 'İlk Kez Satışa Konu', value: yesNo(t.firstTimeForSale) },
       { label: 'Tapu Açıklaması', value: t.tapuNotes },
     ])
@@ -343,6 +370,9 @@ export async function generateSpkValuationPdf(
     ensureSection(doc, 100)
     drawSectionBar(doc, '4. ANA GAYRİMENKULÜN ÖZELLİKLERİ')
     drawParagraph(doc, data.propertyFeatures.description)
+    if (data.propertyFeatures.buildingFacade?.trim()) {
+      drawKeyValueTable(doc, [{ label: 'BİNA CEPHESİ (YÖN)', value: data.propertyFeatures.buildingFacade }])
+    }
     if (data.propertyFeatures.distances.length) {
       drawSubTitle(doc, 'Mesafeler')
       drawKeyValueTable(doc, data.propertyFeatures.distances.map((d) => ({ label: d.label, value: d.value })))
@@ -401,16 +431,17 @@ export async function generateSpkValuationPdf(
     if (data.comparables.rows.length) {
       drawDataTable(
         doc,
-        ['No', 'Konum', 'Alan', 'Fiyat', 'Birim Fiyat', 'Not'],
+        ['No', 'Konum', 'Alan', 'Fiyat', 'Birim Fiyat', 'Kaynak', 'Not'],
         data.comparables.rows.map((e, i) => [
           String(i + 1),
           e.location || e.label || '—',
           e.areaSqm != null ? `${fmt(e.areaSqm, 2)} m²` : '—',
           e.negotiatedPrice != null ? `${fmt(e.negotiatedPrice)} TL` : e.salePrice != null ? `${fmt(e.salePrice)} TL` : '—',
           e.unitPriceTl != null ? `${fmt(e.unitPriceTl)} TL/m²` : e.unitPriceUsd != null ? `${fmt(e.unitPriceUsd)} TL/m²` : '—',
+          e.sourceUrl || '—',
           e.notes || e.listingNo || '—',
         ]),
-        [28, 100, 55, 75, 75, 90]
+        [24, 80, 48, 62, 62, 90, 70]
       )
     }
     if (data.comparables.selectionRationale) {
@@ -429,10 +460,13 @@ export async function generateSpkValuationPdf(
     ensureSection(doc, 100)
     drawSectionBar(doc, '9. DEĞERLEME BİLGİLERİ')
     drawKeyValueTable(doc, [
-      { label: 'DEĞERLEME UZMANI KANAATİ', value: opinionLabel(data.valuation.expertOpinion) },
+      { label: 'SPK LİSANSLI UZMAN', value: data.valuation.supervisingExpertName },
+      { label: 'SPK UZMAN ÜNVANI', value: data.valuation.supervisingExpertTitle },
+      { label: 'SPK SİCİL', value: data.valuation.supervisingExpertSpkLicense },
       { label: 'DEĞERLEME UZMANI', value: data.valuation.expertName },
-      { label: 'SPL SİCİL', value: data.valuation.expertSpkLicense },
+      { label: 'DEĞERLEME UZMANI KANAATİ', value: opinionLabel(data.valuation.expertOpinion) },
       { label: 'ÜNVAN', value: data.valuation.expertTitle },
+      { label: 'SPL SİCİL', value: data.valuation.expertSpkLicense },
     ])
     if (data.valuation.correctionNotes) {
       drawKeyValueTable(doc, [{ label: 'DÜZELTME NOTLARI', value: data.valuation.correctionNotes }])
@@ -520,6 +554,12 @@ export async function generateSpkValuationPdf(
         ]),
         [40, 120, 280]
       )
+    }
+
+    // Uzman belgeleri — tek sayfa
+    if (expertCredentialItems.length) {
+      ensureSection(doc, 220)
+      drawExpertCredentialsPage(doc, expertCredentialItems)
     }
 
     // İmza ve kaşe — yalnızca son sayfa

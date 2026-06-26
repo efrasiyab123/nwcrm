@@ -22,8 +22,11 @@ import { SPK_STATUS_LABELS, confirmDeleteReport } from './ozel-valuation-helpers
 import { TrMoneyInput } from './TrMoneyInput'
 import { DocumentFileList, EmsalPhotoPreviewGrid, type EditorDocRow } from './DocumentFileList'
 import type { SpkComparableRow } from '@/lib/spk-valuation-report'
+import { amountToTurkishLiraText } from '@/lib/tr-number-words'
 
 const STATUS_LABELS = SPK_STATUS_LABELS
+
+const PARCEL_SALES_DENSITY_OPTIONS = ['Yoğun', 'Orta', 'Durgun', 'Bilinmiyor']
 
 type DocRow = EditorDocRow
 
@@ -37,42 +40,6 @@ type Props = {
 
 function customerLabel(c: { adSoyad: string | null; firmaAdi: string | null }) {
   return [c.firmaAdi, c.adSoyad].filter(Boolean).join(' / ') || '—'
-}
-
-const TR_ONES = ['', 'bir', 'iki', 'uc', 'dort', 'bes', 'alti', 'yedi', 'sekiz', 'dokuz']
-const TR_TENS = ['', 'on', 'yirmi', 'otuz', 'kirk', 'elli', 'altmis', 'yetmis', 'seksen', 'doksan']
-const TR_SCALES = ['', 'bin', 'milyon', 'milyar', 'trilyon']
-
-function threeDigitsToWords(n: number): string {
-  if (n === 0) return ''
-  const hundreds = Math.floor(n / 100)
-  const tens = Math.floor((n % 100) / 10)
-  const ones = n % 10
-  const parts: string[] = []
-  if (hundreds > 0) parts.push(hundreds === 1 ? 'yuz' : `${TR_ONES[hundreds]} yuz`)
-  if (tens > 0) parts.push(TR_TENS[tens])
-  if (ones > 0) parts.push(TR_ONES[ones])
-  return parts.join(' ')
-}
-
-function numberToTurkishWords(value: number): string {
-  const integer = Math.floor(Math.abs(value))
-  if (!Number.isFinite(integer)) return ''
-  if (integer === 0) return 'sifir'
-  let n = integer
-  let scale = 0
-  const chunks: string[] = []
-  while (n > 0 && scale < TR_SCALES.length) {
-    const chunk = n % 1000
-    if (chunk > 0) {
-      const chunkText = threeDigitsToWords(chunk)
-      if (scale === 1 && chunk === 1) chunks.unshift('bin')
-      else chunks.unshift(`${chunkText}${TR_SCALES[scale] ? ` ${TR_SCALES[scale]}` : ''}`.trim())
-    }
-    n = Math.floor(n / 1000)
-    scale += 1
-  }
-  return chunks.join(' ').trim()
 }
 
 function ListEditor({ items, onChange, placeholder }: { items: string[]; onChange: (v: string[]) => void; placeholder: string }) {
@@ -147,7 +114,7 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
     const area = reportData.summary.marketValue.areaSqm
     if (unitPrice == null || area == null || Number.isNaN(unitPrice) || Number.isNaN(area)) return
     const total = Number((unitPrice * area).toFixed(2))
-    const totalWritten = `${numberToTurkishWords(total)} Turk lirasi`
+    const totalWritten = amountToTurkishLiraText(total)
     setReportData((prev) => {
       if (prev.summary.marketValue.total === total && prev.summary.marketValue.totalWritten === totalWritten) return prev
       return {
@@ -171,7 +138,7 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
     if (urgentUnitPrice == null || area == null || Number.isNaN(urgentUnitPrice) || Number.isNaN(area)) return
     const total = Number((urgentUnitPrice * area).toFixed(2))
     const unit = 'TL/m²'
-    const totalWritten = `${numberToTurkishWords(total)} Turk lirasi`
+    const totalWritten = amountToTurkishLiraText(total)
     setReportData((prev) => {
       const nextUrgent = {
         ...prev.summary.urgentSaleValue,
@@ -759,6 +726,8 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                   <Col md={6}><Form.Label>Sokak</Form.Label><Form.Control value={reportData.summary.address.street} onChange={(e) => setSummary({ address: { ...reportData.summary.address, street: e.target.value } })} /></Col>
                   <Col md={6}><Form.Label>Tapudaki nitelik</Form.Label><Form.Control value={reportData.summary.tapuNature} onChange={(e) => setSummary({ tapuNature: e.target.value })} /></Col>
                   <Col md={6}><Form.Label>Mahallindeki nitelik</Form.Label><Form.Control value={reportData.summary.fieldNature} onChange={(e) => setSummary({ fieldNature: e.target.value })} /></Col>
+                  <Col md={4}><TrMoneyInput label="Belediye rayiç bedel (TL)" value={reportData.summary.municipalAppraisedValue} onChange={(v) => setSummary({ municipalAppraisedValue: v })} /></Col>
+                  <Col md={8}><Form.Label>Belediye borçları</Form.Label><Form.Control value={reportData.summary.municipalDebts} placeholder="Varsa borç tutarı ve açıklama" onChange={(e) => setSummary({ municipalDebts: e.target.value })} /></Col>
                 </Row>
               )}
 
@@ -769,7 +738,7 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                     ['blockNo', 'Ada No'], ['parcelNo', 'Parsel No'], ['village', 'Mah./Köy'],
                     ['locationDescription', 'Mevkii'], ['nature', 'Nitelik'], ['journalNo', 'Yevmiye No'],
                     ['volumeNo', 'Cilt No'], ['pageNo', 'Sahife No'], ['addressNo', 'Adres No'],
-                    ['energyCertificate', 'Enerji Kimlik Belgesi'], ['ownerNameShare', 'Malik / Hisse'],
+                    ['energyCertificate', 'Enerji Kimlik Belgesi'], ['ownerName', 'Malik'], ['ownerShare', 'Hisse'],
                   ] as const).map(([key, label]) => (
                     <Col md={4} key={key}>
                       <Form.Label>{label}</Form.Label>
@@ -777,6 +746,16 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                     </Col>
                   ))}
                   <Col md={4}><TrMoneyInput label="Yüzölçümü m²" decimals="decimal" value={reportData.tapu.areaSqm} onChange={(v) => setR({ tapu: { ...reportData.tapu, areaSqm: v } })} /></Col>
+                  <Col md={4}>
+                    <Form.Label>Parsel satış yoğunluğu</Form.Label>
+                    <Form.Select value={reportData.tapu.parcelSalesDensity} onChange={(e) => setR({ tapu: { ...reportData.tapu, parcelSalesDensity: e.target.value } })}>
+                      <option value="">— Seçiniz —</option>
+                      {PARCEL_SALES_DENSITY_OPTIONS.map((o) => (
+                        <option key={o} value={o}>{o}</option>
+                      ))}
+                    </Form.Select>
+                    <Form.Text className="text-muted">Parsel sorgu / bölge satış hızı referansı</Form.Text>
+                  </Col>
                   <Col md={4}>
                     <Form.Label>İlk kez satışa konu mu?</Form.Label>
                     <Form.Select value={reportData.tapu.firstTimeForSale === null ? '' : reportData.tapu.firstTimeForSale ? 'yes' : 'no'} onChange={(e) => setR({ tapu: { ...reportData.tapu, firstTimeForSale: e.target.value === '' ? null : e.target.value === 'yes' } })}>
@@ -795,6 +774,12 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                       <option value="">—</option><option value="yes">Var</option><option value="no">Yok</option>
                     </Form.Select>
                   </Col>
+                  <Col md={4}>
+                    <Form.Label>Takyidat alındı mı?</Form.Label>
+                    <Form.Select value={reportData.takyidat.encumbranceObtained === null ? '' : reportData.takyidat.encumbranceObtained ? 'yes' : 'no'} onChange={(e) => setR({ takyidat: { ...reportData.takyidat, encumbranceObtained: e.target.value === '' ? null : e.target.value === 'yes' } })}>
+                      <option value="">—</option><option value="yes">Evet</option><option value="no">Hayır</option>
+                    </Form.Select>
+                  </Col>
                   <Col md={4}><Form.Label>Kaynak</Form.Label><Form.Control value={reportData.takyidat.source} onChange={(e) => setR({ takyidat: { ...reportData.takyidat, source: e.target.value } })} /></Col>
                   <Col xs={12}><Form.Label>Takyidat açıklaması</Form.Label><Form.Control as="textarea" rows={4} value={reportData.takyidat.description} onChange={(e) => setR({ takyidat: { ...reportData.takyidat, description: e.target.value } })} /></Col>
                 </Row>
@@ -804,6 +789,12 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                 <>
                   <Form.Label>Ana Gayrimenkul Özellikleri</Form.Label>
                   <Form.Control as="textarea" rows={8} className="mb-3" value={reportData.propertyFeatures.description} onChange={(e) => setR({ propertyFeatures: { ...reportData.propertyFeatures, description: e.target.value } })} />
+                  <Row className="g-2 mb-3">
+                    <Col md={6}>
+                      <Form.Label>Bina cephesi (yön)</Form.Label>
+                      <Form.Control value={reportData.propertyFeatures.buildingFacade} placeholder="Örn: Kuzey, Güney-Doğu, Cadde cepheli" onChange={(e) => setR({ propertyFeatures: { ...reportData.propertyFeatures, buildingFacade: e.target.value } })} />
+                    </Col>
+                  </Row>
                   <Form.Label>Mesafe bilgileri</Form.Label>
                   {reportData.propertyFeatures.distances.map((d, i) => (
                     <Row key={i} className="g-1 mb-1">
@@ -939,6 +930,11 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
 
               {activeSection === 'valuation' && (
                 <Row className="g-2">
+                  <Col xs={12}><h6 className="mb-2">SPK Lisanslı Denetim Uzmanı</h6></Col>
+                  <Col md={4}><Form.Label>Ad soyad</Form.Label><Form.Control value={reportData.valuation.supervisingExpertName} onChange={(e) => setR({ valuation: { ...reportData.valuation, supervisingExpertName: e.target.value } })} /></Col>
+                  <Col md={4}><Form.Label>Ünvan</Form.Label><Form.Control value={reportData.valuation.supervisingExpertTitle} onChange={(e) => setR({ valuation: { ...reportData.valuation, supervisingExpertTitle: e.target.value } })} /></Col>
+                  <Col md={4}><Form.Label>SPK sicil no</Form.Label><Form.Control value={reportData.valuation.supervisingExpertSpkLicense} onChange={(e) => setR({ valuation: { ...reportData.valuation, supervisingExpertSpkLicense: e.target.value } })} /></Col>
+                  <Col xs={12}><hr /><h6 className="mb-2">Gayrimenkul Değerleme Uzmanı</h6></Col>
                   <Col xs={12}><Form.Label>Düzeltme notları</Form.Label><Form.Control as="textarea" rows={2} value={reportData.valuation.correctionNotes} onChange={(e) => setR({ valuation: { ...reportData.valuation, correctionNotes: e.target.value } })} /></Col>
                   <Col md={6}>
                     <Form.Label>Değerleme uzmanı kanaati</Form.Label>

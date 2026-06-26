@@ -92,6 +92,8 @@ export type SpkValuationReportData = {
     }
     tapuNature: string
     fieldNature: string
+    municipalAppraisedValue: number | null
+    municipalDebts: string
   }
   /** 2. Tapu Sicil Kayıtları */
   tapu: {
@@ -111,7 +113,11 @@ export type SpkValuationReportData = {
     pageNo: string
     addressNo: string
     energyCertificate: string
+    /** @deprecated — ownerName + ownerShare kullanın */
     ownerNameShare: string
+    ownerName: string
+    ownerShare: string
+    parcelSalesDensity: string
     tapuNotes: string
     firstTimeForSale: boolean | null
   }
@@ -125,6 +131,7 @@ export type SpkValuationReportData = {
   /** 4. Ana gayrimenkul özellikleri */
   propertyFeatures: {
     description: string
+    buildingFacade: string
     distances: SpkDistanceRow[]
   }
   /** 5. Gayrimenkulun Konumu, Ulasimi ve Cevresel Ozellikleri */
@@ -167,6 +174,9 @@ export type SpkValuationReportData = {
     correctionNotes: string
     expertOpinion: SpkExpertOpinion | ''
     expertOpinionText: string
+    supervisingExpertName: string
+    supervisingExpertTitle: string
+    supervisingExpertSpkLicense: string
     expertName: string
     expertSpkLicense: string
     expertTitle: string
@@ -204,6 +214,8 @@ export const DOCUMENT_TYPES = [
   { value: 'PHOTO', label: 'Fotoğraf', accept: 'image/jpeg,image/png,image/webp' },
   { value: 'EMSAL_PHOTO', label: 'Emsal Fotoğrafı', accept: 'image/jpeg,image/png,image/webp' },
   { value: 'INSPECTION_SELFIE', label: 'İspat Kanıtı (Selfie)', accept: 'image/jpeg,image/png,image/webp' },
+  { value: 'EXPERT_CREDENTIAL_SUPERVISOR', label: 'Murat Aytemir — SPK Belgeleri', accept: 'image/jpeg,image/png,application/pdf' },
+  { value: 'EXPERT_CREDENTIAL_VALUER', label: 'Halil Aytemir — Diploma / Oda Kaydı', accept: 'image/jpeg,image/png,application/pdf' },
   { value: 'SIGNATURE_STAMP', label: 'İmza ve Kaşe', accept: 'image/jpeg,image/png,image/webp' },
   { value: 'TAKBIS', label: 'TAKBİS', accept: 'application/pdf,image/jpeg,image/png' },
   { value: 'IMAR', label: 'İmar Durum Belgesi', accept: 'application/pdf,image/jpeg,image/png' },
@@ -254,6 +266,8 @@ export function createEmptyReportData(): SpkValuationReportData {
       address: { full: '', city: '', district: '', neighborhood: '', postalCode: '', avenue: '', street: '' },
       tapuNature: '',
       fieldNature: '',
+      municipalAppraisedValue: null,
+      municipalDebts: '',
     },
     tapu: {
       tapuType: '',
@@ -273,11 +287,14 @@ export function createEmptyReportData(): SpkValuationReportData {
       addressNo: '',
       energyCertificate: '',
       ownerNameShare: '',
+      ownerName: '',
+      ownerShare: '',
+      parcelSalesDensity: '',
       tapuNotes: '',
       firstTimeForSale: null,
     },
     takyidat: { hasEncumbrance: null, encumbranceObtained: null, source: 'TAKBİS', description: '' },
-    propertyFeatures: { description: '', distances: [] },
+    propertyFeatures: { description: '', buildingFacade: '', distances: [] },
     locationEnvironment: {
       description: '',
       readinessRate: '',
@@ -310,7 +327,10 @@ export function createEmptyReportData(): SpkValuationReportData {
       correctionNotes: '',
       expertOpinion: '',
       expertOpinionText: '',
-      expertName: '',
+      supervisingExpertName: 'Murat Aytemir',
+      supervisingExpertTitle: 'SPK Lisanslı Değerleme Uzmanı',
+      supervisingExpertSpkLicense: '',
+      expertName: 'Halil Aytemir',
       expertSpkLicense: '',
       expertTitle: 'Gayrimenkul Değerleme Uzmanı',
     },
@@ -318,6 +338,13 @@ export function createEmptyReportData(): SpkValuationReportData {
     property: { title: '', blockNo: '', parcelNo: '', city: '', district: '', neighborhood: '', areaSqm: null },
     internalNotes: '',
   }
+}
+
+function splitOwnerShare(combined: string): { ownerName: string; ownerShare: string } {
+  if (!combined?.trim()) return { ownerName: '', ownerShare: '' }
+  const slash = combined.split('/').map((s) => s.trim())
+  if (slash.length >= 2) return { ownerName: slash[0], ownerShare: slash.slice(1).join(' / ') }
+  return { ownerName: combined.trim(), ownerShare: '' }
 }
 
 export function mergeReportData(raw: unknown): SpkValuationReportData {
@@ -333,10 +360,22 @@ export function mergeReportData(raw: unknown): SpkValuationReportData {
       urgentSaleValue: { ...base.summary.urgentSaleValue, ...(r.summary?.urgentSaleValue ?? {}) },
       address: { ...base.summary.address, ...(r.summary?.address ?? {}) },
     },
-    tapu: { ...base.tapu, ...(r.tapu ?? {}) },
+    tapu: {
+      ...base.tapu,
+      ...(r.tapu ?? {}),
+      ownerName:
+        r.tapu?.ownerName?.trim() ||
+        splitOwnerShare(r.tapu?.ownerNameShare ?? '').ownerName ||
+        base.tapu.ownerName,
+      ownerShare:
+        r.tapu?.ownerShare?.trim() ||
+        splitOwnerShare(r.tapu?.ownerNameShare ?? '').ownerShare ||
+        base.tapu.ownerShare,
+    },
     takyidat: { ...base.takyidat, ...(r.takyidat ?? {}) },
     propertyFeatures: {
       description: r.propertyFeatures?.description ?? base.propertyFeatures.description,
+      buildingFacade: r.propertyFeatures?.buildingFacade ?? base.propertyFeatures.buildingFacade,
       distances: Array.isArray(r.propertyFeatures?.distances) ? r.propertyFeatures.distances : base.propertyFeatures.distances,
     },
     locationEnvironment: {

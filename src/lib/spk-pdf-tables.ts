@@ -1,6 +1,7 @@
 import type PDFKit from 'pdfkit'
 import { FONT_BOLD, FONT_REGULAR, registerPdfFonts } from './spk-pdf-fonts'
 import { BRAND, PDF_COMPANY_NAME, PDF_LETTERHEAD, letterheadFooterLine, resolvePdfLogo } from './spk-pdf-brand'
+import { formatTrDate } from './tr-date'
 
 export const PAGE_W = 595.28
 export const PAGE_H = 841.89
@@ -368,7 +369,7 @@ export function drawCoverPage(
       address: { full: string; city: string; district: string }
     }
   },
-  meta: { propertyTitle: string; reportNo?: string | null; reportDate: string },
+  meta: { propertyTitle: string; reportNo?: string | null; reportDate: string; tapuOwnerName?: string },
   coverImage: Buffer | null
 ) {
   const logo = resolvePdfLogo()
@@ -407,10 +408,11 @@ export function drawCoverPage(
   const coverInfoRows = [
     { label: 'DEĞERLEMEYİ TALEP EDEN', value: data.summary.requestedBy || data.summary.customerName },
     { label: 'MÜŞTERİ ADI', value: data.summary.customerName },
+    { label: 'TAPU SAHİBİ', value: meta.tapuOwnerName || '—' },
     { label: 'RAPOR NO', value: meta.reportNo || '—' },
     { label: 'DEĞERLEME KONUSU', value: data.summary.subjectDescription || meta.propertyTitle },
-    { label: 'TALEP TARİHİ', value: data.summary.requestDate },
-    { label: 'RAPOR TARİHİ', value: meta.reportDate || data.summary.reportDate },
+    { label: 'TALEP TARİHİ', value: formatTrDate(data.summary.requestDate) },
+    { label: 'RAPOR TARİHİ', value: formatTrDate(meta.reportDate || data.summary.reportDate) },
     {
       label: 'GAYRİMENKULÜN AÇIK ADRESİ',
       value: data.summary.address.full || `${data.summary.address.city} / ${data.summary.address.district}`,
@@ -638,4 +640,46 @@ export function drawSignatureStampSection(doc: PDFKit.PDFDocument, images: Buffe
       rowY += cellH + gap
     }
   }
+}
+
+/** SPK belgeleri + diploma/oda kaydı — tek sayfaya sıkıştırılmış grid */
+export function drawExpertCredentialsPage(
+  doc: PDFKit.PDFDocument,
+  items: { image: Buffer; width: number; height: number; label: string }[]
+) {
+  if (!items.length) return
+
+  const headerH = 36
+  const gap = 8
+  const cols = items.length >= 2 ? 2 : 1
+  const rows = Math.ceil(items.length / cols)
+  const captionH = 14
+  const usableH = PAGE_BOTTOM - doc.y - headerH - 12
+  const rowH = Math.max(80, Math.floor((usableH - gap * (rows - 1)) / rows) - captionH)
+
+  if (remainingSpace(doc) < headerH + rowH + 20) beginPage(doc)
+
+  drawSectionBar(doc, 'DEĞERLEME UZMANI BELGELERİ')
+  const colW = (CONTENT_W - gap * (cols - 1)) / cols
+  let col = 0
+  let rowY = doc.y
+
+  items.forEach((item) => {
+    const x = MARGIN_L + col * (colW + gap)
+    doc.font(FONT_BOLD).fontSize(7.5).fillColor(BRAND.primary)
+    doc.text(item.label, x, rowY + 2, { width: colW, lineBreak: false })
+    const imgTop = rowY + captionH
+    try {
+      doc.image(item.image, x, imgTop, { fit: [colW, rowH], align: 'center', valign: 'center' })
+    } catch {
+      doc.rect(x, imgTop, colW, rowH).stroke(BRAND.border)
+    }
+    col++
+    if (col >= cols) {
+      col = 0
+      rowY += captionH + rowH + gap
+    }
+  })
+  doc.y = col > 0 ? rowY + captionH + rowH : rowY
+  syncCursor(doc)
 }
