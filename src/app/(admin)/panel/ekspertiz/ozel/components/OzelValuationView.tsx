@@ -5,6 +5,7 @@ import { Badge, Button, Card, Col, Dropdown, Form, Row, Table } from 'react-boot
 import { toast } from 'react-toastify'
 import OzelReportEditor from './OzelReportEditor'
 import CustomerPickerModal, { customerDisplayLabel, type CustomerOption } from './CustomerPickerModal'
+import BulkPdfDownloadModal from './BulkPdfDownloadModal'
 import {
   SPK_ACTIVE_STATUSES,
   SPK_DONE_STATUSES,
@@ -58,6 +59,7 @@ export default function OzelValuationView() {
 
   const [sortKey, setSortKey] = useState<'property' | 'customer' | 'unit' | 'request' | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+  const [showBulkDownload, setShowBulkDownload] = useState(false)
 
   const toggleSort = (key: 'property' | 'customer' | 'unit' | 'request') => {
     if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
@@ -131,6 +133,8 @@ export default function OzelValuationView() {
     })
     return rows
   }, [filtered, sortKey, sortDir])
+
+  const bulkRequestIds = useMemo(() => sortedFiltered.map((r) => r.id), [sortedFiltered])
 
   const stats = useMemo(() => {
     const now = new Date()
@@ -290,7 +294,7 @@ export default function OzelValuationView() {
             <div className="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
               <Form.Control
                 type="search"
-                placeholder="Ara (taşınmaz, rapor no, müşteri...)"
+                placeholder="Ara (taşınmaz, müşteri, ada, parsel, rapor no...)"
                 size="sm"
                 style={{ maxWidth: 260 }}
                 value={searchInput}
@@ -328,9 +332,24 @@ export default function OzelValuationView() {
                 ))}
               </div>
             </div>
-            <Button variant="primary" size="sm" onClick={() => setEditorId('new')}>
-              + Yeni Değerleme Raporu
-            </Button>
+            <div className="d-flex flex-wrap gap-2">
+              <Button
+                variant="outline-success"
+                size="sm"
+                disabled={loading || bulkRequestIds.length === 0}
+                onClick={() => setShowBulkDownload(true)}
+              >
+                Toplu PDF İndir
+                {bulkRequestIds.length > 0 && (
+                  <span className="ms-1 badge bg-success-subtle text-success border border-success-subtle">
+                    {bulkRequestIds.length}
+                  </span>
+                )}
+              </Button>
+              <Button variant="primary" size="sm" onClick={() => setEditorId('new')}>
+                + Yeni Değerleme Raporu
+              </Button>
+            </div>
           </div>
         </Card.Body>
       </Card>
@@ -424,6 +443,16 @@ export default function OzelValuationView() {
         onHide={() => setShowCustomerPicker(false)}
         onSelect={onCustomerFilter}
         title="Müşteriye göre filtrele"
+      />
+
+      <BulkPdfDownloadModal
+        show={showBulkDownload}
+        onHide={() => setShowBulkDownload(false)}
+        onComplete={fetchList}
+        requestIds={bulkRequestIds}
+        searchQ={searchQ}
+        customerId={selectedCustomerId}
+        customerLabel={selectedCustomerLabel}
       />
     </>
   )

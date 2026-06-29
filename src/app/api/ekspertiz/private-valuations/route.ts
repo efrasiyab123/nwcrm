@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { buildPrivateValuationTextFilter } from '@/lib/private-valuation-query'
 import { isSpkValuationStatus } from '@/lib/spk-valuation-status'
 
 /** Liste: propertyId, status, paymentStatus, cashCariId, q, sort */
@@ -24,18 +25,8 @@ export async function GET(req: NextRequest) {
     if (paymentStatus) where.paymentStatus = paymentStatus
     if (cashCariId) where.cashCariId = cashCariId
     if (customerId) where.customerId = customerId
-    if (q) {
-      where.OR = [
-        { property: { title: { contains: q, mode: 'insensitive' } } },
-        { propertyLabel: { contains: q, mode: 'insensitive' } },
-        { cashCari: { name: { contains: q, mode: 'insensitive' } } },
-        { customer: { adSoyad: { contains: q, mode: 'insensitive' } } },
-        { customer: { firmaAdi: { contains: q, mode: 'insensitive' } } },
-        { region: { contains: q, mode: 'insensitive' } },
-        { notes: { contains: q, mode: 'insensitive' } },
-        { reportNo: { contains: q, mode: 'insensitive' } },
-      ]
-    }
+    const textFilter = buildPrivateValuationTextFilter(q)
+    if (textFilter) Object.assign(where, textFilter)
 
     type Order = { requestDate?: 'asc' | 'desc'; createdAt?: 'asc' | 'desc'; deadline?: 'asc' | 'desc' }
     let orderBy: Order[] = [{ requestDate: 'desc' }]
