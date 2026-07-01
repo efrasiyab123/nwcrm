@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, Col, Collapse, Dropdown, Form, ProgressBar, Row, Spinner } from 'react-bootstrap'
 import { toast } from 'react-toastify'
 import {
@@ -62,6 +62,36 @@ function ListEditor({ items, onChange, placeholder }: { items: string[]; onChang
   )
 }
 
+function computeDocumentReorder(
+  docs: EditorDocRow[],
+  documentId: string,
+  direction: 'up' | 'down'
+): { next: EditorDocRow[]; documentType: string; orderedIds: string[] } | null {
+  const doc = docs.find((d) => d.id === documentId)
+  if (!doc) return null
+  const siblings = docs
+    .filter((d) => d.documentType === doc.documentType)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id))
+  const idx = siblings.findIndex((d) => d.id === documentId)
+  const swapIdx = direction === 'up' ? idx - 1 : idx + 1
+  if (swapIdx < 0 || swapIdx >= siblings.length) return null
+
+  const reordered = [...siblings]
+  const [moved] = reordered.splice(idx, 1)
+  reordered.splice(swapIdx, 0, moved)
+  const orderMap = new Map(reordered.map((d, i) => [d.id, i]))
+  const next = docs.map((d) => {
+    if (d.documentType !== doc.documentType) return d
+    const nextOrder = orderMap.get(d.id)
+    return nextOrder !== undefined ? { ...d, sortOrder: nextOrder } : d
+  })
+  return {
+    next,
+    documentType: doc.documentType,
+    orderedIds: reordered.map((d) => d.id),
+  }
+}
+
 export default function OzelReportEditor({ reportId, users, onBack, onSaved, onDeleted }: Props) {
   const [loading, setLoading] = useState(!!reportId)
   const [saving, setSaving] = useState(false)
@@ -72,6 +102,8 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
   const [activeSection, setActiveSection] = useState<ReportSectionId>('summary')
   const [reportData, setReportData] = useState<SpkValuationReportData>(createEmptyReportData())
   const [documents, setDocuments] = useState<DocRow[]>([])
+  const documentsRef = useRef(documents)
+  documentsRef.current = documents
   const [meta, setMeta] = useState({
     customerId: '',
     requestedByType: 'CUSTOMER' as const,
@@ -514,45 +546,31 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
   }, [])
 
   const moveDocument = useCallback(async (documentId: string, direction: 'up' | 'down') => {
-    let patchList: { id: string; sortOrder: number }[] = []
+    if (!reportId) {
+      toast.error('Sırayı kaydetmek için önce raporu kaydedin')
+      return
+    }
 
-    setDocuments((prev) => {
-      const doc = prev.find((d) => d.id === documentId)
-      if (!doc) return prev
-      const siblings = prev
-        .filter((d) => d.documentType === doc.documentType)
-        .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id))
-      const idx = siblings.findIndex((d) => d.id === documentId)
-      const swapIdx = direction === 'up' ? idx - 1 : idx + 1
-      if (swapIdx < 0 || swapIdx >= siblings.length) return prev
+    const result = computeDocumentReorder(documentsRef.current, documentId, direction)
+    if (!result) return
 
-      const reordered = [...siblings]
-      const [moved] = reordered.splice(idx, 1)
-      reordered.splice(swapIdx, 0, moved)
-      const orderMap = new Map(reordered.map((d, i) => [d.id, i]))
-      patchList = reordered.map((d, i) => ({ id: d.id, sortOrder: i }))
+    setDocuments(result.next)
 
-      return prev.map((d) => {
-        if (d.documentType !== doc.documentType) return d
-        const nextOrder = orderMap.get(d.id)
-        return nextOrder !== undefined ? { ...d, sortOrder: nextOrder } : d
-      })
-    })
-
-    if (!patchList.length) return
     try {
-      await Promise.all(
-        patchList.map(({ id, sortOrder }) =>
-          fetch(`/api/ekspertiz/private-valuations/documents/${id}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sortOrder }),
-          })
-        )
-      )
+      const res = await fetch(`/api/ekspertiz/private-valuations/${reportId}/documents/reorder`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          documentType: result.documentType,
+          orderedIds: result.orderedIds,
+        }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok) throw new Error(data.error || 'Sıra kaydedilemedi')
+      documentsRef.current = result.next
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Sıra değiştirilemedi')
-      if (reportId) loadDocs(reportId)
+      toast.error(e instanceof Error ? e.message : 'Sıra kaydedilemedi')
+      loadDocs(reportId)
     }
   }, [reportId])
 
