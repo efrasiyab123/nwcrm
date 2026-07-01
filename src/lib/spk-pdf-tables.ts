@@ -415,7 +415,6 @@ export function drawCoverPage(
   }
 
   const coverInfoRows = [
-    ...(propertyTitle ? [{ label: 'TAŞINMAZ TANIMI', value: propertyTitle }] : []),
     { label: 'DEĞERLEMEYİ TALEP EDEN', value: data.summary.requestedBy || data.summary.customerName },
     { label: 'MÜŞTERİ ADI', value: data.summary.customerName },
     { label: 'TAPU SAHİBİ', value: meta.tapuOwnerName || '—' },
@@ -427,7 +426,6 @@ export function drawCoverPage(
       label: 'GAYRİMENKULÜN AÇIK ADRESİ',
       value: data.summary.address.full || `${data.summary.address.city} / ${data.summary.address.district}`,
     },
-    { label: 'KONUM', value: data.locationLabel || '—' },
   ]
   drawSectionBar(doc, 'RAPOR BİLGİLERİ', estimateKeyValueTableHeight(doc, coverInfoRows))
   drawKeyValueTable(doc, coverInfoRows, { allowPageBreak: false })
