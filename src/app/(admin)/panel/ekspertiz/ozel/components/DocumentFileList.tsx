@@ -49,7 +49,7 @@ const DocRow = memo(function DocRow({ doc: d, index, total, onDelete, onMove, on
   const canReorder = REORDERABLE.has(type)
 
   return (
-    <div className="border rounded p-2 d-flex flex-wrap align-items-center gap-2 bg-white">
+    <div className="border rounded p-2 d-flex flex-wrap align-items-center gap-2 bg-body-secondary">
       {isImage(d.mimeType) ? (
         <img
           src={docThumbUrl(d.id)}
@@ -63,14 +63,14 @@ const DocRow = memo(function DocRow({ doc: d, index, total, onDelete, onMove, on
         />
       ) : (
         <div
-          className="rounded border bg-light d-flex align-items-center justify-content-center text-muted small flex-shrink-0"
+          className="rounded border bg-body-tertiary d-flex align-items-center justify-content-center text-muted small flex-shrink-0"
           style={{ width: 72, height: 72 }}
         >
           PDF
         </div>
       )}
       <div className="flex-grow-1" style={{ minWidth: 140 }}>
-        <div className="small fw-medium text-truncate">{d.originalFileName}</div>
+        <div className="small fw-medium text-truncate text-body">{d.originalFileName}</div>
         <div className="text-muted small">{(d.fileSize / 1024).toFixed(1)} KB</div>
         {emsalMeta?.emsalIndex != null && <div className="text-muted small">Emsal {emsalMeta.emsalIndex + 1}</div>}
         {(type === 'PHOTO' || type === 'EMSAL_PHOTO') && (
@@ -163,13 +163,12 @@ function DocumentFileListInner({ documents, onDelete, onMove, onCaptionBlur }: P
       {entries.map(([type, docs]) => {
         const label = DOC_LABEL[type] ?? type
         const isOpen = openTypes[type] !== false
-        const isPhotoList = type === 'PHOTO' && docs.length > 4
 
         return (
           <div key={type} className="border rounded overflow-hidden">
             <button
               type="button"
-              className="w-100 btn btn-light btn-sm text-start d-flex justify-content-between align-items-center rounded-0 border-0 fw-semibold"
+              className="w-100 btn btn-sm text-start d-flex justify-content-between align-items-center rounded-0 border-0 border-bottom fw-semibold bg-body-secondary text-body"
               onClick={() => toggleType(type)}
             >
               <span>
@@ -178,10 +177,7 @@ function DocumentFileListInner({ documents, onDelete, onMove, onCaptionBlur }: P
               <span className="text-muted small">{isOpen ? '▲' : '▼'}</span>
             </button>
             <Collapse in={isOpen}>
-              <div
-                className="p-2 d-flex flex-column gap-2 bg-light-subtle"
-                style={isPhotoList ? { maxHeight: 420, overflowY: 'auto', overscrollBehavior: 'contain' } : undefined}
-              >
+              <div className="p-2 d-flex flex-column gap-2 bg-body">
                 {docs.map((d, index) => (
                   <DocRow
                     key={d.id}
@@ -231,7 +227,7 @@ export function EmsalPhotoPreviewGrid({
           if (!rowPhotos.length) return null
           return (
             <div className="col-md-6" key={i}>
-              <div className="border rounded p-2">
+              <div className="border rounded p-2 bg-body-secondary">
                 <div className="small fw-semibold mb-2">Emsal {i + 1}</div>
                 <div className="d-flex flex-wrap gap-2">
                   {rowPhotos.map((p) => (
