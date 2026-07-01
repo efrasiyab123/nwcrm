@@ -18,7 +18,13 @@ import {
 } from '@/lib/spk-valuation-report'
 
 import CustomerPickerModal, { customerDisplayLabel, type CustomerOption } from './CustomerPickerModal'
-import { SPK_STATUS_LABELS, confirmDeleteReport } from './ozel-valuation-helpers'
+import {
+  SPK_STATUS_LABELS,
+  SPK_WORKFLOW_STATUSES,
+  confirmDeleteReport,
+  normalizeWorkflowStatus,
+} from './ozel-valuation-helpers'
+import type { SpkWorkflowStatus } from '@/lib/spk-valuation-status'
 import { TrMoneyInput } from './TrMoneyInput'
 import { DocumentFileList, EmsalPhotoPreviewGrid, type EditorDocRow } from './DocumentFileList'
 import type { SpkComparableRow } from '@/lib/spk-valuation-report'
@@ -392,17 +398,15 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
 
   const restoreReport = async () => {
     if (!reportId) return
-    const hasPdf = documents.some((d) => d.documentType === 'PDF_REPORT')
-    const status = hasPdf ? 'REPORT_READY' : 'DRAFT'
     try {
       const res = await fetch(`/api/ekspertiz/private-valuations/${reportId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status: 'DRAFT' }),
       })
       const d = await res.json()
       if (d.error) throw new Error(d.error)
-      setMeta((m) => ({ ...m, status }))
+      setMeta((m) => ({ ...m, status: 'DRAFT' }))
       toast.success('Rapor arşivden çıkarıldı.')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Geri yükleme hatası')
@@ -517,6 +521,25 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
     }
   }
 
+  const changeStatus = async (status: SpkWorkflowStatus) => {
+    if (!reportId) {
+      setMeta((m) => ({ ...m, status }))
+      return
+    }
+    try {
+      const res = await fetch(`/api/ekspertiz/private-valuations/${reportId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      })
+      const d = await res.json()
+      if (d.error) throw new Error(d.error)
+      setMeta((m) => ({ ...m, status }))
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Durum güncellenemedi')
+    }
+  }
+
   const goPrevSection = () => {
     if (!hasPrevSection) return
     setActiveSection(REPORT_SECTIONS[activeSectionIndex - 1].id)
@@ -537,8 +560,23 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
             <div>
               <Button variant="link" className="p-0 text-decoration-none mb-1" onClick={onBack}>← Listeye dön</Button>
               <h5 className="mb-0">{reportId ? 'SPK Değerleme Raporu Düzenle' : 'Yeni Değerleme Raporu'}</h5>
-              <div className="d-flex align-items-center gap-2 mt-1">
-                <Badge bg="secondary">{STATUS_LABELS[meta.status] ?? meta.status}</Badge>
+              <div className="d-flex align-items-center gap-2 mt-1 flex-wrap">
+                {meta.status === 'ARCHIVED' ? (
+                  <Badge bg="dark">{STATUS_LABELS[meta.status]}</Badge>
+                ) : (
+                  <Form.Select
+                    size="sm"
+                    style={{ width: 'auto', minWidth: 140 }}
+                    value={normalizeWorkflowStatus(meta.status)}
+                    onChange={(e) => changeStatus(e.target.value as SpkWorkflowStatus)}
+                  >
+                    {SPK_WORKFLOW_STATUSES.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </Form.Select>
+                )}
                 {meta.unitLabel && <Badge bg="info">Birim: {meta.unitLabel}</Badge>}
                 <span className="small text-muted">Tamamlanma %{completion}</span>
               </div>

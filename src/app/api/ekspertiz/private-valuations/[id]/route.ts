@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-import { isSpkValuationStatus } from '@/lib/spk-valuation-status'
+import { isSpkValuationStatus, isSpkWorkflowStatus } from '@/lib/spk-valuation-status'
 import { unlink } from 'fs/promises'
 import { resolvePrivateValuationFilePath } from '@/lib/private-valuation-uploads'
 
@@ -65,7 +65,7 @@ export async function PATCH(
       const v = body[key]
       if (v === undefined) continue
       if (key === 'requestDate' || key === 'deadline' || key === 'deliveredAt' || key === 'reportDate' || key === 'scheduledDate' || key === 'inspectionDate') data[key] = v ? new Date(String(v)) : null
-      else if (key === 'status' && isSpkValuationStatus(String(v))) data[key] = v
+      else if (key === 'status' && (isSpkValuationStatus(String(v)) || isSpkWorkflowStatus(String(v)))) data[key] = v
       else if (['checklistTapu', 'checklistFotograf', 'checklistKonum', 'checklistEmsal', 'vatIncluded', 'invoiceRequired'].includes(key)) data[key] = !!v
       else if (key === 'emsalList' || key === 'reportData') data[key] = v
       else if (['avgUnitPrice', 'suggestedSaleMin', 'suggestedSaleMax', 'valuationAmount', 'serviceFee', 'vatRate', 'totalFee'].includes(key)) data[key] = v != null ? Number(v) : null

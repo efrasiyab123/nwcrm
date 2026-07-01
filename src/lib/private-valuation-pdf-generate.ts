@@ -87,13 +87,6 @@ export async function generateAndStorePrivateValuationPdf(requestId: string): Pr
     },
   })
 
-  if (req_.status === 'DRAFT' || req_.status === 'IN_PROGRESS') {
-    await prisma.privateValuationRequest.update({
-      where: { id: requestId },
-      data: { status: 'REPORT_READY' },
-    })
-  }
-
   return {
     requestId,
     buffer,

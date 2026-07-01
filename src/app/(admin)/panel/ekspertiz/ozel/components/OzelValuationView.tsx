@@ -11,8 +11,12 @@ import {
   SPK_ACTIVE_STATUSES,
   SPK_DONE_STATUSES,
   SPK_STATUS_LABELS,
+  SPK_WORKFLOW_STATUSES,
   confirmDeleteReport,
+  normalizeWorkflowStatus,
+  workflowStatusBadgeBg,
 } from './ozel-valuation-helpers'
+import type { SpkWorkflowStatus } from '@/lib/spk-valuation-status'
 
 type Row = {
   id: string
@@ -38,11 +42,7 @@ function propertyTitle(r: Row): string {
 }
 
 function statusBadgeBg(status: string): string {
-  if (status === 'ARCHIVED') return 'dark'
-  if (SPK_DONE_STATUSES.includes(status as (typeof SPK_DONE_STATUSES)[number])) return 'success'
-  if (status === 'DRAFT') return 'secondary'
-  if (status === 'CANCELLED') return 'danger'
-  return 'warning'
+  return workflowStatusBadgeBg(status)
 }
 
 export default function OzelValuationView() {
@@ -237,8 +237,27 @@ export default function OzelValuationView() {
     }
   }
 
-  const restoreReport = async (id: string, hasDocument: boolean) => {
-    const status = hasDocument ? 'REPORT_READY' : 'DRAFT'
+  const restoreReport = async (id: string) => {
+    setActionId(id)
+    try {
+      const res = await fetch(`/api/ekspertiz/private-valuations/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'DRAFT' }),
+      })
+      const d = await res.json()
+      if (d.error) throw new Error(d.error)
+      toast.success('Rapor arşivden çıkarıldı.')
+      setTab('all')
+      fetchList()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Geri yükleme hatası')
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  const updateStatus = async (id: string, status: SpkWorkflowStatus) => {
     setActionId(id)
     try {
       const res = await fetch(`/api/ekspertiz/private-valuations/${id}`, {
@@ -248,11 +267,10 @@ export default function OzelValuationView() {
       })
       const d = await res.json()
       if (d.error) throw new Error(d.error)
-      toast.success('Rapor arşivden çıkarıldı.')
-      setTab('all')
-      fetchList()
+      setList((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)))
+      toast.success('Durum güncellendi.')
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Geri yükleme hatası')
+      toast.error(e instanceof Error ? e.message : 'Durum güncellenemedi')
     } finally {
       setActionId(null)
     }
@@ -445,8 +463,24 @@ export default function OzelValuationView() {
                         </td>
                         <td>{customerDisplayLabel(r.customer)}</td>
                         <td>{r.unitLabel || (r.parentRequest ? `↳ ${r.parentRequest.unitLabel || 'Kopya'}` : '—')}</td>
-                        <td>
-                          <Badge bg={statusBadgeBg(r.status)}>{SPK_STATUS_LABELS[r.status] ?? r.status}</Badge>
+                        <td style={{ minWidth: 130 }}>
+                          {isArchived ? (
+                            <Badge bg={statusBadgeBg(r.status)}>{SPK_STATUS_LABELS[r.status] ?? r.status}</Badge>
+                          ) : (
+                            <Form.Select
+                              size="sm"
+                              value={normalizeWorkflowStatus(r.status)}
+                              disabled={busy}
+                              onChange={(e) => updateStatus(r.id, e.target.value as SpkWorkflowStatus)}
+                              aria-label="Durum"
+                            >
+                              {SPK_WORKFLOW_STATUSES.map((s) => (
+                                <option key={s.value} value={s.value}>
+                                  {s.label}
+                                </option>
+                              ))}
+                            </Form.Select>
+                          )}
                         </td>
                         <td>{new Date(r.requestDate).toLocaleDateString('tr-TR')}</td>
                         <td>{r.scheduledDate ? new Date(r.scheduledDate).toLocaleDateString('tr-TR') : '—'}</td>
@@ -469,7 +503,7 @@ export default function OzelValuationView() {
                               {!isArchived && <Dropdown.Item onClick={() => duplicateReport(r.id)}>Kopyala</Dropdown.Item>}
                               {!isArchived && <Dropdown.Item onClick={() => archiveReport(r.id)}>Arşive al</Dropdown.Item>}
                               {isArchived && (
-                                <Dropdown.Item onClick={() => restoreReport(r.id, r.hasDocument)}>Arşivden çıkar</Dropdown.Item>
+                                <Dropdown.Item onClick={() => restoreReport(r.id)}>Arşivden çıkar</Dropdown.Item>
                               )}
                               <Dropdown.Divider />
                               <Dropdown.Item className="text-danger" onClick={() => deleteReport(r)}>
