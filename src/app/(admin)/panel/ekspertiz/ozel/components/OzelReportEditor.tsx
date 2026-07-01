@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Badge, Button, Card, Col, Dropdown, Form, ProgressBar, Row, Spinner } from 'react-bootstrap'
+import { Badge, Button, Card, Col, Collapse, Dropdown, Form, ProgressBar, Row, Spinner } from 'react-bootstrap'
 import { toast } from 'react-toastify'
 import {
   REPORT_SECTIONS,
@@ -87,6 +87,27 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
     deadline: '',
     priority: 'normal',
   })
+  const [showMoreUploads, setShowMoreUploads] = useState(false)
+
+  const attachmentDocuments = useMemo(
+    () => documents.filter((d) => d.documentType !== 'PDF_REPORT'),
+    [documents]
+  )
+
+  const uploadDocTypes = useMemo(
+    () => DOCUMENT_TYPES.filter((d) => !['PDF_REPORT', 'EMSAL_PHOTO'].includes(d.value)),
+    []
+  )
+
+  const primaryUploadTypes = useMemo(
+    () => uploadDocTypes.filter((d) => ['PHOTO', 'COVER_PHOTO', 'INSPECTION_SELFIE'].includes(d.value)),
+    [uploadDocTypes]
+  )
+
+  const secondaryUploadTypes = useMemo(
+    () => uploadDocTypes.filter((d) => !['PHOTO', 'COVER_PHOTO', 'INSPECTION_SELFIE'].includes(d.value)),
+    [uploadDocTypes]
+  )
 
   const completion = useMemo(() => calcReportCompletion(reportData), [reportData])
   const activeSectionIndex = REPORT_SECTIONS.findIndex((s) => s.id === activeSection)
@@ -459,12 +480,12 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
       return
     }
     for (let i = 0; i < files.length; i += 1) {
-      await uploadFile(files[i], documentType, undefined, true)
+      await uploadFile(files[i], documentType, { silent: true })
     }
     toast.success(`${files.length} dosya yüklendi.`)
   }
 
-  const saveDocumentCaption = async (documentId: string, caption: string) => {
+  const saveDocumentCaption = useCallback(async (documentId: string, caption: string) => {
     try {
       const res = await fetch(`/api/ekspertiz/private-valuations/documents/${documentId}`, {
         method: 'PATCH',
@@ -477,49 +498,63 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Açıklama kaydedilemedi')
     }
-  }
+  }, [])
 
-  const deleteDocument = async (documentId: string) => {
+  const deleteDocument = useCallback(async (documentId: string) => {
     if (!window.confirm('Bu dosyayı silmek istediğinize emin misiniz?')) return
     try {
       const res = await fetch(`/api/ekspertiz/private-valuations/documents/${documentId}`, { method: 'DELETE' })
       const d = await res.json()
       if (d.error) throw new Error(d.error)
       toast.success('Dosya silindi.')
-      if (reportId) loadDocs(reportId)
+      setDocuments((prev) => prev.filter((doc) => doc.id !== documentId))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Silme hatası')
     }
-  }
+  }, [])
 
-  const moveDocument = async (documentId: string, direction: 'up' | 'down') => {
-    const doc = documents.find((d) => d.id === documentId)
-    if (!doc || !reportId) return
-    const siblings = documents
-      .filter((d) => d.documentType === doc.documentType)
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-    const idx = siblings.findIndex((d) => d.id === documentId)
-    const swapIdx = direction === 'up' ? idx - 1 : idx + 1
-    if (swapIdx < 0 || swapIdx >= siblings.length) return
-    const other = siblings[swapIdx]
+  const moveDocument = useCallback(async (documentId: string, direction: 'up' | 'down') => {
+    let patchList: { id: string; sortOrder: number }[] = []
+
+    setDocuments((prev) => {
+      const doc = prev.find((d) => d.id === documentId)
+      if (!doc) return prev
+      const siblings = prev
+        .filter((d) => d.documentType === doc.documentType)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id))
+      const idx = siblings.findIndex((d) => d.id === documentId)
+      const swapIdx = direction === 'up' ? idx - 1 : idx + 1
+      if (swapIdx < 0 || swapIdx >= siblings.length) return prev
+
+      const reordered = [...siblings]
+      const [moved] = reordered.splice(idx, 1)
+      reordered.splice(swapIdx, 0, moved)
+      const orderMap = new Map(reordered.map((d, i) => [d.id, i]))
+      patchList = reordered.map((d, i) => ({ id: d.id, sortOrder: i }))
+
+      return prev.map((d) => {
+        if (d.documentType !== doc.documentType) return d
+        const nextOrder = orderMap.get(d.id)
+        return nextOrder !== undefined ? { ...d, sortOrder: nextOrder } : d
+      })
+    })
+
+    if (!patchList.length) return
     try {
-      await Promise.all([
-        fetch(`/api/ekspertiz/private-valuations/documents/${documentId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sortOrder: other.sortOrder }),
-        }),
-        fetch(`/api/ekspertiz/private-valuations/documents/${other.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sortOrder: doc.sortOrder }),
-        }),
-      ])
-      loadDocs(reportId)
+      await Promise.all(
+        patchList.map(({ id, sortOrder }) =>
+          fetch(`/api/ekspertiz/private-valuations/documents/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sortOrder }),
+          })
+        )
+      )
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Sıra değiştirilemedi')
+      if (reportId) loadDocs(reportId)
     }
-  }
+  }, [reportId])
 
   const changeStatus = async (status: SpkWorkflowStatus) => {
     if (!reportId) {
@@ -624,7 +659,10 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
 
       <Row className="g-3">
         <Col lg={3}>
-          <Card className="sticky-top" style={{ top: 80, zIndex: 10 }}>
+          <Card
+            className="position-sticky align-self-start"
+            style={{ top: 88, zIndex: 5, maxHeight: 'calc(100vh - 100px)', overflowY: 'auto' }}
+          >
             <Card.Header className="bg-transparent fw-semibold border-bottom">Rapor Bölümleri</Card.Header>
             <div className="p-2 d-flex flex-column gap-1">
               {REPORT_SECTIONS.map((s) => (
@@ -994,34 +1032,74 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
               {activeSection === 'attachments' && (
                 <>
                   <Row className="g-2 mb-3">
-                    {DOCUMENT_TYPES.filter((d) => !['PDF_REPORT', 'EMSAL_PHOTO'].includes(d.value)).map((dt) => (
+                    {primaryUploadTypes.map((dt) => (
                       <Col md={6} key={dt.value}>
                         <Form.Label>{dt.label}</Form.Label>
-                        <Form.Control type="file" multiple={dt.value === 'PHOTO'} accept={dt.accept} capture={dt.value === 'INSPECTION_SELFIE' ? 'user' : undefined} onChange={async (e) => {
-                          const input = e.target as HTMLInputElement
-                          const files = Array.from(input.files || [])
-                          if (!files.length) return
-                          try { await uploadFiles(files, dt.value) } catch (err) { toast.error(err instanceof Error ? err.message : 'Yükleme hatası') }
-                          input.value = ''
-                        }} />
+                        <Form.Control
+                          type="file"
+                          multiple={dt.value === 'PHOTO'}
+                          accept={dt.accept}
+                          capture={dt.value === 'INSPECTION_SELFIE' ? 'user' : undefined}
+                          onChange={async (e) => {
+                            const input = e.target as HTMLInputElement
+                            const files = Array.from(input.files || [])
+                            if (!files.length) return
+                            try {
+                              await uploadFiles(files, dt.value)
+                            } catch (err) {
+                              toast.error(err instanceof Error ? err.message : 'Yükleme hatası')
+                            }
+                            input.value = ''
+                          }}
+                        />
                         {dt.value === 'PHOTO' && (
                           <Form.Text className="text-muted">
-                            Birden fazla fotoğraf yükleyebilirsiniz. Sıralamayı aşağıdaki listeden değiştirin.
+                            Birden fazla fotoğraf seçebilirsiniz. Sıralamayı listeden ↑↓ ile değiştirin.
                           </Form.Text>
                         )}
                         {dt.value === 'INSPECTION_SELFIE' && (
-                          <Form.Text className="text-muted">
-                            Yerinde inceleme ispatı için selfie yükleyin. Mobilde kamera doğrudan açılır.
-                          </Form.Text>
-                        )}
-                        {dt.value === 'SIGNATURE_STAMP' && (
-                          <Form.Text className="text-muted">İmza ve kaşe görselleri PDF&apos;in en son sayfasında yer alır.</Form.Text>
+                          <Form.Text className="text-muted">Yerinde inceleme selfie kanıtı.</Form.Text>
                         )}
                       </Col>
                     ))}
                   </Row>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="px-0 mb-2 text-decoration-none"
+                    onClick={() => setShowMoreUploads((v) => !v)}
+                  >
+                    {showMoreUploads ? '▲ Diğer belge türlerini gizle' : '▼ Tapu, imar, imza ve diğer belgeler…'}
+                  </Button>
+                  <Collapse in={showMoreUploads}>
+                    <Row className="g-2 mb-3">
+                      {secondaryUploadTypes.map((dt) => (
+                        <Col md={6} key={dt.value}>
+                          <Form.Label>{dt.label}</Form.Label>
+                          <Form.Control
+                            type="file"
+                            accept={dt.accept}
+                            onChange={async (e) => {
+                              const input = e.target as HTMLInputElement
+                              const files = Array.from(input.files || [])
+                              if (!files.length) return
+                              try {
+                                await uploadFiles(files, dt.value)
+                              } catch (err) {
+                                toast.error(err instanceof Error ? err.message : 'Yükleme hatası')
+                              }
+                              input.value = ''
+                            }}
+                          />
+                          {dt.value === 'SIGNATURE_STAMP' && (
+                            <Form.Text className="text-muted">İmza ve kaşe PDF son sayfada yer alır.</Form.Text>
+                          )}
+                        </Col>
+                      ))}
+                    </Row>
+                  </Collapse>
                   <DocumentFileList
-                    documents={documents.filter((d) => d.documentType !== 'PDF_REPORT')}
+                    documents={attachmentDocuments}
                     onDelete={deleteDocument}
                     onMove={moveDocument}
                     onCaptionBlur={saveDocumentCaption}

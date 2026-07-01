@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Alert, Button, Modal, Spinner, Table } from 'react-bootstrap'
 import { toast } from 'react-toastify'
 import { adaParselLabel, formatTryAmount, type ValuationSummaryRow } from '@/lib/private-valuation-summary-format'
+import { docThumbUrl } from './DocumentFileList'
 
 type Props = {
   show: boolean
@@ -101,7 +102,7 @@ export default function OzelValuationSummaryModal({ show, onHide, selectedIds, c
                     <td>
                       {r.coverPhotoDocumentId ? (
                         <img
-                          src={`/api/ekspertiz/private-valuations/documents/${r.coverPhotoDocumentId}/download`}
+                          src={docThumbUrl(r.coverPhotoDocumentId)}
                           alt=""
                           style={{ width: 72, height: 52, objectFit: 'cover', borderRadius: 4, border: '1px solid #dee2e6' }}
                         />
