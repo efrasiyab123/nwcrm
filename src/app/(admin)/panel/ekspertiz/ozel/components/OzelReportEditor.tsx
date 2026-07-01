@@ -819,7 +819,7 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                   />
                   <Row className="g-2">
                     <Col md={6}>
-                      <Form.Label>Kullanıma Hazır / İnşası Bitmiş Aynı Cins Boş Gayrimenkul Oranı</Form.Label>
+                      <Form.Label>Aynı Cins Boş Gayrimenkul Oranı</Form.Label>
                       <Form.Control value={reportData.locationEnvironment.readinessRate} onChange={(e) => setR({ locationEnvironment: { ...reportData.locationEnvironment, readinessRate: e.target.value } })} />
                     </Col>
                     <Col md={6}>

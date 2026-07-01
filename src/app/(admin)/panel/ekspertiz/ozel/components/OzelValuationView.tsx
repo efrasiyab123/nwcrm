@@ -6,6 +6,7 @@ import { toast } from 'react-toastify'
 import OzelReportEditor from './OzelReportEditor'
 import CustomerPickerModal, { customerDisplayLabel, type CustomerOption } from './CustomerPickerModal'
 import BulkPdfDownloadModal from './BulkPdfDownloadModal'
+import OzelValuationSummaryModal from './OzelValuationSummaryModal'
 import {
   SPK_ACTIVE_STATUSES,
   SPK_DONE_STATUSES,
@@ -60,6 +61,8 @@ export default function OzelValuationView() {
   const [sortKey, setSortKey] = useState<'property' | 'customer' | 'unit' | 'request' | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [showBulkDownload, setShowBulkDownload] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [showSummary, setShowSummary] = useState(false)
 
   const toggleSort = (key: 'property' | 'customer' | 'unit' | 'request') => {
     if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
@@ -135,6 +138,35 @@ export default function OzelValuationView() {
   }, [filtered, sortKey, sortDir])
 
   const bulkRequestIds = useMemo(() => sortedFiltered.map((r) => r.id), [sortedFiltered])
+
+  const selectedIdList = useMemo(() => sortedFiltered.filter((r) => selectedIds.has(r.id)).map((r) => r.id), [sortedFiltered, selectedIds])
+
+  const allVisibleSelected = sortedFiltered.length > 0 && sortedFiltered.every((r) => selectedIds.has(r.id))
+
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev)
+        sortedFiltered.forEach((r) => next.delete(r.id))
+        return next
+      })
+    } else {
+      setSelectedIds((prev) => {
+        const next = new Set(prev)
+        sortedFiltered.forEach((r) => next.add(r.id))
+        return next
+      })
+    }
+  }
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   const stats = useMemo(() => {
     const now = new Date()
@@ -334,6 +366,17 @@ export default function OzelValuationView() {
             </div>
             <div className="d-flex flex-wrap gap-2">
               <Button
+                variant="outline-info"
+                size="sm"
+                disabled={selectedIdList.length === 0}
+                onClick={() => setShowSummary(true)}
+              >
+                Özet
+                {selectedIdList.length > 0 && (
+                  <span className="ms-1 badge bg-info-subtle text-info border border-info-subtle">{selectedIdList.length}</span>
+                )}
+              </Button>
+              <Button
                 variant="outline-success"
                 size="sm"
                 disabled={loading || bulkRequestIds.length === 0}
@@ -362,6 +405,14 @@ export default function OzelValuationView() {
               <Table hover size="sm" className="mb-0 align-middle">
                 <thead>
                   <tr>
+                    <th style={{ width: 36 }}>
+                      <Form.Check
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAll}
+                        aria-label="Tümünü seç"
+                      />
+                    </th>
                     <th role="button" style={{ cursor: 'pointer' }} onClick={() => toggleSort('property')}>Taşınmaz{sortIndicator('property')}</th>
                     <th role="button" style={{ cursor: 'pointer' }} onClick={() => toggleSort('customer')}>Müşteri{sortIndicator('customer')}</th>
                     <th role="button" style={{ cursor: 'pointer' }} onClick={() => toggleSort('unit')}>Birim{sortIndicator('unit')}</th>
@@ -378,6 +429,14 @@ export default function OzelValuationView() {
                     const isArchived = r.status === 'ARCHIVED'
                     return (
                       <tr key={r.id}>
+                        <td>
+                          <Form.Check
+                            type="checkbox"
+                            checked={selectedIds.has(r.id)}
+                            onChange={() => toggleSelect(r.id)}
+                            aria-label={`${propertyTitle(r)} seç`}
+                          />
+                        </td>
                         <td>
                           <div className="fw-medium">{propertyTitle(r)}</div>
                           <div className="text-muted" style={{ fontSize: 11 }}>
@@ -453,6 +512,13 @@ export default function OzelValuationView() {
         searchQ={searchQ}
         customerId={selectedCustomerId}
         customerLabel={selectedCustomerLabel}
+      />
+
+      <OzelValuationSummaryModal
+        show={showSummary}
+        onHide={() => setShowSummary(false)}
+        selectedIds={selectedIdList}
+        customerLabel={selectedCustomerId ? selectedCustomerLabel : undefined}
       />
     </>
   )

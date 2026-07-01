@@ -358,6 +358,7 @@ export function drawPageHeaders(
 export function drawCoverPage(
   doc: PDFKit.PDFDocument,
   data: {
+    propertyTitle: string
     propertyNatureLabel: string
     locationLabel: string
     summary: {
@@ -404,8 +405,17 @@ export function drawCoverPage(
     .lineWidth(2)
     .stroke()
 
-  doc.y = 215
+  const propertyTitle = data.propertyTitle?.trim()
+  if (propertyTitle) {
+    doc.font(FONT_BOLD).fontSize(12).fillColor(BRAND.navy)
+    doc.text(propertyTitle, MARGIN_L, 212, { width: CONTENT_W, align: 'center' })
+    doc.y = 236
+  } else {
+    doc.y = 215
+  }
+
   const coverInfoRows = [
+    ...(propertyTitle ? [{ label: 'TAŞINMAZ TANIMI', value: propertyTitle }] : []),
     { label: 'DEĞERLEMEYİ TALEP EDEN', value: data.summary.requestedBy || data.summary.customerName },
     { label: 'MÜŞTERİ ADI', value: data.summary.customerName },
     { label: 'TAPU SAHİBİ', value: meta.tapuOwnerName || '—' },

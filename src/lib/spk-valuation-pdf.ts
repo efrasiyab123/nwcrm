@@ -239,6 +239,7 @@ export async function generateSpkValuationPdf(
     drawCoverPage(
       doc,
       {
+        propertyTitle: data.property.title || meta.propertyTitle,
         propertyNatureLabel: data.cover.propertyNatureLabel,
         locationLabel: data.cover.locationLabel,
         summary: data.summary,
@@ -388,7 +389,7 @@ export async function generateSpkValuationPdf(
     drawSectionBar(doc, '5. GAYRİMENKULÜN KONUMU, ULAŞIMI VE ÇEVRESEL ÖZELLİKLERİ')
     drawParagraph(doc, data.locationEnvironment.description)
     drawKeyValueTable(doc, [
-      { label: 'KULLANIMA HAZIR / İNŞASI BİTMİŞ ORAN', value: data.locationEnvironment.readinessRate },
+      { label: 'AYNI CİNS BOŞ GAYRİMENKUL ORANI', value: data.locationEnvironment.readinessRate },
       { label: 'YAPILAŞMA VE YENİLEME HIZI', value: data.locationEnvironment.renewalSpeed },
       { label: 'ARZ TALEP', value: data.locationEnvironment.supplyDemand },
       { label: 'BÖLGE GENELİNDE SATIŞ HIZI', value: data.locationEnvironment.regionalSalesSpeed },
