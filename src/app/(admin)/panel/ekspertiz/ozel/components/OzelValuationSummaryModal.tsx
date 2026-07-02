@@ -1,9 +1,17 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Alert, Button, Modal, Spinner, Table } from 'react-bootstrap'
+import { useEffect, useMemo, useState } from 'react'
+import { Alert, Button, Col, Form, Modal, Row, Spinner, Table } from 'react-bootstrap'
 import { toast } from 'react-toastify'
-import { adaParselLabel, formatTryAmount, type ValuationSummaryRow } from '@/lib/private-valuation-summary-format'
+import {
+  adaParselLabel,
+  calcValuationSummaryTotals,
+  formatTryAmount,
+  sortValuationSummaryRows,
+  VALUATION_SUMMARY_SORT_OPTIONS,
+  type ValuationSummaryRow,
+  type ValuationSummarySort,
+} from '@/lib/private-valuation-summary-format'
 import { docThumbUrl } from './DocumentFileList'
 
 type Props = {
@@ -17,6 +25,8 @@ export default function OzelValuationSummaryModal({ show, onHide, selectedIds, c
   const [rows, setRows] = useState<ValuationSummaryRow[]>([])
   const [loading, setLoading] = useState(false)
   const [downloading, setDownloading] = useState(false)
+  const [sortBy, setSortBy] = useState<ValuationSummarySort>('market_desc')
+  const [showUrgent, setShowUrgent] = useState(false)
 
   useEffect(() => {
     if (!show || selectedIds.length === 0) return
@@ -35,6 +45,13 @@ export default function OzelValuationSummaryModal({ show, onHide, selectedIds, c
       .finally(() => setLoading(false))
   }, [show, selectedIds])
 
+  const displayRows = useMemo(
+    () => sortValuationSummaryRows(rows, sortBy, selectedIds),
+    [rows, sortBy, selectedIds]
+  )
+
+  const totals = useMemo(() => calcValuationSummaryTotals(displayRows), [displayRows])
+
   const downloadPdf = async () => {
     if (selectedIds.length === 0) return
     setDownloading(true)
@@ -42,7 +59,12 @@ export default function OzelValuationSummaryModal({ show, onHide, selectedIds, c
       const res = await fetch('/api/ekspertiz/private-valuations/summary-pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: selectedIds, customerLabel: customerLabel || undefined }),
+        body: JSON.stringify({
+          ids: selectedIds,
+          customerLabel: customerLabel || undefined,
+          sortBy,
+          showUrgent,
+        }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
@@ -78,13 +100,38 @@ export default function OzelValuationSummaryModal({ show, onHide, selectedIds, c
           </Alert>
         )}
 
+        {!loading && rows.length > 0 && (
+          <Row className="g-2 mb-3 align-items-end">
+            <Col md={7}>
+              <Form.Label className="small mb-1">Sıralama</Form.Label>
+              <Form.Select size="sm" value={sortBy} onChange={(e) => setSortBy(e.target.value as ValuationSummarySort)}>
+                {VALUATION_SUMMARY_SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </Form.Select>
+            </Col>
+            <Col md={5}>
+              <Form.Check
+                type="switch"
+                id="summary-show-urgent"
+                className="mb-0"
+                label="Acil satış fiyatlarını göster"
+                checked={showUrgent}
+                onChange={(e) => setShowUrgent(e.target.checked)}
+              />
+            </Col>
+          </Row>
+        )}
+
         {loading && (
           <div className="text-center py-4">
             <Spinner animation="border" size="sm" /> <span className="text-muted ms-2">Özet hazırlanıyor…</span>
           </div>
         )}
 
-        {!loading && rows.length > 0 && (
+        {!loading && displayRows.length > 0 && (
           <div className="table-responsive">
             <Table hover size="sm" className="mb-0 align-middle">
               <thead className="table-light">
@@ -93,11 +140,11 @@ export default function OzelValuationSummaryModal({ show, onHide, selectedIds, c
                   <th>Taşınmaz</th>
                   <th>Ada / Parsel</th>
                   <th className="text-end">Piyasa Değeri</th>
-                  <th className="text-end">Acil Satış</th>
+                  {showUrgent && <th className="text-end">Acil Satış</th>}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {displayRows.map((r) => (
                   <tr key={r.id}>
                     <td>
                       {r.coverPhotoDocumentId ? (
@@ -121,10 +168,27 @@ export default function OzelValuationSummaryModal({ show, onHide, selectedIds, c
                     </td>
                     <td>{adaParselLabel(r.blockNo, r.parcelNo)}</td>
                     <td className="text-end fw-semibold text-primary">{formatTryAmount(r.marketTotal)}</td>
-                    <td className="text-end fw-semibold text-warning">{formatTryAmount(r.urgentTotal)}</td>
+                    {showUrgent && (
+                      <td className="text-end fw-semibold text-warning">{formatTryAmount(r.urgentTotal)}</td>
+                    )}
                   </tr>
                 ))}
               </tbody>
+              <tfoot className="table-light">
+                <tr>
+                  <td colSpan={3} className="text-end fw-bold border-top border-2">
+                    Toplam ({displayRows.length} taşınmaz)
+                  </td>
+                  <td className="text-end fw-bold text-primary border-top border-2">
+                    {formatTryAmount(totals.marketTotal)}
+                  </td>
+                  {showUrgent && (
+                    <td className="text-end fw-bold text-warning border-top border-2">
+                      {formatTryAmount(totals.urgentTotal)}
+                    </td>
+                  )}
+                </tr>
+              </tfoot>
             </Table>
           </div>
         )}

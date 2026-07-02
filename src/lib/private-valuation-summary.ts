@@ -3,7 +3,15 @@ import { mergeReportData } from '@/lib/spk-valuation-report'
 import type { ValuationSummaryRow } from '@/lib/private-valuation-summary-format'
 
 export type { ValuationSummaryRow } from '@/lib/private-valuation-summary-format'
-export { formatTryAmount, adaParselLabel } from '@/lib/private-valuation-summary-format'
+export {
+  formatTryAmount,
+  adaParselLabel,
+  sortValuationSummaryRows,
+  calcValuationSummaryTotals,
+  VALUATION_SUMMARY_SORT_OPTIONS,
+  type ValuationSummarySort,
+  type ValuationSummaryTotals,
+} from '@/lib/private-valuation-summary-format'
 
 export async function buildValuationSummaryRows(requestIds: string[]): Promise<ValuationSummaryRow[]> {
   if (requestIds.length === 0) return []
