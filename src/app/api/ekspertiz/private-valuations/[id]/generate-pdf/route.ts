@@ -15,6 +15,7 @@ export async function POST(
     return NextResponse.json({
       id: generated.documentId,
       versionNumber: generated.versionNumber,
+      originalFileName: generated.originalFileName,
       downloadUrl: `/api/ekspertiz/private-valuations/documents/${generated.documentId}/download`,
     })
   } catch (error) {

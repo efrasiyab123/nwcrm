@@ -384,11 +384,32 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
       }
       toast.info('PDF hazırlanıyor, lütfen bekleyin…', { autoClose: 4000 })
       const res = await fetch(`/api/ekspertiz/private-valuations/${id}/generate-pdf`, { method: 'POST' })
-      const d = await res.json()
-      if (d.error) throw new Error(d.error)
-      toast.success(`PDF oluşturuldu (v${d.versionNumber}).`)
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok || d.error) throw new Error(d.error || 'PDF oluşturulamadı')
+
+      const downloadUrl = `${d.downloadUrl}?attachment=1`
+      const dlRes = await fetch(downloadUrl)
+      if (!dlRes.ok) {
+        const err = await dlRes.json().catch(() => ({}))
+        throw new Error(err.error || 'PDF dosyası indirilemedi')
+      }
+      const contentType = dlRes.headers.get('Content-Type') || ''
+      if (!contentType.includes('pdf') && !contentType.includes('octet-stream')) {
+        throw new Error('Sunucu geçerli bir PDF döndürmedi')
+      }
+      const blob = await dlRes.blob()
+      if (blob.size < 128) throw new Error('PDF dosyası boş veya bozuk')
+
+      const filename = d.originalFileName || 'degerleme-raporu.pdf'
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      a.click()
+      URL.revokeObjectURL(url)
+
+      toast.success(`PDF indirildi (v${d.versionNumber}).`)
       loadDocs(id)
-      window.open(d.downloadUrl, '_blank', 'noopener,noreferrer')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'PDF hatası')
     } finally {

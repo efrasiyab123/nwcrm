@@ -19,6 +19,7 @@ export async function GET(
   try {
     const { documentId } = await params
     const thumb = req.nextUrl.searchParams.get('thumb') === '1'
+    const asAttachment = req.nextUrl.searchParams.get('attachment') === '1'
     const doc = await prisma.privateValuationDocument.findUnique({ where: { id: documentId } })
     if (!doc) return NextResponse.json({ error: 'Belge bulunamadı' }, { status: 404 })
     const absolutePath = resolvePrivateValuationFilePath(doc.filePath)
@@ -42,10 +43,13 @@ export async function GET(
 
     const buffer = await readFile(absolutePath)
     const filename = doc.originalFileName || doc.fileName
+    const disposition = asAttachment
+      ? `attachment; filename="${encodeURIComponent(filename)}"`
+      : `inline; filename="${encodeURIComponent(filename)}"`
     return new NextResponse(buffer, {
       headers: {
         'Content-Type': doc.mimeType || 'application/pdf',
-        'Content-Disposition': `inline; filename="${encodeURIComponent(filename)}"`,
+        'Content-Disposition': disposition,
         'Content-Length': String(buffer.length),
         'Cache-Control': thumb ? 'private, max-age=3600' : 'private, max-age=300',
       },
