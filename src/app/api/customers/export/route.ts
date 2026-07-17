@@ -1,0 +1,74 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/db'
+import { buildCustomerListWhere } from '@/lib/customer-list-where'
+import { customersToCsv, customersToVcf } from '@/lib/customer-export'
+
+export const dynamic = 'force-dynamic'
+export const maxDuration = 120
+
+const EXPORT_SELECT = {
+  adSoyad: true,
+  firmaAdi: true,
+  tip: true,
+  durum: true,
+  telefon: true,
+  telefon2: true,
+  email: true,
+  ulke: true,
+  sehir: true,
+  ilce: true,
+  mahalle: true,
+  adres: true,
+  kaynak: true,
+  createdAt: true,
+} as const
+
+/** Aktif filtrelerle müşteri dışa aktar (csv | vcf). Talepler dahil değil. */
+export async function GET(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url)
+    const format = (searchParams.get('format') || 'csv').toLowerCase()
+    if (format !== 'csv' && format !== 'vcf') {
+      return NextResponse.json({ error: 'format=csv veya format=vcf olmalı' }, { status: 400 })
+    }
+
+    const params: Record<string, string | undefined> = {}
+    searchParams.forEach((value, key) => {
+      if (key === 'format' || key === 'page' || key === 'pageSize') return
+      params[key] = value
+    })
+
+    const where = buildCustomerListWhere(params)
+    const rows = await prisma.customer.findMany({
+      where,
+      select: EXPORT_SELECT,
+      orderBy: { adSoyad: 'asc' },
+    })
+
+    const stamp = new Date().toISOString().slice(0, 10)
+    const count = rows.length
+
+    if (format === 'vcf') {
+      const body = customersToVcf(rows)
+      return new NextResponse(body, {
+        headers: {
+          'Content-Type': 'text/vcard; charset=utf-8',
+          'Content-Disposition': `attachment; filename="musteriler-rehber-${count}-${stamp}.vcf"`,
+          'Cache-Control': 'no-store',
+        },
+      })
+    }
+
+    const body = customersToCsv(rows)
+    return new NextResponse(body, {
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="musteriler-${count}-${stamp}.csv"`,
+        'Cache-Control': 'no-store',
+      },
+    })
+  } catch (error) {
+    console.error('Customer export error:', error)
+    return NextResponse.json({ error: 'Dışa aktarma başarısız' }, { status: 500 })
+  }
+}

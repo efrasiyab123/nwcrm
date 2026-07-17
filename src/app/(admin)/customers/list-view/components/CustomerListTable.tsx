@@ -129,6 +129,15 @@ export default function CustomerListTable({
   const router = useRouter()
   const searchParams = useSearchParams()
   const printHref = `/customers/list-view/print?${searchParams.toString()}`
+  const exportQuery = useMemo(() => {
+    const next = new URLSearchParams(searchParams.toString())
+    next.delete('page')
+    next.delete('pageSize')
+    return next.toString()
+  }, [searchParams])
+  const csvExportHref = `/api/customers/export?format=csv${exportQuery ? `&${exportQuery}` : ''}`
+  const vcfExportHref = `/api/customers/export?format=vcf${exportQuery ? `&${exportQuery}` : ''}`
+  const [exporting, setExporting] = useState<'csv' | 'vcf' | null>(null)
   const [detailCustomer, setDetailCustomer] = useState<CustomerRow | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [quickSearch, setQuickSearch] = useState('')
@@ -296,6 +305,37 @@ export default function CustomerListTable({
     }
   }
 
+  const downloadExport = async (format: 'csv' | 'vcf') => {
+    if (totalCount === 0) {
+      alert('Dışa aktarılacak müşteri yok.')
+      return
+    }
+    setExporting(format)
+    try {
+      const href = format === 'csv' ? csvExportHref : vcfExportHref
+      const res = await fetch(href)
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(err.error || 'Dışa aktarma başarısız')
+      }
+      const blob = await res.blob()
+      const disposition = res.headers.get('Content-Disposition') || ''
+      const match = disposition.match(/filename="([^"]+)"/)
+      const fallback = format === 'csv' ? 'musteriler.csv' : 'musteriler-rehber.vcf'
+      const filename = match ? decodeURIComponent(match[1]) : fallback
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Dışa aktarma hatası')
+    } finally {
+      setExporting(null)
+    }
+  }
+
   return (
     <>
       <PageTitle subName="Müşteriler" title="Müşteri Listesi" />
@@ -332,6 +372,26 @@ export default function CustomerListTable({
                 </div>
                 <Button variant="primary" size="sm" as={Link} href="/customers/add">
                   Yeni Müşteri
+                </Button>
+                <Button
+                  variant="outline-success"
+                  size="sm"
+                  disabled={exporting !== null || totalCount === 0}
+                  onClick={() => downloadExport('csv')}
+                  title="Excel uyumlu tablo (isim, telefon, şirket… — talepler yok)"
+                >
+                  <IconifyIcon icon="solar:export-bold" className="me-1" />
+                  {exporting === 'csv' ? 'Hazırlanıyor…' : 'Excel / CSV'}
+                </Button>
+                <Button
+                  variant="outline-info"
+                  size="sm"
+                  disabled={exporting !== null || totalCount === 0}
+                  onClick={() => downloadExport('vcf')}
+                  title="Telefon rehberi (VCF) — isim, telefon, şirket"
+                >
+                  <IconifyIcon icon="solar:smartphone-2-bold" className="me-1" />
+                  {exporting === 'vcf' ? 'Hazırlanıyor…' : 'Rehber (VCF)'}
                 </Button>
                 <Button
                   variant="outline-primary"
