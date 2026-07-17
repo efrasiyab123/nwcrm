@@ -135,9 +135,9 @@ export default function CustomerListTable({
     next.delete('pageSize')
     return next.toString()
   }, [searchParams])
-  const csvExportHref = `/api/customers/export?format=csv${exportQuery ? `&${exportQuery}` : ''}`
+  const xlsxExportHref = `/api/customers/export?format=xlsx${exportQuery ? `&${exportQuery}` : ''}`
   const vcfExportHref = `/api/customers/export?format=vcf${exportQuery ? `&${exportQuery}` : ''}`
-  const [exporting, setExporting] = useState<'csv' | 'vcf' | null>(null)
+  const [exporting, setExporting] = useState<'xlsx' | 'vcf' | null>(null)
   const [detailCustomer, setDetailCustomer] = useState<CustomerRow | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [quickSearch, setQuickSearch] = useState('')
@@ -305,14 +305,14 @@ export default function CustomerListTable({
     }
   }
 
-  const downloadExport = async (format: 'csv' | 'vcf') => {
+  const downloadExport = async (format: 'xlsx' | 'vcf') => {
     if (totalCount === 0) {
       alert('Dışa aktarılacak müşteri yok.')
       return
     }
     setExporting(format)
     try {
-      const href = format === 'csv' ? csvExportHref : vcfExportHref
+      const href = format === 'xlsx' ? xlsxExportHref : vcfExportHref
       const res = await fetch(href)
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string }
@@ -321,7 +321,7 @@ export default function CustomerListTable({
       const blob = await res.blob()
       const disposition = res.headers.get('Content-Disposition') || ''
       const match = disposition.match(/filename="([^"]+)"/)
-      const fallback = format === 'csv' ? 'musteriler.csv' : 'musteriler-rehber.vcf'
+      const fallback = format === 'xlsx' ? 'musteriler.xlsx' : 'musteriler-rehber.vcf'
       const filename = match ? decodeURIComponent(match[1]) : fallback
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -377,11 +377,11 @@ export default function CustomerListTable({
                   variant="outline-success"
                   size="sm"
                   disabled={exporting !== null || totalCount === 0}
-                  onClick={() => downloadExport('csv')}
-                  title="Excel uyumlu tablo (isim, telefon, şirket… — talepler yok)"
+                  onClick={() => downloadExport('xlsx')}
+                  title="Excel tablosu (.xlsx) — isim, telefon, şirket… (talepler yok)"
                 >
                   <IconifyIcon icon="solar:export-bold" className="me-1" />
-                  {exporting === 'csv' ? 'Hazırlanıyor…' : 'Excel / CSV'}
+                  {exporting === 'xlsx' ? 'Hazırlanıyor…' : 'Excel'}
                 </Button>
                 <Button
                   variant="outline-info"

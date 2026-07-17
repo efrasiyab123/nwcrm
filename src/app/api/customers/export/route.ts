@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { buildCustomerListWhere } from '@/lib/customer-list-where'
-import { customersToCsv, customersToVcf } from '@/lib/customer-export'
+import { customersToVcf, customersToXlsx } from '@/lib/customer-export'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -23,13 +23,20 @@ const EXPORT_SELECT = {
   createdAt: true,
 } as const
 
-/** Aktif filtrelerle müşteri dışa aktar (csv | vcf). Talepler dahil değil. */
+function normalizeFormat(raw: string | null): 'xlsx' | 'vcf' | null {
+  const format = (raw || 'xlsx').toLowerCase()
+  if (format === 'xlsx' || format === 'xls' || format === 'excel' || format === 'csv') return 'xlsx'
+  if (format === 'vcf') return 'vcf'
+  return null
+}
+
+/** Aktif filtrelerle müşteri dışa aktar (xlsx | vcf). Talepler dahil değil. */
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
-    const format = (searchParams.get('format') || 'csv').toLowerCase()
-    if (format !== 'csv' && format !== 'vcf') {
-      return NextResponse.json({ error: 'format=csv veya format=vcf olmalı' }, { status: 400 })
+    const format = normalizeFormat(searchParams.get('format'))
+    if (!format) {
+      return NextResponse.json({ error: 'format=xlsx veya format=vcf olmalı' }, { status: 400 })
     }
 
     const params: Record<string, string | undefined> = {}
@@ -59,11 +66,11 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    const body = customersToCsv(rows)
-    return new NextResponse(body, {
+    const buffer = customersToXlsx(rows)
+    return new NextResponse(new Uint8Array(buffer), {
       headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="musteriler-${count}-${stamp}.csv"`,
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="musteriler-${count}-${stamp}.xlsx"`,
         'Cache-Control': 'no-store',
       },
     })
