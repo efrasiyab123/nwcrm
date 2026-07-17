@@ -32,6 +32,8 @@ export default function CustomerListFilters() {
         if (v == null || v === '') next.delete(k)
         else next.set(k, v)
       })
+      // Filtre değişince ilk sayfaya dön
+      next.delete('page')
       startTransition(() => {
         router.push(`/customers/list-view?${next.toString()}`, { scroll: false })
       })

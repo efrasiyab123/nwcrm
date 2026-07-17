@@ -8,14 +8,33 @@ export const dynamic = 'force-dynamic'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
 
+const DEFAULT_PAGE_SIZE = 50
+const MAX_PAGE_SIZE = 200
+
+function parsePositiveInt(value: string | string[] | undefined, fallback: number): number {
+  const raw = Array.isArray(value) ? value[0] : value
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 1) return fallback
+  return Math.floor(n)
+}
+
 const CustomersListPage = async ({ searchParams }: { searchParams: SearchParams }) => {
   const params = await searchParams
   const where = buildWhere(params ?? {})
 
+  const pageSize = Math.min(parsePositiveInt(params?.pageSize, DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE)
+  const requestedPage = parsePositiveInt(params?.page, 1)
+
+  const totalCount = await prisma.customer.count({ where })
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
+  const page = Math.min(requestedPage, totalPages)
+  const skip = (page - 1) * pageSize
+
   const customerData = await prisma.customer.findMany({
     where,
     orderBy: { createdAt: 'desc' },
-    take: 500,
+    skip,
+    take: pageSize,
   })
 
   const serialized = customerData.map((c) => ({
@@ -29,7 +48,15 @@ const CustomersListPage = async ({ searchParams }: { searchParams: SearchParams 
       <Suspense fallback={<div className="placeholder-glow"><div className="placeholder col-12 rounded" style={{ height: 120 }} /></div>}>
         <CustomerListFilters />
       </Suspense>
-      <CustomerListTable customerData={serialized} />
+      <CustomerListTable
+        customerData={serialized}
+        pagination={{
+          page,
+          pageSize,
+          totalCount,
+          totalPages,
+        }}
+      />
     </>
   )
 }

@@ -85,7 +85,47 @@ function taleplerOzet(talepler: unknown): string {
   return parts.join(' | ')
 }
 
-export default function CustomerListTable({ customerData }: { customerData: CustomerRow[] }) {
+type PaginationInfo = {
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
+
+function buildPageHref(searchParams: URLSearchParams, page: number): string {
+  const next = new URLSearchParams(searchParams.toString())
+  if (page <= 1) next.delete('page')
+  else next.set('page', String(page))
+  const qs = next.toString()
+  return qs ? `/customers/list-view?${qs}` : '/customers/list-view'
+}
+
+/** Sayfa numarası penceresi: 1 … 4 5 [6] 7 8 … 80 */
+function visiblePageNumbers(current: number, total: number): (number | 'ellipsis')[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
+
+  const pages = new Set<number>()
+  pages.add(1)
+  pages.add(total)
+  for (let p = current - 2; p <= current + 2; p++) {
+    if (p >= 1 && p <= total) pages.add(p)
+  }
+  const sorted = [...pages].sort((a, b) => a - b)
+  const result: (number | 'ellipsis')[] = []
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) result.push('ellipsis')
+    result.push(sorted[i])
+  }
+  return result
+}
+
+export default function CustomerListTable({
+  customerData,
+  pagination,
+}: {
+  customerData: CustomerRow[]
+  pagination: PaginationInfo
+}) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const printHref = `/customers/list-view/print?${searchParams.toString()}`
@@ -109,6 +149,11 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
     duplicateDetails: string[]
     errors: string[]
   } | null>(null)
+
+  const { page, pageSize, totalCount, totalPages } = pagination
+  const rangeStart = totalCount === 0 ? 0 : (page - 1) * pageSize + 1
+  const rangeEnd = Math.min(page * pageSize, totalCount)
+  const pageItems = visiblePageNumbers(page, totalPages)
 
   const filteredCustomerData = useMemo(() => {
     const query = quickSearch.trim().toLocaleLowerCase('tr-TR')
@@ -260,7 +305,13 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
             <CardHeader className="d-flex justify-content-between align-items-center border-bottom">
               <div>
                 <CardTitle as="h4">Tüm Müşteriler</CardTitle>
-                <div className="small text-muted mt-1">{filteredCustomerData.length} kayıt gösteriliyor</div>
+                <div className="small text-muted mt-1">
+                  {quickSearch.trim()
+                    ? `${filteredCustomerData.length} sonuç (bu sayfada)`
+                    : totalCount === 0
+                      ? '0 kayıt'
+                      : `${rangeStart}–${rangeEnd} / ${totalCount.toLocaleString('tr-TR')} kayıt · Sayfa ${page}/${totalPages}`}
+                </div>
               </div>
               <div className="d-flex gap-2 align-items-center flex-wrap justify-content-end">
                 <div style={{ minWidth: 280, maxWidth: 360, width: '100%' }}>
@@ -396,18 +447,47 @@ export default function CustomerListTable({ customerData }: { customerData: Cust
                 </table>
               </div>
             </CardBody>
-            {filteredCustomerData.length > 0 && (
-              <CardFooter>
+            {totalCount > 0 && (
+              <CardFooter className="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                <div className="small text-muted">
+                  Sayfa başına {pageSize} kayıt
+                </div>
                 <nav aria-label="Sayfa">
-                  <ul className="pagination justify-content-end mb-0">
-                    <li className="page-item disabled">
-                      <span className="page-link">Önceki</span>
+                  <ul className="pagination justify-content-end mb-0 flex-wrap">
+                    <li className={`page-item ${page <= 1 ? 'disabled' : ''}`}>
+                      {page <= 1 ? (
+                        <span className="page-link">Önceki</span>
+                      ) : (
+                        <Link className="page-link" href={buildPageHref(searchParams, page - 1)} scroll={false}>
+                          Önceki
+                        </Link>
+                      )}
                     </li>
-                    <li className="page-item active">
-                      <span className="page-link">1</span>
-                    </li>
-                    <li className="page-item">
-                      <span className="page-link">Sonraki</span>
+                    {pageItems.map((item, idx) =>
+                      item === 'ellipsis' ? (
+                        <li key={`e-${idx}`} className="page-item disabled">
+                          <span className="page-link">…</span>
+                        </li>
+                      ) : (
+                        <li key={item} className={`page-item ${item === page ? 'active' : ''}`}>
+                          {item === page ? (
+                            <span className="page-link">{item}</span>
+                          ) : (
+                            <Link className="page-link" href={buildPageHref(searchParams, item)} scroll={false}>
+                              {item}
+                            </Link>
+                          )}
+                        </li>
+                      )
+                    )}
+                    <li className={`page-item ${page >= totalPages ? 'disabled' : ''}`}>
+                      {page >= totalPages ? (
+                        <span className="page-link">Sonraki</span>
+                      ) : (
+                        <Link className="page-link" href={buildPageHref(searchParams, page + 1)} scroll={false}>
+                          Sonraki
+                        </Link>
+                      )}
                     </li>
                   </ul>
                 </nav>
