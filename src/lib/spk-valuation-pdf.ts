@@ -38,6 +38,7 @@ export type PdfAttachmentInput = {
   filePath: string
   mimeType: string
   sortOrder: number
+  fileData?: Buffer | Uint8Array | null
 }
 
 type PreparedAttachment = PdfAttachmentInput & {
@@ -138,7 +139,7 @@ async function prepareAttachments(attachments: PdfAttachmentInput[]): Promise<Pr
     while (index < sorted.length) {
       const i = index++
       const a = sorted[i]
-      const image = await prepareImageForPdf(a.filePath, a.mimeType, a.documentType)
+      const image = await prepareImageForPdf(a.filePath, a.mimeType, a.documentType, a.fileData)
       const dims = image ? await getImageDimensions(image) : { width: 1100, height: 800 }
       results[i] = {
         ...a,

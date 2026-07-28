@@ -45,11 +45,11 @@ async function loadCoverThumb(documentId: string | null): Promise<Buffer | null>
   if (!documentId) return null
   const doc = await prisma.privateValuationDocument.findUnique({
     where: { id: documentId },
-    select: { filePath: true, mimeType: true },
+    select: { filePath: true, mimeType: true, fileData: true },
   })
   if (!doc) return null
   try {
-    return await prepareImageForPdf(doc.filePath, doc.mimeType, 'COVER_PHOTO')
+    return await prepareImageForPdf(doc.filePath, doc.mimeType, 'COVER_PHOTO', doc.fileData)
   } catch {
     return null
   }

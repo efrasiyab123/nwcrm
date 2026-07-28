@@ -358,6 +358,7 @@ model PrivateValuationDocument {
   fileName         String
   originalFileName String
   filePath         String
+  fileData         Bytes? // dosya içeriği (DB); disk fallback için filePath kalır
   fileSize         Int
   mimeType         String                  @default("application/pdf")
   documentType     String                  @default("PDF_REPORT") // PDF_REPORT, PHOTO, TAKBIS, IMAR, TAPU, SATELLITE, OTHER

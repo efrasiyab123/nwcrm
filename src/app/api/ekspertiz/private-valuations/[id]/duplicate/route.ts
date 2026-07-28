@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-import { copyFile, mkdir } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import {
-  PRIVATE_VALUATION_UPLOAD_DIR,
-  resolvePrivateValuationFilePath,
-  toStoredRelativePath,
+  readPrivateValuationDocumentBytes,
+  toDbStoredPath,
 } from '@/lib/private-valuation-uploads'
 
 function cloneReportData(raw: unknown): unknown {
@@ -93,29 +91,22 @@ export async function POST(
 
     let documentsCopied = 0
     if (copyDocuments && source.documents.length) {
-      await mkdir(PRIVATE_VALUATION_UPLOAD_DIR, { recursive: true })
       for (const doc of source.documents) {
-        const srcPath = resolvePrivateValuationFilePath(doc.filePath)
-        if (!srcPath) {
+        const bytes = await readPrivateValuationDocumentBytes(doc)
+        if (!bytes) {
           console.warn('Belge kaynağı bulunamadı:', doc.id, doc.filePath)
           continue
         }
         const ext = path.extname(doc.fileName) || path.extname(doc.originalFileName) || ''
         const storedName = `PV_${clone.id.slice(-8)}_${doc.documentType}_${Date.now()}_${randomUUID().slice(0, 6)}${ext}`
-        const destPath = path.join(PRIVATE_VALUATION_UPLOAD_DIR, storedName)
-        try {
-          await copyFile(srcPath, destPath)
-        } catch (err) {
-          console.warn('Belge kopyalanamadı:', doc.id, err)
-          continue
-        }
         await prisma.privateValuationDocument.create({
           data: {
             requestId: clone.id,
             fileName: storedName,
             originalFileName: doc.originalFileName,
-            filePath: toStoredRelativePath(destPath),
-            fileSize: doc.fileSize,
+            filePath: toDbStoredPath(storedName),
+            fileData: bytes,
+            fileSize: bytes.length,
             mimeType: doc.mimeType,
             documentType: doc.documentType,
             caption: doc.caption,

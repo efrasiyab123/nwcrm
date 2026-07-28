@@ -1,15 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-import { writeFile, mkdir } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { DOCUMENT_TYPES, type DocumentType } from '@/lib/spk-valuation-report'
 import { buildEmsalPhotoCaption } from '@/lib/emsal-document'
-import {
-  PRIVATE_VALUATION_UPLOAD_DIR,
-  resolvePrivateValuationFilePath,
-  toStoredRelativePath,
-} from '@/lib/private-valuation-uploads'
+import { toDbStoredPath } from '@/lib/private-valuation-uploads'
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024
 
@@ -19,6 +14,8 @@ const ALLOWED_MIMES = new Set([
   'image/png',
   'image/webp',
 ])
+
+const DOCUMENT_LIST_OMIT = { fileData: true } as const
 
 function isValidDocType(v: string): v is DocumentType {
   return DOCUMENT_TYPES.some((d) => d.value === v)
@@ -36,6 +33,7 @@ export async function GET(
     if (!req_) return NextResponse.json({ error: 'Talep bulunamadı' }, { status: 404 })
     const docs = await prisma.privateValuationDocument.findMany({
       where: { requestId: id, ...(docType ? { documentType: docType } : {}) },
+      omit: DOCUMENT_LIST_OMIT,
       orderBy: [{ documentType: 'asc' }, { sortOrder: 'asc' }, { versionNumber: 'desc' }],
     })
     return NextResponse.json(docs)
@@ -45,7 +43,7 @@ export async function GET(
   }
 }
 
-/** PDF / fotoğraf / belge yükle */
+/** PDF / fotoğraf / belge yükle — içerik DB'ye yazılır */
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -74,12 +72,9 @@ export async function POST(
     }
     if (file.size > MAX_FILE_SIZE) return NextResponse.json({ error: 'Dosya en fazla 20MB olabilir' }, { status: 400 })
 
-    await mkdir(PRIVATE_VALUATION_UPLOAD_DIR, { recursive: true })
     const ext = path.extname(file.name) || (file.type === 'application/pdf' ? '.pdf' : '.jpg')
     const storedName = `PV_${id.slice(-8)}_${documentType}_${Date.now()}_${randomUUID().slice(0, 6)}${ext}`
-    const filePath = path.join(PRIVATE_VALUATION_UPLOAD_DIR, storedName)
-    const bytes = await file.arrayBuffer()
-    await writeFile(filePath, Buffer.from(bytes))
+    const bytes = Buffer.from(await file.arrayBuffer())
 
     const versioned = documentType === 'PDF_REPORT'
     let versionNumber = 1
@@ -105,14 +100,14 @@ export async function POST(
       sortOrder = (last?.sortOrder ?? 0) + 1
     }
 
-    const relativePath = toStoredRelativePath(filePath)
     const doc = await prisma.privateValuationDocument.create({
       data: {
         requestId: id,
         fileName: storedName,
         originalFileName: file.name,
-        filePath: relativePath,
-        fileSize: file.size,
+        filePath: toDbStoredPath(storedName),
+        fileData: bytes,
+        fileSize: bytes.length,
         mimeType: file.type,
         documentType,
         caption,
@@ -120,6 +115,7 @@ export async function POST(
         versionNumber,
         isActiveVersion: true,
       },
+      omit: DOCUMENT_LIST_OMIT,
     })
     return NextResponse.json({
       id: doc.id,

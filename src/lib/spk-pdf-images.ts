@@ -54,22 +54,36 @@ export async function getImageDimensions(buffer: Buffer): Promise<{ width: numbe
   }
 }
 
-/** PDF için küçültülmüş JPEG buffer */
+function toBuffer(data: Buffer | Uint8Array): Buffer {
+  return Buffer.isBuffer(data) ? data : Buffer.from(data)
+}
+
+/** PDF için küçültülmüş JPEG buffer — önce fileData, yoksa disk */
 export async function prepareImageForPdf(
   filePath: string,
   mimeType: string,
-  documentType?: string
+  documentType?: string,
+  fileData?: Buffer | Uint8Array | null
 ): Promise<Buffer | null> {
+  const maxWidth = MAX_WIDTH[documentType ?? ''] ?? DEFAULT_MAX_WIDTH
+  const effectiveMime = inferImageMime(mimeType, filePath)
+  if (!effectiveMime) return null
+
+  if (fileData != null && fileData.length > 0) {
+    const raw = toBuffer(fileData)
+    try {
+      return await resizeForPdf(raw, maxWidth)
+    } catch (err) {
+      console.warn('[pdf] sharp(db buffer) failed, using raw bytes:', err)
+      return raw
+    }
+  }
+
   const abs = resolvePrivateValuationFilePath(filePath)
   if (!abs) {
     console.warn('[pdf] image file not found:', filePath)
     return null
   }
-
-  const effectiveMime = inferImageMime(mimeType, abs)
-  if (!effectiveMime) return null
-
-  const maxWidth = MAX_WIDTH[documentType ?? ''] ?? DEFAULT_MAX_WIDTH
 
   try {
     return await resizeForPdf(abs, maxWidth)

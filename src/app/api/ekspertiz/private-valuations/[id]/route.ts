@@ -18,7 +18,10 @@ export async function GET(
         cashCari: true,
         customer: true,
         assignedUser: { select: { id: true, firstName: true, lastName: true, email: true } },
-        documents: { orderBy: { versionNumber: 'desc' } },
+        documents: {
+          omit: { fileData: true },
+          orderBy: { versionNumber: 'desc' },
+        },
       },
     })
     if (!req_) return NextResponse.json({ error: 'Talep bulunamadı' }, { status: 404 })

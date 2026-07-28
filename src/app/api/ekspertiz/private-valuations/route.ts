@@ -43,7 +43,11 @@ export async function GET(req: NextRequest) {
         cashCari: { select: { id: true, name: true } },
         customer: { select: { id: true, adSoyad: true, firmaAdi: true } },
         assignedUser: { select: { id: true, firstName: true, lastName: true, email: true } },
-        documents: { where: { isActiveVersion: true, documentType: 'PDF_REPORT' }, take: 1 },
+        documents: {
+          where: { isActiveVersion: true, documentType: 'PDF_REPORT' },
+          take: 1,
+          omit: { fileData: true },
+        },
         parentRequest: { select: { id: true, unitLabel: true, reportNo: true } },
         _count: { select: { childRequests: true } },
       },

@@ -1,7 +1,6 @@
-import { readFile } from 'fs/promises'
 import { PDFDocument } from 'pdf-lib'
 import JSZip from 'jszip'
-import { resolvePrivateValuationFilePath } from '@/lib/private-valuation-uploads'
+import { readPrivateValuationDocumentBytes } from '@/lib/private-valuation-uploads'
 
 export type BulkPdfEntry = {
   requestId: string
@@ -31,6 +30,7 @@ export async function loadBulkPdfEntries(
     originalFileName: string | null
     fileName: string
     filePath: string
+    fileData?: Buffer | Uint8Array | null
     propertyLabel: string | null
     reportNo: string | null
     unitLabel: string | null
@@ -41,15 +41,8 @@ export async function loadBulkPdfEntries(
   const usedNames = new Map<string, number>()
 
   for (const doc of docs) {
-    const absolutePath = resolvePrivateValuationFilePath(doc.filePath)
-    if (!absolutePath) {
-      missing.push(doc.requestId)
-      continue
-    }
-    let buffer: Buffer
-    try {
-      buffer = await readFile(absolutePath)
-    } catch {
+    const buffer = await readPrivateValuationDocumentBytes(doc)
+    if (!buffer) {
       missing.push(doc.requestId)
       continue
     }

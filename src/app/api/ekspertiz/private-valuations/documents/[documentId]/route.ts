@@ -11,7 +11,10 @@ export async function PATCH(
   try {
     const { documentId } = await params
     const body = (await req.json().catch(() => ({}))) as { caption?: string; sortOrder?: number }
-    const existing = await prisma.privateValuationDocument.findUnique({ where: { id: documentId } })
+    const existing = await prisma.privateValuationDocument.findUnique({
+      where: { id: documentId },
+      omit: { fileData: true },
+    })
     if (!existing) return NextResponse.json({ error: 'Belge bulunamadı' }, { status: 404 })
 
     const data: { caption?: string | null; sortOrder?: number } = {}
@@ -25,6 +28,7 @@ export async function PATCH(
     const updated = await prisma.privateValuationDocument.update({
       where: { id: documentId },
       data,
+      omit: { fileData: true },
     })
 
     return NextResponse.json({
@@ -45,7 +49,10 @@ export async function DELETE(
 ) {
   try {
     const { documentId } = await params
-    const existing = await prisma.privateValuationDocument.findUnique({ where: { id: documentId } })
+    const existing = await prisma.privateValuationDocument.findUnique({
+      where: { id: documentId },
+      omit: { fileData: true },
+    })
     if (!existing) return NextResponse.json({ error: 'Belge bulunamadı' }, { status: 404 })
     if (existing.documentType === 'PDF_REPORT') {
       return NextResponse.json({ error: 'Rapor PDF kayıtları buradan silinemez' }, { status: 400 })

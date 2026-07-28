@@ -1,9 +1,7 @@
 import { randomUUID } from 'crypto'
-import { mkdir, writeFile } from 'fs/promises'
-import path from 'path'
 import { prisma } from '@/lib/db'
 import { ensurePdfkitAfmAssets } from '@/lib/pdfkit-afm'
-import { PRIVATE_VALUATION_UPLOAD_DIR, toStoredRelativePath } from '@/lib/private-valuation-uploads'
+import { toDbStoredPath } from '@/lib/private-valuation-uploads'
 import { mergeReportData } from '@/lib/spk-valuation-report'
 import { generateSpkValuationPdf } from '@/lib/spk-valuation-pdf'
 
@@ -15,7 +13,7 @@ export type GeneratedPrivateValuationPdf = {
   versionNumber: number
 }
 
-/** Form verilerinden SPK rapor PDF üret, kaydet ve buffer döndür */
+/** Form verilerinden SPK rapor PDF üret, DB'ye kaydet ve buffer döndür */
 export async function generateAndStorePrivateValuationPdf(requestId: string): Promise<GeneratedPrivateValuationPdf> {
   await ensurePdfkitAfmAssets()
 
@@ -30,6 +28,7 @@ export async function generateAndStorePrivateValuationPdf(requestId: string): Pr
           originalFileName: true,
           caption: true,
           filePath: true,
+          fileData: true,
           mimeType: true,
           sortOrder: true,
         },
@@ -53,10 +52,7 @@ export async function generateAndStorePrivateValuationPdf(requestId: string): Pr
     attachments: req_.documents,
   })
 
-  await mkdir(PRIVATE_VALUATION_UPLOAD_DIR, { recursive: true })
   const storedName = `PV_${requestId.slice(-8)}_GEN_${Date.now()}_${randomUUID().slice(0, 6)}.pdf`
-  const filePath = path.join(PRIVATE_VALUATION_UPLOAD_DIR, storedName)
-  await writeFile(filePath, buffer)
 
   const lastDoc = await prisma.privateValuationDocument.findFirst({
     where: { requestId, documentType: 'PDF_REPORT' },
@@ -69,7 +65,6 @@ export async function generateAndStorePrivateValuationPdf(requestId: string): Pr
     data: { isActiveVersion: false },
   })
 
-  const relativePath = toStoredRelativePath(filePath)
   const title = propertyTitle.replace(/[^a-z0-9ğüşıöçĞÜŞİÖÇ ]/gi, '').trim()
   const originalFileName = `${title || 'Rapor'} Değerleme Raporu.pdf`
 
@@ -78,7 +73,8 @@ export async function generateAndStorePrivateValuationPdf(requestId: string): Pr
       requestId,
       fileName: storedName,
       originalFileName,
-      filePath: relativePath,
+      filePath: toDbStoredPath(storedName),
+      fileData: buffer,
       fileSize: buffer.length,
       mimeType: 'application/pdf',
       documentType: 'PDF_REPORT',
