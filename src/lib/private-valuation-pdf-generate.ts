@@ -17,6 +17,7 @@ export type GeneratedPrivateValuationPdf = {
 export async function generateAndStorePrivateValuationPdf(requestId: string): Promise<GeneratedPrivateValuationPdf> {
   await ensurePdfkitAfmAssets()
 
+  // Metadata ayrı; BYTEA'lar tek sorguda toplanırsa query_timeout'a takılır
   const req_ = await prisma.privateValuationRequest.findUnique({
     where: { id: requestId },
     include: {
@@ -24,11 +25,11 @@ export async function generateAndStorePrivateValuationPdf(requestId: string): Pr
       documents: {
         where: { documentType: { not: 'PDF_REPORT' } },
         select: {
+          id: true,
           documentType: true,
           originalFileName: true,
           caption: true,
           filePath: true,
-          fileData: true,
           mimeType: true,
           sortOrder: true,
         },
@@ -37,6 +38,23 @@ export async function generateAndStorePrivateValuationPdf(requestId: string): Pr
     },
   })
   if (!req_) throw new Error('Rapor bulunamadı')
+
+  const attachments = []
+  for (const meta of req_.documents) {
+    const blob = await prisma.privateValuationDocument.findUnique({
+      where: { id: meta.id },
+      select: { fileData: true },
+    })
+    attachments.push({
+      documentType: meta.documentType,
+      originalFileName: meta.originalFileName,
+      caption: meta.caption,
+      filePath: meta.filePath,
+      mimeType: meta.mimeType,
+      sortOrder: meta.sortOrder,
+      fileData: blob?.fileData ?? null,
+    })
+  }
 
   const reportData = mergeReportData(req_.reportData)
   const reportDate =
@@ -49,7 +67,7 @@ export async function generateAndStorePrivateValuationPdf(requestId: string): Pr
     propertyTitle,
     reportNo: req_.reportNo,
     reportDate,
-    attachments: req_.documents,
+    attachments,
   })
 
   const storedName = `PV_${requestId.slice(-8)}_GEN_${Date.now()}_${randomUUID().slice(0, 6)}.pdf`

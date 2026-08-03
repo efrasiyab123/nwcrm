@@ -12,8 +12,9 @@ function createPrismaClient() {
     max: 10,
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 10000,
-    query_timeout: 10000,
-    statement_timeout: 10000,
+    // BYTEA (özel ekspertiz dosyaları / PDF) okuma-yazma 10s'yi aşabiliyor
+    query_timeout: 60000,
+    statement_timeout: 60000,
   })
   const adapter = new PrismaPg(pool)
   return new PrismaClient({ adapter })
