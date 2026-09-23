@@ -1,5 +1,5 @@
 import { Card, CardBody, Col } from 'react-bootstrap'
-import { resolveMediaUrl } from '@/lib/mediaRef'
+import { resolvePhotoPreview } from '@/lib/mediaRef'
 
 type PreviewProps = {
   title?: string
@@ -18,7 +18,7 @@ type PreviewProps = {
 }
 export default function PropertyAddCard(p: PreviewProps) {
   const photos = p.imageUrls || []
-  const cover = resolveMediaUrl(p.coverPhotoName || photos[0])
+  const cover = resolvePhotoPreview(p.coverPhotoName || photos[0])
   const labels: Record<string, string> = {
     Active: 'Aktif',
     Passive: 'Pasif',
@@ -36,7 +36,14 @@ export default function PropertyAddCard(p: PreviewProps) {
             <span className="badge bg-primary-subtle text-primary">Taslak</span>
           </div>
           {cover ? (
-            <img src={cover} alt={p.title || 'Mülk kapak fotoğrafı'} className="w-100 rounded-3 object-fit-cover" style={{ aspectRatio: '4/3' }} />
+            <img
+              loading="lazy"
+              decoding="async"
+              src={cover}
+              alt={p.title || 'Mülk kapak fotoğrafı'}
+              className="w-100 rounded-3 object-fit-cover"
+              style={{ aspectRatio: '4/3' }}
+            />
           ) : (
             <div
               className="preview-placeholder rounded-3 d-flex flex-column align-items-center justify-content-center text-center p-4"
@@ -48,7 +55,16 @@ export default function PropertyAddCard(p: PreviewProps) {
           {photos.length > 1 && (
             <div className="d-flex gap-2 mt-2 overflow-auto">
               {photos.slice(0, 5).map((src) => (
-                <img key={src} src={resolveMediaUrl(src) || ''} alt="Mülk fotoğrafı" width={44} height={44} className="rounded object-fit-cover" />
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  key={src}
+                  src={resolvePhotoPreview(src) || ''}
+                  alt="Mülk fotoğrafı"
+                  width={44}
+                  height={44}
+                  className="rounded object-fit-cover"
+                />
               ))}
               {photos.length > 5 && <span className="small align-self-center">+{photos.length - 5}</span>}
             </div>

@@ -6,10 +6,10 @@ import Image from 'next/image'
 import { Modal } from 'react-bootstrap'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import placeholder from '@/assets/images/properties/p-1.jpg'
-import { canonicalMediaKey, isManagedMediaUrl, resolveMediaUrl } from '@/lib/mediaRef'
+import { canonicalMediaKey, isManagedMediaUrl, resolvePhotoPreview } from '@/lib/mediaRef'
 
 function toSrc(url: string | null): string | null {
-  return resolveMediaUrl(url)
+  return resolvePhotoPreview(url, 1280)
 }
 
 type Props = {
@@ -24,12 +24,11 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
   const allUrls = orderedPropertyImages(images, { imageUrls: extraImageRefs }, mainimage)
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
-  const [imgError, setImgError] = useState<Record<number, boolean>>({})
-  const [cacheBuster] = useState<number>(() => Date.now())
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
 
   const displayUrls = allUrls.length ? allUrls : []
   const mainSrcRaw = displayUrls[0] ? toSrc(displayUrls[0]) : null
-  const mainSrc = mainSrcRaw && isManagedMediaUrl(mainSrcRaw) ? `${mainSrcRaw}?v=${cacheBuster}` : mainSrcRaw
+  const mainSrc = mainSrcRaw
 
   const openLightbox = (index: number) => setLightboxIndex(index)
   const closeLightbox = () => setLightboxIndex(null)
@@ -47,13 +46,12 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
         {mainSrc ? (
           <Image
             key={mainSrc}
-            src={imgError[0] ? placeholder : mainSrc}
+            src={failedSrc === mainSrc ? placeholder : mainSrc}
             alt={alt}
             fill
             className="object-fit-cover"
             sizes="(max-width: 768px) 100vw, 900px"
-            onError={() => setImgError((e) => ({ ...e, 0: true }))}
-            onLoad={() => setImgError((e) => ({ ...e, 0: false }))}
+            onError={() => setFailedSrc(mainSrc)}
             unoptimized={isManagedMediaUrl(String(mainSrc))}
           />
         ) : (
@@ -71,8 +69,7 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
       {displayUrls.length > 1 && (
         <div className="d-flex gap-2 mt-2 flex-wrap overflow-auto pb-1">
           {displayUrls.slice(0, 8).map((url, idx) => {
-            const srcRaw = toSrc(url)
-            const src = srcRaw && isManagedMediaUrl(srcRaw) ? `${srcRaw}?v=${cacheBuster}` : srcRaw
+            const src = resolvePhotoPreview(url, 320)
             const dedupeKey = canonicalMediaKey(url) || url
             return (
               <button
@@ -87,6 +84,8 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
                 {src ? (
                   <img
                     src={src}
+                    loading="lazy"
+                    decoding="async"
                     alt=""
                     className="w-100 h-100 object-fit-cover"
                     onError={(e) => {
@@ -123,10 +122,12 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
           {lightboxIndex !== null && displayUrls[lightboxIndex] && (
             <div className="modal-lightbox-viewport">
               <img
+                key={lightboxIndex}
+                decoding="async"
                 src={(() => {
                   const srcRaw = toSrc(displayUrls[lightboxIndex])
                   if (!srcRaw) return ''
-                  return isManagedMediaUrl(srcRaw) ? `${srcRaw}?v=${cacheBuster}` : srcRaw
+                  return srcRaw
                 })()}
                 alt={`${alt} ${lightboxIndex + 1}`}
                 className="d-block mx-auto"
@@ -138,7 +139,11 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
                   objectFit: 'contain',
                 }}
                 onError={(e) => {
-                  ;(e.target as HTMLImageElement).src = placeholder.src
+                  const image = e.currentTarget
+                  if (!image.dataset.fallback) {
+                    image.dataset.fallback = 'true'
+                    image.src = placeholder.src
+                  }
                 }}
               />
             </div>

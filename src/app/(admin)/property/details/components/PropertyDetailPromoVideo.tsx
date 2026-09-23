@@ -43,6 +43,7 @@ export default function PropertyDetailPromoVideo({ promoVideo, title }: Props) {
       <h6 className="text-muted text-uppercase small fw-semibold mb-2">Tanıtım videosu</h6>
       <video
         src={src}
+        preload="none"
         controls
         playsInline
         className="w-100 rounded border bg-dark"

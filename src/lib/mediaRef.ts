@@ -30,6 +30,12 @@ export function isManagedMediaUrl(value: string | null | undefined): boolean {
   return Boolean(normalized && (normalized.startsWith('/uploads/') || normalized.startsWith('/api/media/')))
 }
 
+/** Authenticated media stays on its own endpoint; originals are never overwritten. */
+export function resolvePhotoPreview(value: string | null | undefined, width: 320 | 1280 = 320): string | null {
+  const url = resolveMediaUrl(value)
+  return url?.startsWith('/api/media/') ? `${url}?w=${width}` : url
+}
+
 /** Same physical file may be stored as `db_x.jpg` or `/api/media/db_x.jpg` — use for de-duplication. */
 export function canonicalMediaKey(ref: string | null | undefined): string | null {
   const n = normalizeMediaRef(ref)
@@ -56,9 +62,7 @@ export function parseExtraImageUrlRefs(extra: unknown): string[] {
 function normalizeImageUrlListRaw(raw: unknown): string[] {
   if (raw == null) return []
   if (Array.isArray(raw)) {
-    return raw
-      .map((x) => (typeof x === 'string' ? x.trim() : typeof x === 'number' ? String(x) : ''))
-      .filter(Boolean)
+    return raw.map((x) => (typeof x === 'string' ? x.trim() : typeof x === 'number' ? String(x) : '')).filter(Boolean)
   }
   if (typeof raw === 'string') {
     const t = raw.trim()
@@ -71,7 +75,11 @@ function normalizeImageUrlListRaw(raw: unknown): string[] {
         /* ignore */
       }
     }
-    if (t.includes(',')) return t.split(',').map((s) => s.trim()).filter(Boolean)
+    if (t.includes(','))
+      return t
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
     return [t]
   }
   return []

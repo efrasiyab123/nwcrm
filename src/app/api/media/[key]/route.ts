@@ -1,3 +1,4 @@
+import { mediaPreview } from '@/lib/media-preview'
 import { createHash } from 'node:crypto'
 import { currentAccess } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
@@ -11,26 +12,58 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
     const actor = await currentAccess(req)
     if (!actor) {
       const token = req.nextUrl.searchParams.get('selection') || ''
-      const shared = /^[A-Za-z0-9_-]{43}$/.test(token) ? await prisma.crmSharedSelection.findFirst({ where: { tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt: { gt: new Date() }, revokedAt: null } }) : null
-      const allowed = await prisma.property.count({ where: { deletedAt: null, status: { not: 'Sold' }, ...(shared ? { id: { in: shared.propertyIds } } : { publishOnWebsite: true, status: { in: ['Active','Aktif'] } }), OR: [{ mainimage: mediaKey }, { mainimage: `/api/media/${mediaKey}` }, { images: { some: { url: { in: [mediaKey, `/api/media/${mediaKey}`] } } } }] } })
+      const shared = /^[A-Za-z0-9_-]{43}$/.test(token)
+        ? await prisma.crmSharedSelection.findFirst({
+            where: { tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt: { gt: new Date() }, revokedAt: null },
+          })
+        : null
+      const allowed = await prisma.property.count({
+        where: {
+          deletedAt: null,
+          status: { not: 'Sold' },
+          ...(shared ? { id: { in: shared.propertyIds } } : { publishOnWebsite: true, status: { in: ['Active', 'Aktif'] } }),
+          OR: [
+            { mainimage: mediaKey },
+            { mainimage: `/api/media/${mediaKey}` },
+            { images: { some: { url: { in: [mediaKey, `/api/media/${mediaKey}`] } } } },
+          ],
+        },
+      })
       if (!allowed) return NextResponse.json({ error: 'Dosya erişimi yok' }, { status: 403 })
     }
     const media = await prisma.storedMedia.findUnique({
       where: { mediaKey },
-      select: { content: true, mimeType: true, size: true, createdAt: true },
+      select: { mimeType: true, size: true, createdAt: true },
     })
 
     if (!media) {
       return NextResponse.json({ error: 'Dosya bulunamadi' }, { status: 404 })
     }
 
-    return new NextResponse(media.content, {
+    const requestedWidth = req.nextUrl.searchParams.get('w')
+    const width = requestedWidth === '320' ? 320 : requestedWidth === '1280' ? 1280 : null
+    const preview = width && /^image\/(jpeg|png|webp|avif|gif)$/.test(media.mimeType)
+    const etag =
+      '"' +
+      createHash('sha256')
+        .update(`${mediaKey}:${media.size}:${media.createdAt.toISOString()}:${preview ? width : 'original'}:v1`)
+        .digest('hex') +
+      '"'
+    const headers = { 'Cache-Control': 'private, no-cache', ETag: etag, Vary: 'Cookie', 'Last-Modified': media.createdAt.toUTCString() }
+    // Authorization above still runs before returning 304 (including revoked selections).
+    if (req.headers.get('if-none-match') === etag) return new NextResponse(null, { status: 304, headers })
+    const load = async () => {
+      const row = await prisma.storedMedia.findUnique({ where: { mediaKey }, select: { content: true } })
+      if (!row) throw new Error('Media removed')
+      return row.content
+    }
+    const content = preview ? await mediaPreview(etag, width!, load) : await load()
+    return new NextResponse(new Uint8Array(content), {
       status: 200,
       headers: {
-        'Content-Type': media.mimeType || 'application/octet-stream',
-        'Content-Length': String(media.size),
-        'Cache-Control': 'private, no-store',
-        'Last-Modified': new Date(media.createdAt).toUTCString(),
+        ...headers,
+        'Content-Type': preview ? 'image/webp' : media.mimeType || 'application/octet-stream',
+        'Content-Length': String(content.length),
       },
     })
   } catch (error) {

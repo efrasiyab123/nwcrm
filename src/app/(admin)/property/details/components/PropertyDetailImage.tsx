@@ -1,9 +1,9 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import placeholder from '@/assets/images/properties/p-1.jpg'
-import { isManagedMediaUrl } from '@/lib/mediaRef'
+import { isManagedMediaUrl, resolvePhotoPreview } from '@/lib/mediaRef'
 
 type Props = {
   src: string | null
@@ -14,18 +14,8 @@ type Props = {
 }
 
 export default function PropertyDetailImage({ src, alt, className = '', width = 900, height = 500 }: Props) {
-  const [useFallback, setUseFallback] = useState(false)
-  const [cacheBuster, setCacheBuster] = useState<number>(() => Date.now())
-  useEffect(() => {
-    setUseFallback(false)
-    setCacheBuster(Date.now())
-  }, [src])
-  const usePlaceholder = !src || useFallback
-  const effectiveSrc = useMemo(() => {
-    if (usePlaceholder) return placeholder
-    if (typeof src === 'string' && isManagedMediaUrl(src)) return `${src}?v=${cacheBuster}`
-    return src
-  }, [cacheBuster, src, usePlaceholder])
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const effectiveSrc = !src || src === failedSrc ? placeholder : resolvePhotoPreview(src, 1280) || placeholder
 
   return (
     <Image
@@ -34,10 +24,7 @@ export default function PropertyDetailImage({ src, alt, className = '', width = 
       width={width}
       height={height}
       className={className}
-      onError={() => {
-        setUseFallback(true)
-        setCacheBuster(Date.now())
-      }}
+      onError={() => setFailedSrc(src)}
       unoptimized={typeof src === 'string' && isManagedMediaUrl(src)}
     />
   )

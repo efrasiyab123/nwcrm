@@ -5,7 +5,7 @@ import Dropzone, { type FileRejection } from 'react-dropzone'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { useState } from 'react'
 import { toast } from 'react-toastify'
-import { resolveMediaUrl } from '@/lib/mediaRef'
+import { resolvePhotoPreview } from '@/lib/mediaRef'
 import { uploadFilesWithProgress } from '@/lib/uploadWithProgress'
 
 type PropertyImageUploadProps = {
@@ -26,7 +26,7 @@ function toFilename(url: string): string {
 }
 
 function toDisplayUrl(filename: string): string {
-  return resolveMediaUrl(filename) || ''
+  return resolvePhotoPreview(filename) || ''
 }
 
 export default function PropertyImageUpload({
@@ -48,26 +48,31 @@ export default function PropertyImageUpload({
     onImageUrlsChange(next)
   }
   const MAX_UPLOAD_SIZE = 25 * 1024 * 1024 // 25MB
-  const [cacheBuster, setCacheBuster] = useState<number>(() => Date.now())
 
   const handleDrop = async (acceptedFiles: File[]) => {
-    if (!acceptedFiles.length || disabled) return
+    if (!acceptedFiles.length || disabled || uploading) return
     setUploading(true)
     setProgress(0)
+    const names: string[] = []
     try {
-      const data = await uploadFilesWithProgress(acceptedFiles, setProgress)
-      const names = (data.files || []).map((f) => f.name)
+      for (let index = 0; index < acceptedFiles.length; index++) {
+        const data = await uploadFilesWithProgress([acceptedFiles[index]], (percent) =>
+          setProgress(Math.round(((index + percent / 100) / acceptedFiles.length) * 100)),
+        )
+        names.push(...data.files.map((f) => f.name))
+      }
       if (!names.length) {
         toast.error('Yükleme başarısız')
         return
       }
-      onImageUrlsChange([...imageUrls, ...names])
-      if (!coverPhotoName && names[0]) onCoverSelect(names[0])
-      setCacheBuster(Date.now())
       toast.success(`${names.length} resim yüklendi`)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Yükleme sırasında hata oluştu')
     } finally {
+      if (names.length) {
+        onImageUrlsChange([...imageUrls, ...names])
+        if (!coverPhotoName) onCoverSelect(names[0])
+      }
       setUploading(false)
       setProgress(0)
     }
@@ -106,7 +111,7 @@ export default function PropertyImageUpload({
           <Row className="g-2 mb-3">
             {imageUrls.map((url, index) => {
               const name = toFilename(url)
-              const displaySrc = `${toDisplayUrl(name)}?v=${cacheBuster}`
+              const displaySrc = toDisplayUrl(name)
               const isCover = coverPhotoName ? toFilename(coverPhotoName) === name : false
               return (
                 <Col
@@ -129,6 +134,8 @@ export default function PropertyImageUpload({
                   }}>
                   <div className="border rounded position-relative overflow-hidden bg-light" style={{ aspectRatio: '4/3' }}>
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={displaySrc}
                       alt={name}
                       className="img-fluid w-100 h-100 object-fit-cover"
