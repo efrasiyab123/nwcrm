@@ -28,6 +28,7 @@ type Props = {
     documents: { id: string; title: string; description: string | null; url: string }[]
     features: { id: string; name: string; isInternal: boolean }[]
   }
+  presentation?: boolean
   latestInspection?: InspectionSummary
   lienAlert?: { activeCount: number; remainingAmount: number; blockingCount: number }
 }
@@ -49,26 +50,17 @@ function typeLabel(type: string | null) {
   }
 }
 
-export default function PropertyDetailView({ property, latestInspection = null, lienAlert }: Props) {
-  const location = [property.address, property.neighborhood, property.district, property.city]
-    .filter(Boolean)
-    .join(', ') || 'Konum girilmedi'
+export default function PropertyDetailView({ property, presentation = true, latestInspection = null, lienAlert }: Props) {
+  const location = [property.address, property.neighborhood, property.district, property.city].filter(Boolean).join(', ') || 'Konum girilmedi'
   const hasCoordinates = property.latitude != null && property.longitude != null
-  const priceStr =
-    property.price != null
-      ? `${Number(property.price).toLocaleString('tr-TR')} ${property.currency && property.currency !== 'USD' ? property.currency : 'TL'}`
-      : 'Fiyat sorulur'
+  const priceStr = property.price != null ? `${Number(property.price).toLocaleString('tr-TR')} ${property.currency || 'TL'}` : 'Fiyat sorulur'
 
   const extra = (property.extra ?? {}) as Record<string, unknown>
   const extraImageRefs = parseExtraImageUrlRefs(extra)
   const isSold = property.status === 'Sold' || property.deletedAt != null
   const soldTo = typeof extra.soldTo === 'string' ? extra.soldTo : null
   const archiveReasonLabel =
-    typeof extra.archiveReasonLabel === 'string'
-      ? extra.archiveReasonLabel
-      : property.status === 'Sold'
-      ? 'Satıldı'
-      : 'Arşive alındı'
+    typeof extra.archiveReasonLabel === 'string' ? extra.archiveReasonLabel : property.status === 'Sold' ? 'Satıldı' : 'Arşive alındı'
   const archiveNote = typeof extra.archiveNote === 'string' ? extra.archiveNote : null
   const soldAtRaw = typeof extra.soldAt === 'string' ? extra.soldAt : null
   const soldAtText = soldAtRaw ? new Date(soldAtRaw).toLocaleString('tr-TR') : null
@@ -189,13 +181,10 @@ export default function PropertyDetailView({ property, latestInspection = null, 
     return t || null
   }
 
-  const isLinkLike = (key: string, value: string) =>
-    ['parcelLink', 'zoningLink', 'gmapsLink'].includes(key) ||
-    value.startsWith('http://') ||
-    value.startsWith('https://')
+  const isLinkLike = (_key: string, value: string) => /^https?:\/\//i.test(value)
 
   return (
-    <Col xl={9} lg={8}>
+    <Col xl={presentation ? 12 : 9} lg={presentation ? 12 : 8}>
       <Card>
         <CardBody>
           <div className="position-relative">
@@ -207,9 +196,7 @@ export default function PropertyDetailView({ property, latestInspection = null, 
             />
             <PropertyDetailPromoVideo promoVideo={property.promoVideo} title={property.title} />
             <span className="position-absolute top-0 start-0 p-2" style={{ zIndex: 2 }}>
-              <span className="badge bg-primary text-light px-2 py-1 fs-13">
-                {typeLabel(property.type)}
-              </span>
+              <span className="badge bg-primary text-light px-2 py-1 fs-13">{typeLabel(property.type)}</span>
             </span>
           </div>
           <div className="d-flex flex-wrap justify-content-between align-items-start my-3 gap-2">
@@ -220,16 +207,18 @@ export default function PropertyDetailView({ property, latestInspection = null, 
                 {location}
               </p>
             </div>
-            <div className="d-flex gap-2">
-              <Link href={`/property/edit/${property.id}`}>
-                <Button variant="primary" size="sm">
-                  <IconifyIcon icon="solar:pen-2-broken" className="me-1" /> Düzenle
-                </Button>
-              </Link>
-              <PropertyDeleteButton propertyId={property.id} variant="danger" size="sm" />
-            </div>
+            {!presentation && (
+              <div className="d-flex gap-2">
+                <Link href={`/property/edit/${property.id}`}>
+                  <Button variant="primary" size="sm">
+                    <IconifyIcon icon="solar:pen-2-broken" className="me-1" /> Düzenle
+                  </Button>
+                </Link>
+                <PropertyDeleteButton propertyId={property.id} variant="danger" size="sm" />
+              </div>
+            )}
           </div>
-          {isSold && (
+          {!presentation && isSold && (
             <div className="alert alert-warning py-2 mb-3">
               <strong>Arşiv Nedeni: {archiveReasonLabel}</strong>
               {soldTo ? ` | Alıcı: ${soldTo}` : ''}
@@ -244,15 +233,20 @@ export default function PropertyDetailView({ property, latestInspection = null, 
             <p className="fw-medium text-dark fs-18 mb-0">{priceStr}</p>
           </div>
 
-          <SalesWorkspace propertyId={property.id} compact /><MeetingTimeline propertyId={property.id} propertyTitle={property.title} />
-          <PropertyFieldInspectionBand propertyId={property.id} latestInspection={latestInspection} />
-          {(lienAlert?.activeCount || 0) > 0 ? (
-            <div className="alert alert-danger py-2 mt-2 mb-3">
-              <strong>Uyarı:</strong> Bu taşınmaz üzerinde aktif haciz var. ({lienAlert?.activeCount} kayıt)
-              {' '}Kalan risk: {Number(lienAlert?.remainingAmount || 0).toLocaleString('tr-TR')} TL
-              {lienAlert?.blockingCount ? ` | Satışa engel kayıt: ${lienAlert.blockingCount}` : ''}
-            </div>
-          ) : null}
+          {!presentation && (
+            <>
+              <SalesWorkspace propertyId={property.id} compact />
+              <MeetingTimeline propertyId={property.id} propertyTitle={property.title} />
+              <PropertyFieldInspectionBand propertyId={property.id} latestInspection={latestInspection} />
+              {(lienAlert?.activeCount || 0) > 0 ? (
+                <div className="alert alert-danger py-2 mt-2 mb-3">
+                  <strong>Uyarı:</strong> Bu taşınmaz üzerinde aktif haciz var. ({lienAlert?.activeCount} kayıt) Kalan risk:{' '}
+                  {Number(lienAlert?.remainingAmount || 0).toLocaleString('tr-TR')} TL
+                  {lienAlert?.blockingCount ? ` | Satışa engel kayıt: ${lienAlert.blockingCount}` : ''}
+                </div>
+              ) : null}
+            </>
+          )}
 
           <div className="bg-light-subtle p-2 rounded border border-dashed">
             <Row className="align-items-center text-center g-2">
@@ -268,7 +262,8 @@ export default function PropertyDetailView({ property, latestInspection = null, 
               </Col>
               <Col xl={2} lg={3} md={6} xs={6} className="border-end">
                 <p className="text-muted mb-0 fs-15 fw-medium d-flex align-items-center justify-content-center gap-1">
-                  <IconifyIcon icon="solar:scale-broken" className="fs-18 text-primary" /> {property.sqftGross != null ? Math.round(property.sqftGross) : '-'} m²
+                  <IconifyIcon icon="solar:scale-broken" className="fs-18 text-primary" />{' '}
+                  {property.sqftGross != null ? Math.round(property.sqftGross) : '-'} m²
                 </p>
               </Col>
               <Col xl={2} lg={3} md={6} xs={6} className="border-end">
@@ -294,9 +289,8 @@ export default function PropertyDetailView({ property, latestInspection = null, 
                       className="btn btn-sm btn-outline-primary"
                       target="_blank"
                       rel="noopener noreferrer"
-                      href={`https://www.google.com/maps?q=${property.latitude},${property.longitude}`}
-                    >
-                      Google Maps'te Aç
+                      href={`https://www.google.com/maps?q=${property.latitude},${property.longitude}`}>
+                      Google Maps&apos;te Aç
                     </a>
                     <span className="small text-muted align-self-center">
                       Koordinat: {Number(property.latitude).toFixed(6)}, {Number(property.longitude).toFixed(6)}
@@ -314,7 +308,7 @@ export default function PropertyDetailView({ property, latestInspection = null, 
               <p className="mt-2 text-muted">{property.description}</p>
             </>
           )}
-          {property.agentComment?.trim() ? (
+          {!presentation && property.agentComment?.trim() ? (
             <Card className="mt-4 border-warning-subtle bg-warning-subtle">
               <CardBody>
                 <h5 className="text-dark fw-medium mb-2 d-flex align-items-center gap-2">
@@ -327,10 +321,8 @@ export default function PropertyDetailView({ property, latestInspection = null, 
               </CardBody>
             </Card>
           ) : null}
-          {property.publishOnWebsite === false ? (
-            <div className="alert alert-info py-2 mt-3 mb-0">
-              Bu ilan web sitesinde yayınlanmıyor; yalnızca CRM&apos;de görünür.
-            </div>
+          {!presentation && property.publishOnWebsite === false ? (
+            <div className="alert alert-info py-2 mt-3 mb-0">Bu ilan web sitesinde yayınlanmıyor; yalnızca CRM&apos;de görünür.</div>
           ) : null}
 
           {/* Tüm doldurulan alanlar */}
@@ -339,6 +331,20 @@ export default function PropertyDetailView({ property, latestInspection = null, 
               <h5 className="text-dark fw-medium mb-3">Tüm Detaylar</h5>
               <Row className="g-2">
                 {detailItems.map((item) => {
+                  if (
+                    presentation &&
+                    [
+                      'ownerName',
+                      'ownerPhone',
+                      'ownerEmail',
+                      'legalNotes',
+                      'commissionRate',
+                      'commissionAmount',
+                      'financialNote',
+                      'publishOnWebsite',
+                    ].includes(item.key)
+                  )
+                    return null
                   const v = formatDetailValue(item.value)
                   if (!v) return null
                   return (
@@ -352,6 +358,11 @@ export default function PropertyDetailView({ property, latestInspection = null, 
                 })}
                 {Object.entries(extra).map(([key, val]) => {
                   if (val == null || skippedExtraKeys.has(key)) return null
+                  if (
+                    presentation &&
+                    !['adaNo', 'parselNo', 'paftaNo', 'permitStatus', 'hasEnergyCert', 'energyClass', 'tenantStatus', 'ownershipStatus'].includes(key)
+                  )
+                    return null
                   const v = formatDetailValue(val)
                   if (!v) return null
                   const label = extraLabels[key] || key
@@ -380,11 +391,15 @@ export default function PropertyDetailView({ property, latestInspection = null, 
               <CardBody>
                 <h5 className="text-dark fw-medium mb-3">Özellik Kayıtları</h5>
                 <div className="d-flex flex-wrap gap-2">
-                  {property.features.map((f) => (
-                    <span key={f.id} className={`badge ${f.isInternal ? 'bg-primary-subtle text-primary' : 'bg-success-subtle text-success'} border`}>
-                      {f.name}
-                    </span>
-                  ))}
+                  {property.features
+                    .filter((f) => !presentation || !f.isInternal)
+                    .map((f) => (
+                      <span
+                        key={f.id}
+                        className={`badge ${f.isInternal ? 'bg-primary-subtle text-primary' : 'bg-success-subtle text-success'} border`}>
+                        {f.name}
+                      </span>
+                    ))}
                 </div>
               </CardBody>
             </Card>
@@ -393,52 +408,53 @@ export default function PropertyDetailView({ property, latestInspection = null, 
             <CardBody>
               <h5 className="text-dark fw-medium mb-3">Özellikler</h5>
               <Row className="g-3">
-                {featuresFromExtra.map((group) =>
-                  group.values.length ? (
-                    <Col lg={6} key={group.label}>
-                      <div className="border rounded p-2 h-100">
-                        <div className="fw-semibold mb-2">{group.label}</div>
-                        <div className="d-flex flex-wrap gap-1">
-                          {group.values.map((value) => (
-                            <span key={`${group.label}-${value}`} className="badge bg-light-subtle text-dark border">
-                              {value}
-                            </span>
-                          ))}
+                {featuresFromExtra
+                  .filter((group) => !presentation || group.label !== 'Kısıtlama/Şerhler')
+                  .map((group) =>
+                    group.values.length ? (
+                      <Col lg={6} key={group.label}>
+                        <div className="border rounded p-2 h-100">
+                          <div className="fw-semibold mb-2">{group.label}</div>
+                          <div className="d-flex flex-wrap gap-1">
+                            {group.values
+                              .filter((value) => typeof value === 'string')
+                              .map((value) => (
+                                <span key={`${group.label}-${value}`} className="badge bg-light-subtle text-dark border">
+                                  {value}
+                                </span>
+                              ))}
+                          </div>
                         </div>
-                      </div>
-                    </Col>
-                  ) : null
-                )}
+                      </Col>
+                    ) : null,
+                  )}
               </Row>
             </CardBody>
           </Card>
-          <Card className="mt-3">
-            <CardBody>
-              <h5 className="text-dark fw-medium mb-3">Resmi Belgeler / Dosyalar</h5>
-              {property.documents.length === 0 ? (
-                <div className="text-muted">Yuklenmis belge bulunmuyor.</div>
-              ) : (
-                <div className="d-flex flex-column gap-2">
-                  {property.documents.map((doc) => (
-                    <div key={doc.id} className="d-flex align-items-center justify-content-between border rounded p-2">
-                      <div>
-                        <div className="fw-medium">{doc.title || 'Belge'}</div>
-                        {doc.description ? <div className="text-muted small">{doc.description}</div> : null}
+          {!presentation && (
+            <Card className="mt-3">
+              <CardBody>
+                <h5 className="text-dark fw-medium mb-3">Resmi Belgeler / Dosyalar</h5>
+                {property.documents.length === 0 ? (
+                  <div className="text-muted">Yuklenmis belge bulunmuyor.</div>
+                ) : (
+                  <div className="d-flex flex-column gap-2">
+                    {property.documents.map((doc) => (
+                      <div key={doc.id} className="d-flex align-items-center justify-content-between border rounded p-2">
+                        <div>
+                          <div className="fw-medium">{doc.title || 'Belge'}</div>
+                          {doc.description ? <div className="text-muted small">{doc.description}</div> : null}
+                        </div>
+                        <a href={doc.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-primary">
+                          Goruntule
+                        </a>
                       </div>
-                      <a
-                        href={doc.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-sm btn-outline-primary"
-                      >
-                        Goruntule
-                      </a>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardBody>
-          </Card>
+                    ))}
+                  </div>
+                )}
+              </CardBody>
+            </Card>
+          )}
 
           <div className="d-flex align-items-center justify-content-between mt-4 flex-wrap gap-2">
             <Link href="/property/grid" className="link-primary fw-medium">

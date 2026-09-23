@@ -1,11 +1,12 @@
 'use client'
 
-import { Card, CardBody, CardHeader, CardTitle } from 'react-bootstrap'
+import { Card, CardBody, CardHeader, CardTitle, Form } from 'react-bootstrap'
+import { propertyVideo } from '@/lib/property-media'
+import PropertyDetailPromoVideo from '../../details/components/PropertyDetailPromoVideo'
 import Dropzone, { type FileRejection } from 'react-dropzone'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { useState } from 'react'
 import { toast } from 'react-toastify'
-import { resolveMediaUrl } from '@/lib/mediaRef'
 import { uploadFilesWithProgress } from '@/lib/uploadWithProgress'
 
 type Props = {
@@ -16,19 +17,19 @@ type Props = {
 
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024
 
-function toFilename(ref: string): string {
-  const value = (ref || '').trim()
-  if (!value) return ''
-  const noQuery = value.split('?')[0].split('#')[0]
-  if (noQuery.startsWith('/')) return noQuery.split('/').pop() ?? noQuery
-  return noQuery
-}
-
 export default function PropertyPromoVideoUpload({ promoVideo, onPromoVideoChange, disabled }: Props) {
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)
 
-  const displayUrl = promoVideo ? resolveMediaUrl(toFilename(promoVideo)) : null
+  const [mode, setMode] = useState<'upload' | 'link'>(() => (promoVideo?.startsWith('https://') ? 'link' : 'upload'))
+  const [linkInput, setLinkInput] = useState(promoVideo?.startsWith('https://') ? promoVideo : '')
+  let videoError = ''
+  try {
+    propertyVideo(promoVideo)
+  } catch (e) {
+    videoError = e instanceof Error ? e.message : 'Geçersiz bağlantı'
+  }
+  const displayUrl = promoVideo
 
   const handleDrop = async (acceptedFiles: File[]) => {
     const file = acceptedFiles[0]
@@ -73,21 +74,52 @@ export default function PropertyPromoVideoUpload({ promoVideo, onPromoVideoChang
         <CardTitle as="h4">Tanıtım Videosu</CardTitle>
       </CardHeader>
       <CardBody>
+        <div className="d-flex gap-2 mb-3">
+          <button
+            type="button"
+            className={`btn btn-sm btn-${mode === 'upload' ? 'primary' : 'outline-primary'}`}
+            disabled={disabled || uploading}
+            onClick={() => setMode('upload')}>
+            Video yükle
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm btn-${mode === 'link' ? 'primary' : 'outline-primary'}`}
+            disabled={disabled || uploading}
+            onClick={() => setMode('link')}>
+            YouTube / Instagram bağlantısı
+          </button>
+        </div>
+        {mode === 'link' && (
+          <Form.Group controlId="property-video-link" className="mb-3">
+            <Form.Label>Video bağlantısı</Form.Label>
+            <Form.Control
+              type="url"
+              placeholder="https://www.youtube.com/watch?v=…"
+              value={linkInput}
+              disabled={disabled || uploading}
+              onChange={(e) => {
+                setLinkInput(e.target.value)
+                onPromoVideoChange(e.target.value || null)
+              }}
+              isInvalid={!!videoError}
+            />
+            <Form.Control.Feedback type="invalid">{videoError}</Form.Control.Feedback>
+            <Form.Text>Bağlantı veya yeni video yüklemek mevcut videonun yerini alır. Instagram bağlantısı yeni sekmede açılır.</Form.Text>
+          </Form.Group>
+        )}
         {displayUrl ? (
           <div className="mb-3">
-            <video
-              src={displayUrl}
-              controls
-              playsInline
-              className="w-100 rounded border bg-dark"
-              style={{ maxHeight: 320 }}
-            />
+            {!videoError && <PropertyDetailPromoVideo promoVideo={promoVideo} title="İlan" />}
             {!disabled && (
               <button
                 type="button"
                 className="btn btn-outline-danger btn-sm mt-2"
-                onClick={() => onPromoVideoChange(null)}
-              >
+                disabled={uploading}
+                onClick={() => {
+                  onPromoVideoChange(null)
+                  setLinkInput('')
+                }}>
                 <IconifyIcon icon="solar:trash-bin-2-broken" className="me-1" />
                 Videoyu kaldır
               </button>
@@ -114,7 +146,7 @@ export default function PropertyPromoVideoUpload({ promoVideo, onPromoVideoChang
           </div>
         )}
 
-        {!disabled && (
+        {!disabled && mode === 'upload' && (
           <Dropzone
             onDrop={handleDrop}
             onDropRejected={handleDropRejected}
@@ -125,18 +157,13 @@ export default function PropertyPromoVideoUpload({ promoVideo, onPromoVideoChang
               'video/webm': ['.webm'],
               'video/quicktime': ['.mov'],
             }}
-            disabled={uploading}
-          >
+            disabled={uploading}>
             {({ getRootProps, getInputProps }) => (
               <div className="dropzone dropzone-custom py-4" {...getRootProps()}>
                 <input {...getInputProps()} />
                 <IconifyIcon icon="solar:videocamera-record-broken" height={40} width={40} className="mb-3 text-primary" />
-                <h5 className="mb-2">
-                  {uploading ? 'Video yükleniyor…' : 'Tanıtım videosunu buraya bırakın veya seçin'}
-                </h5>
-                <span className="text-muted fs-13">
-                  MP4, WebM veya MOV — en fazla 500MB. Web sitesinde fotoğraflar arasında gösterilir.
-                </span>
+                <h5 className="mb-2">{uploading ? 'Video yükleniyor…' : 'Tanıtım videosunu buraya bırakın veya seçin'}</h5>
+                <span className="text-muted fs-13">MP4, WebM veya MOV — en fazla 500MB. İlan detayında görüntülenir.</span>
               </div>
             )}
           </Dropzone>

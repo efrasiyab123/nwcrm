@@ -3,6 +3,7 @@ import { crmCurrentMember } from '@/lib/crm-current-member'
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
+import { propertyVideo } from '@/lib/property-media'
 import { logPersonnelAction } from '@/lib/personnel-action-log'
 
 function normalizeUploadRef(value: unknown): string | null {
@@ -17,7 +18,7 @@ function normalizeUploadRef(value: unknown): string | null {
 export async function GET(req: NextRequest) {
   try {
     const member = await currentAccess(req)
-    if (!member) return NextResponse.json({ error: "Oturum gerekli" }, { status: 401 })
+    if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const list = await prisma.property.findMany({
       where: { deletedAt: null, ...(!allRecords(member.role) ? { OR: [{ portfolioAdvisorId: member.id }, { uploadedById: member.id }] } : {}) },
       orderBy: { createdAt: 'desc' },
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const actor = await crmCurrentMember(req)
-    if (!actor) return NextResponse.json({ error: "Oturum gerekli" }, { status: 401 })
+    if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const body = await req.json()
 
     const {
@@ -80,21 +81,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Title (name) is required' }, { status: 400 })
     }
 
-    const urls = Array.isArray(imageUrls)
-      ? imageUrls.map(normalizeUploadRef).filter((u): u is string => Boolean(u))
-      : []
+    const urls = Array.isArray(imageUrls) ? imageUrls.map(normalizeUploadRef).filter((u): u is string => Boolean(u)) : []
     const normalizedCover = normalizeUploadRef(coverPhotoName)
-    const normalizedPromoVideo = normalizeUploadRef(promoVideo)
-    const mainImage = normalizedCover && urls.includes(normalizedCover)
-      ? normalizedCover
-      : urls[0] ?? null
+    let normalizedPromoVideo: string | null
+    try {
+      normalizedPromoVideo = propertyVideo(promoVideo)?.ref || null
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : 'Geçersiz video' }, { status: 400 })
+    }
+    const ownerCustomerId = typeof body.ownerCustomerId === 'string' && body.ownerCustomerId.trim() ? body.ownerCustomerId.trim() : null
+    if (ownerCustomerId) {
+      const member = await currentAccess(req)
+      if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
+      const owner = await prisma.customer.findFirst({
+        where: { id: ownerCustomerId, ...(!allRecords(member.role) ? { advisorId: member.id } : {}) },
+        select: { id: true },
+      })
+      if (!owner) return NextResponse.json({ error: 'Mülk sahibi bulunamadı veya erişim yetkiniz yok' }, { status: 403 })
+    }
+    const mainImage = normalizedCover && urls.includes(normalizedCover) ? normalizedCover : (urls[0] ?? null)
 
-    const extraInput =
-      extra && typeof extra === 'object' && !Array.isArray(extra) ? { ...(extra as Record<string, unknown>) } : {}
+    const extraInput = extra && typeof extra === 'object' && !Array.isArray(extra) ? { ...(extra as Record<string, unknown>) } : {}
     const mergedExtra =
-      Object.keys(extraInput).length > 0 || urls.length > 0
-        ? ({ ...extraInput, ...(urls.length > 0 ? { imageUrls: urls } : {}) } as object)
-        : null
+      Object.keys(extraInput).length > 0 || urls.length > 0 ? ({ ...extraInput, ...(urls.length > 0 ? { imageUrls: urls } : {}) } as object) : null
 
     const property = await prisma.$transaction(async (tx) => {
       const created = await tx.property.create({
@@ -125,6 +134,7 @@ export async function POST(req: NextRequest) {
           address: address ?? null,
           latitude: typeof latitude === 'number' ? latitude : latitude ? Number(latitude) : null,
           longitude: typeof longitude === 'number' ? longitude : longitude ? Number(longitude) : null,
+          ownerCustomerId,
           ownerName: ownerName ?? null,
           ownerPhone: ownerPhone ?? null,
           ownerEmail: ownerEmail ?? null,
@@ -161,4 +171,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
   }
 }
-

@@ -12,6 +12,8 @@ import { toast } from 'react-toastify'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
+import { orderedPropertyImages } from '@/lib/property-media'
+import QuickPropertyOwner from './QuickPropertyOwner'
 import PropertyImageUpload from './PropertyImageUpload'
 import PropertyPromoVideoUpload from './PropertyPromoVideoUpload'
 import PropertyFieldInspectionBand from '../../details/components/PropertyFieldInspectionBand'
@@ -46,6 +48,7 @@ export type PropertyForForm = {
   address: string | null
   latitude: number | null
   longitude: number | null
+  ownerCustomerId?: string | null
   ownerName: string | null
   ownerPhone: string | null
   ownerEmail: string | null
@@ -177,28 +180,26 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
   const [mapPosition, setMapPosition] = useState<{ lat: number; lng: number } | null>(null)
   const [addressQuery, setAddressQuery] = useState('')
   const [imageUrls, setImageUrls] = useState<string[]>(() => {
-    const fromDb =
-      initialData?.images?.length ?
-        initialData.images.map((i) => toImageFilename(i.url)).filter(Boolean)
-      : []
+    const fromDb = initialData?.images?.length ? initialData.images.map((i) => toImageFilename(i.url)).filter(Boolean) : []
     const fromExtra = parseExtraImageUrlRefs(initialData?.extra)
       .map((x) => toImageFilename(x))
       .filter(Boolean)
     const seen = new Set<string>()
     const out: string[] = []
-    for (const u of [...fromDb, ...fromExtra]) {
+    for (const u of orderedPropertyImages(
+      fromDb.map((url) => ({ url })),
+      { imageUrls: fromExtra },
+      initialData?.mainimage,
+    )) {
       if (!u || seen.has(u)) continue
       seen.add(u)
       out.push(u)
     }
     return out
   })
-  const [coverFileName, setCoverFileName] = useState<string | null>(() =>
-    initialData?.mainimage ? toImageFilename(initialData.mainimage) : null
-  )
-  const [promoVideo, setPromoVideo] = useState<string | null>(() =>
-    initialData?.promoVideo ? toImageFilename(initialData.promoVideo) : null
-  )
+  const [coverFileName, setCoverFileName] = useState<string | null>(() => (initialData?.mainimage ? toImageFilename(initialData.mainimage) : null))
+  const [promoVideo, setPromoVideo] = useState<string | null>(() => initialData?.promoVideo || null)
+  const [ownerCustomerId, setOwnerCustomerId] = useState<string | null>(initialData?.ownerCustomerId || null)
   const [mapLoading, setMapLoading] = useState(false)
 
   // ✅ "Seçince detay aç" mantığı için küçük state'ler
@@ -408,7 +409,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
             } = values
 
             const imageUrlList = imageUrls.filter((u) => u && toImageFilename(u))
-            const coverName = coverFileName ? toImageFilename(coverFileName) : imageUrlList[0] ?? null
+            const coverName = coverFileName ? toImageFilename(coverFileName) : (imageUrlList[0] ?? null)
 
             const payload = {
               name,
@@ -446,7 +447,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
               currency,
               coverPhotoName: coverName,
               imageUrls: imageUrlList,
-              promoVideo: promoVideo ? toImageFilename(promoVideo) : null,
+              promoVideo: promoVideo || null,
+              ownerCustomerId,
               extra: {
                 ...rest,
                 coverPhotoName: coverName,
@@ -477,7 +479,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
               router.push(`/property/details/${propertyId}?r=${Date.now()}`)
               router.refresh()
             } else {
-              const data = await res.json().catch(() => ({})) as { property?: { id?: string } }
+              const data = (await res.json().catch(() => ({}))) as { property?: { id?: string } }
               const newId = data?.property?.id
               if (requestFieldInspectionAfterSave && newId) {
                 try {
@@ -504,14 +506,14 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                 setImageUrls([])
                 setCoverFileName(null)
                 setPromoVideo(null)
+                setOwnerCustomerId(null)
               }
             }
           } catch (err) {
             console.error(err)
             toast.error('Beklenmeyen bir hata oluştu.')
           }
-        })}
-      >
+        })}>
         <input type="hidden" {...register('propertyType')} />
         <input type="hidden" {...register('type')} />
         <input type="hidden" {...register('status')} />
@@ -574,8 +576,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                   data-choices
                   data-choices-groups
                   data-placeholder="Kategori Seçiniz"
-                  onChange={(value) => setValue('propertyType', value, { shouldDirty: true })}
-                >
+                  onChange={(value) => setValue('propertyType', value, { shouldDirty: true })}>
                   {/* Genel */}
                   <option value="Daire">Daire</option>
                   <option value="Arsa">Arsa</option>
@@ -610,7 +611,11 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                   <span className="input-group-text fs-20 px-2 py-0">
                     <IconifyIcon icon="ri:money-dollar-circle-line" />
                   </span>
-                  <Form.Select aria-label="Para birimi" style={{ maxWidth: 90 }} {...register('currency')}><option value="TRY">₺ TRY</option><option value="USD">$ USD</option><option value="EUR">€ EUR</option></Form.Select>
+                  <Form.Select aria-label="Para birimi" style={{ maxWidth: 90 }} {...register('currency')}>
+                    <option value="TRY">₺ TRY</option>
+                    <option value="USD">$ USD</option>
+                    <option value="EUR">€ EUR</option>
+                  </Form.Select>
                   <input
                     type="text"
                     id="property-price"
@@ -637,8 +642,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                   data-choices
                   data-choices-groups
                   data-placeholder="İlan Türü Seçiniz"
-                  onChange={(value) => setValue('type', value, { shouldDirty: true })}
-                >
+                  onChange={(value) => setValue('type', value, { shouldDirty: true })}>
                   <option value="Satilik">Satılık</option>
                   <option value="Kiralik">Kiralık</option>
                   <option value="Gunluk Kiralik">Günlük Kiralık</option>
@@ -735,9 +739,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                   checked={preview.publishOnWebsite !== false}
                   onChange={(e) => setValue('publishOnWebsite', e.target.checked, { shouldDirty: true })}
                 />
-                <div className="form-text text-muted">
-                  Kapalıysa ilan yalnızca CRM&apos;de görünür; web sitesi listesinde çıkmaz.
-                </div>
+                <div className="form-text text-muted">Kapalıysa ilan yalnızca CRM&apos;de görünür; web sitesi listesinde çıkmaz.</div>
               </Col>
             </Row>
           </CardBody>
@@ -760,7 +762,10 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                     className="form-control"
                     placeholder="Adres yazın ve Enter'a basın..."
                     value={addressQuery}
-                    onChange={(e) => { setAddressQuery(e.target.value); setValue('address', e.target.value, { shouldDirty: true }) }}
+                    onChange={(e) => {
+                      setAddressQuery(e.target.value)
+                      setValue('address', e.target.value, { shouldDirty: true })
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault()
@@ -788,9 +793,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                     }}
                   />
                   {mapLoading && (
-                    <div className="position-absolute top-0 start-0 end-0 p-2 bg-light border-bottom small text-muted">
-                      Adres bilgisi alınıyor...
-                    </div>
+                    <div className="position-absolute top-0 start-0 end-0 p-2 bg-light border-bottom small text-muted">Adres bilgisi alınıyor...</div>
                   )}
                 </div>
               </Col>
@@ -916,14 +919,16 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
 
               <Col lg={3}>
                 <div className="text-primary fw-semibold mb-2">Dış Özellikler</div>
-                {['24 Saat Güvenlik', 'Asansör', 'Isı Yalıtımı', 'Jeneratör', 'Açık Otopark', 'Kapalı Otopark', 'Açık Havuz', 'Kapalı Havuz'].map((x) => (
-                  <div className="form-check" key={x}>
-                    <input className="form-check-input" type="checkbox" id={`dis-${toId(x)}`} value={x} {...register('featuresExterior')} />
-                    <label className="form-check-label" htmlFor={`dis-${toId(x)}`}>
-                      {x}
-                    </label>
-                  </div>
-                ))}
+                {['24 Saat Güvenlik', 'Asansör', 'Isı Yalıtımı', 'Jeneratör', 'Açık Otopark', 'Kapalı Otopark', 'Açık Havuz', 'Kapalı Havuz'].map(
+                  (x) => (
+                    <div className="form-check" key={x}>
+                      <input className="form-check-input" type="checkbox" id={`dis-${toId(x)}`} value={x} {...register('featuresExterior')} />
+                      <label className="form-check-label" htmlFor={`dis-${toId(x)}`}>
+                        {x}
+                      </label>
+                    </div>
+                  ),
+                )}
               </Col>
 
               <Col lg={3}>
@@ -952,7 +957,12 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                 <label htmlFor="mulk-sahibi" className="form-label">
                   Mülk Sahibi Seçimi
                 </label>
-                <input id="mulk-sahibi" className="form-control" placeholder="Müşteri adı yazın..." {...register('ownerName')} />
+                <input
+                  id="mulk-sahibi"
+                  className="form-control"
+                  placeholder="Müşteri adı yazın..."
+                  {...register('ownerName', { onChange: () => setOwnerCustomerId(null) })}
+                />
               </Col>
 
               <Col lg={4}>
@@ -960,8 +970,17 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                   Telefon
                 </label>
                 <div className="d-flex gap-2">
-                  <input id="mulk-telefon" className="form-control" {...register('ownerPhone')} />
-                  <Button variant="outline-primary">+ Yeni Kayıt</Button>
+                  <input id="mulk-telefon" className="form-control" {...register('ownerPhone', { onChange: () => setOwnerCustomerId(null) })} />
+                  <QuickPropertyOwner
+                    name={watch('ownerName') || ''}
+                    phone={watch('ownerPhone') || ''}
+                    onSelect={(owner) => {
+                      setValue('ownerName', owner.adSoyad)
+                      setValue('ownerPhone', owner.telefon)
+                      setValue('ownerEmail', owner.email || '')
+                      setOwnerCustomerId(owner.id)
+                    }}
+                  />
                 </div>
               </Col>
 
@@ -992,15 +1011,15 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                     <label htmlFor="sozlesme-tipi" className="form-label">
                       Sözleşme Tipi
                     </label>
-                  <select id="sozlesme-tipi" className="form-select" {...register('contractType')}>
+                    <select id="sozlesme-tipi" className="form-select" {...register('contractType')}>
                       <option>Tek Yetkili Sözleşmeli</option>
                       <option>Yetkili (Süreli)</option>
                       <option>Yetkisiz</option>
                     </select>
                     <label htmlFor="Yetki-Belgesi" className="form-label">
-                        Yetki Belgesi
-                      </label>
-                      <input id="Numara" className="form-control" placeholder="Numara" {...register('authorityDocumentNo')} />
+                      Yetki Belgesi
+                    </label>
+                    <input id="Numara" className="form-control" placeholder="Numara" {...register('authorityDocumentNo')} />
                   </div>
                 </div>
               </Col>
@@ -1035,7 +1054,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                       <label htmlFor="tapu-tipi" className="form-label">
                         Tapu Tipi
                       </label>
-                  <select id="tapu-tipi" className="form-select" {...register('deedStatus')}>
+                      <select id="tapu-tipi" className="form-select" {...register('deedStatus')}>
                         <option>Kat Mülkiyeti</option>
                         <option>Kat İrtifakı</option>
                         <option>Hisseli</option>
@@ -1047,7 +1066,13 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                       <div className="d-flex flex-wrap gap-3">
                         {['İpotek/Haciz', 'Dava', 'Satışa Engel'].map((x) => (
                           <div className="form-check" key={x}>
-                            <input className="form-check-input" type="checkbox" id={`serh-${toId(x)}`} value={x} {...register('featuresRestrictions')} />
+                            <input
+                              className="form-check-input"
+                              type="checkbox"
+                              id={`serh-${toId(x)}`}
+                              value={x}
+                              {...register('featuresRestrictions')}
+                            />
                             <label className="form-check-label" htmlFor={`serh-${toId(x)}`}>
                               {x}
                             </label>
@@ -1066,7 +1091,12 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                   <label htmlFor="parsel-link" className="form-label">
                     Parsel Sorgu Linki (TKGM)
                   </label>
-                  <input id="parsel-link" className="form-control mb-3" placeholder="https://parselsorgu.tkgm.gov.tr/..." {...register('parcelLink')} />
+                  <input
+                    id="parsel-link"
+                    className="form-control mb-3"
+                    placeholder="https://parselsorgu.tkgm.gov.tr/..."
+                    {...register('parcelLink')}
+                  />
 
                   <label htmlFor="imar-link" className="form-label">
                     E-İmar Durumu Linki
@@ -1124,8 +1154,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                         id="enerji"
                         className="form-select"
                         value={hasEnergyCert}
-                        onChange={(e) => setHasEnergyCert((e.target.value as 'Yok' | 'Var') || 'Yok')}
-                      >
+                        onChange={(e) => setHasEnergyCert((e.target.value as 'Yok' | 'Var') || 'Yok')}>
                         {yesNoOptions.map((x) => (
                           <option key={x} value={x}>
                             {x}
@@ -1173,7 +1202,13 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                       <label htmlFor="muteahhit" className="form-label">
                         Müteahhitlik Notları
                       </label>
-                      <textarea id="muteahhit" className="form-control" rows={3} placeholder="Kat karşılığı sözleşme detayları vb." {...register('contractorNotes')} />
+                      <textarea
+                        id="muteahhit"
+                        className="form-control"
+                        rows={3}
+                        placeholder="Kat karşılığı sözleşme detayları vb."
+                        {...register('contractorNotes')}
+                      />
                     </Col>
                   </Row>
                 </div>
@@ -1270,7 +1305,13 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                         <label htmlFor="kiraci-not" className="form-label">
                           Kiracı Notu
                         </label>
-                        <textarea id="kiraci-not" className="form-control" rows={2} placeholder="Tahliye süreci, ödeme düzeni vb." {...register('tenantNote')} />
+                        <textarea
+                          id="kiraci-not"
+                          className="form-control"
+                          rows={2}
+                          placeholder="Tahliye süreci, ödeme düzeni vb."
+                          {...register('tenantNote')}
+                        />
                       </Col>
                     </Row>
                   )}
@@ -1355,12 +1396,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                 <label htmlFor="haciz" className="form-label">
                   Haciz?
                 </label>
-                <select
-                  id="haciz"
-                  className="form-select"
-                  value={hasLien}
-                  onChange={(e) => setHasLien((e.target.value as 'Yok' | 'Var') || 'Yok')}
-                >
+                <select id="haciz" className="form-select" value={hasLien} onChange={(e) => setHasLien((e.target.value as 'Yok' | 'Var') || 'Yok')}>
                   {yesNoOptions.map((x) => (
                     <option key={x} value={x}>
                       {x}
@@ -1396,7 +1432,13 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                     <label htmlFor="haciz-detay" className="form-label">
                       Haciz Detayı
                     </label>
-                    <textarea id="haciz-detay" className="form-control" rows={2} placeholder="Tarih, karar, şerh açıklaması vb." {...register('lienDetails')} />
+                    <textarea
+                      id="haciz-detay"
+                      className="form-control"
+                      rows={2}
+                      placeholder="Tarih, karar, şerh açıklaması vb."
+                      {...register('lienDetails')}
+                    />
                   </Col>
                 </>
               )}
@@ -1426,7 +1468,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ propertyId }),
                           })
-                          const data = await res.json().catch(() => ({})) as { error?: string }
+                          const data = (await res.json().catch(() => ({}))) as { error?: string }
                           if (!res.ok) throw new Error(data.error || 'Talep oluşturulamadı')
                           toast.success('Saha kontrolü talebi oluşturuldu. Listeye yönlendiriliyorsunuz.')
                           router.push('/panel/saha/kontrol')
@@ -1436,11 +1478,12 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                         }
                       } else {
                         setRequestFieldInspectionAfterSave(true)
-                        toast.info('İlan kaydedildikten sonra saha kontrolü talebi oluşturulacak. Kaydet\'e tıklayın; ardından saha kontrol listesine yönlendirileceksiniz.')
+                        toast.info(
+                          "İlan kaydedildikten sonra saha kontrolü talebi oluşturulacak. Kaydet'e tıklayın; ardından saha kontrol listesine yönlendirileceksiniz.",
+                        )
                       }
                     }}
-                    disabled={isSubmitting}
-                  >
+                    disabled={isSubmitting}>
                     Ev / Saha Eksper Çekimi İste
                   </Button>
                   <Button variant="outline-warning" size="sm" type="button" disabled>
@@ -1448,7 +1491,9 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                   </Button>
                 </div>
                 <div className="text-muted small mt-2">
-                  {propertyId ? 'Saha eksper talebi oluşturulur ve Saha Kontrol listesine yönlendirilirsiniz.' : 'Yeni ilanda: Önce "İlan Ekle" ile kaydedin veya bu butona tıklayıp kaydettikten sonra listeye gidebilirsiniz.'}
+                  {propertyId
+                    ? 'Saha eksper talebi oluşturulur ve Saha Kontrol listesine yönlendirilirsiniz.'
+                    : 'Yeni ilanda: Önce "İlan Ekle" ile kaydedin veya bu butona tıklayıp kaydettikten sonra listeye gidebilirsiniz.'}
                 </div>
               </Col>
 
@@ -1488,8 +1533,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
             </Col>
             <Col lg={2}>
               <Link href={isEdit && propertyId ? `/property/details/${propertyId}` : '/property/grid'} className="btn btn-outline-secondary w-100">
-                  İptal
-                </Link>
+                İptal
+              </Link>
             </Col>
           </Row>
         </div>

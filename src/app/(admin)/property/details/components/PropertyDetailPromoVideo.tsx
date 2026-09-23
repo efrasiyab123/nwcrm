@@ -1,6 +1,7 @@
 'use client'
 
 import { resolveMediaUrl } from '@/lib/mediaRef'
+import { propertyVideo } from '@/lib/property-media'
 
 type Props = {
   promoVideo: string | null
@@ -8,7 +9,33 @@ type Props = {
 }
 
 export default function PropertyDetailPromoVideo({ promoVideo, title }: Props) {
-  const src = resolveMediaUrl(promoVideo)
+  let video
+  try {
+    video = propertyVideo(promoVideo)
+  } catch {
+    return <p className="text-muted">Video bağlantısı geçersiz; ilanı düzenleyerek güncelleyin.</p>
+  }
+  if (!video) return null
+  if (video.kind === 'youtube')
+    return (
+      <div className="ratio ratio-16x9 mt-3">
+        <iframe
+          src={video.embed}
+          title={`${title} tanıtım videosu`}
+          allowFullScreen
+          loading="lazy"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allow="encrypted-media; picture-in-picture"
+        />
+      </div>
+    )
+  if (video.kind === 'instagram')
+    return (
+      <a className="btn btn-outline-primary mt-3" href={video.ref} target="_blank" rel="noopener noreferrer">
+        Instagram videosunu aç ↗
+      </a>
+    )
+  const src = resolveMediaUrl(video.ref)
   if (!src) return null
 
   return (

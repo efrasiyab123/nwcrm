@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { orderedPropertyImages } from '@/lib/property-media'
 import Image from 'next/image'
 import { Modal } from 'react-bootstrap'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
@@ -19,43 +20,8 @@ type Props = {
   alt: string
 }
 
-function mediaKey(ref: string | null | undefined): string | null {
-  if (!ref) return null
-  const t = ref.trim()
-  if (!t) return null
-  return canonicalMediaKey(t) ?? t
-}
-
-/**
- * İlişkideki her satırı ayrı tut (agresif canonical tekil yapma yok); yalnızca kapakla aynı dosyayı
- * tekrar göstermeyi engelle. extra.* listesi ile çakışanları tekil tut.
- */
-function mergeGalleryRefs(mainimage: string | null, images: { url: string }[], extraRefs: string[] | undefined): string[] {
-  const mainK = mediaKey(mainimage)
-  const out: string[] = []
-  if (mainimage?.trim()) out.push(mainimage.trim())
-  for (const i of images) {
-    const u = (i.url ?? '').trim()
-    if (!u) continue
-    const k = mediaKey(u)
-    if (mainK && k && k === mainK) continue
-    out.push(u)
-  }
-  const seenKeys = new Set(out.map((u) => mediaKey(u) ?? u))
-  for (const raw of extraRefs || []) {
-    const t = typeof raw === 'string' ? raw.trim() : ''
-    if (!t) continue
-    const k = mediaKey(t)
-    if (mainK && k && k === mainK) continue
-    if (k && seenKeys.has(k)) continue
-    if (k) seenKeys.add(k)
-    out.push(t)
-  }
-  return out
-}
-
 export default function PropertyDetailGallery({ mainimage, images, extraImageRefs, alt }: Props) {
-  const allUrls = mergeGalleryRefs(mainimage, images, extraImageRefs)
+  const allUrls = orderedPropertyImages(images, { imageUrls: extraImageRefs }, mainimage)
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [imgError, setImgError] = useState<Record<number, boolean>>({})
@@ -63,10 +29,7 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
 
   const displayUrls = allUrls.length ? allUrls : []
   const mainSrcRaw = displayUrls[0] ? toSrc(displayUrls[0]) : null
-  const mainSrc =
-    mainSrcRaw && isManagedMediaUrl(mainSrcRaw)
-      ? `${mainSrcRaw}?v=${cacheBuster}`
-      : mainSrcRaw
+  const mainSrc = mainSrcRaw && isManagedMediaUrl(mainSrcRaw) ? `${mainSrcRaw}?v=${cacheBuster}` : mainSrcRaw
 
   const openLightbox = (index: number) => setLightboxIndex(index)
   const closeLightbox = () => setLightboxIndex(null)
@@ -80,8 +43,7 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
         className="position-relative rounded overflow-hidden bg-light"
         style={{ aspectRatio: '16/9', cursor: displayUrls.length ? 'pointer' : 'default' }}
         onClick={() => displayUrls.length && openLightbox(0)}
-        role={displayUrls.length ? 'button' : undefined}
-      >
+        role={displayUrls.length ? 'button' : undefined}>
         {mainSrc ? (
           <Image
             key={mainSrc}
@@ -121,15 +83,14 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
                 onClick={(e) => {
                   e.stopPropagation()
                   openLightbox(idx)
-                }}
-              >
+                }}>
                 {src ? (
                   <img
                     src={src}
                     alt=""
                     className="w-100 h-100 object-fit-cover"
                     onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = 'none'
+                      ;(e.target as HTMLImageElement).style.display = 'none'
                     }}
                   />
                 ) : null}
@@ -141,8 +102,7 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
               type="button"
               className="border rounded d-flex align-items-center justify-content-center flex-shrink-0 text-muted small"
               style={{ width: 72, height: 48 }}
-              onClick={() => openLightbox(0)}
-            >
+              onClick={() => openLightbox(0)}>
               +{displayUrls.length - 8}
             </button>
           )}
@@ -158,19 +118,16 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
         className="modal-lightbox"
         contentClassName="border-0 shadow-lg"
         dialogClassName="modal-lightbox-dialog"
-        backdropClassName="bg-dark opacity-75"
-      >
+        backdropClassName="bg-dark opacity-75">
         <Modal.Body className="p-0 position-relative">
           {lightboxIndex !== null && displayUrls[lightboxIndex] && (
             <div className="modal-lightbox-viewport">
               <img
-                src={
-                  (() => {
-                    const srcRaw = toSrc(displayUrls[lightboxIndex])
-                    if (!srcRaw) return ''
-                    return isManagedMediaUrl(srcRaw) ? `${srcRaw}?v=${cacheBuster}` : srcRaw
-                  })()
-                }
+                src={(() => {
+                  const srcRaw = toSrc(displayUrls[lightboxIndex])
+                  if (!srcRaw) return ''
+                  return isManagedMediaUrl(srcRaw) ? `${srcRaw}?v=${cacheBuster}` : srcRaw
+                })()}
                 alt={`${alt} ${lightboxIndex + 1}`}
                 className="d-block mx-auto"
                 style={{
@@ -181,7 +138,7 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
                   objectFit: 'contain',
                 }}
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = placeholder.src
+                  ;(e.target as HTMLImageElement).src = placeholder.src
                 }}
               />
             </div>
@@ -194,8 +151,7 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
                 onClick={(e) => {
                   e.stopPropagation()
                   goPrev()
-                }}
-              >
+                }}>
                 <IconifyIcon icon="solar:alt-arrow-left-bold" width={24} height={24} />
               </button>
               <button
@@ -204,19 +160,13 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
                 onClick={(e) => {
                   e.stopPropagation()
                   goNext()
-                }}
-              >
+                }}>
                 <IconifyIcon icon="solar:alt-arrow-right-bold" width={24} height={24} />
               </button>
             </>
           )}
           <div className="position-absolute top-0 end-0 m-2 z-3">
-            <button
-              type="button"
-              className="btn btn-light btn-icon rounded-circle"
-              onClick={closeLightbox}
-              aria-label="Kapat"
-            >
+            <button type="button" className="btn btn-light btn-icon rounded-circle" onClick={closeLightbox} aria-label="Kapat">
               <IconifyIcon icon="solar:close-circle-bold" width={28} height={28} />
             </button>
           </div>
@@ -226,8 +176,7 @@ export default function PropertyDetailGallery({ mainimage, images, extraImageRef
               style={{
                 background: 'linear-gradient(transparent, rgba(0,0,0,0.75))',
                 pointerEvents: 'none',
-              }}
-            >
+              }}>
               {lightboxIndex + 1} / {displayUrls.length}
             </div>
           )}

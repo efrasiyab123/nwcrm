@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Card, Col } from 'react-bootstrap'
+import { Card, CardHeader, CardBody, Col } from 'react-bootstrap'
 
 type OwnerDetailsProps = {
   property?: { id?: string; title?: string; ownerName?: string | null; ownerPhone?: string | null; ownerEmail?: string | null }
@@ -11,10 +11,10 @@ export default function OwnerDetails({ property }: OwnerDetailsProps) {
   return (
     <Col xl={3} lg={4}>
       <Card>
-        <Card.Header>
+        <CardHeader>
           <h4 className="mb-0">Mülk sahibi</h4>
-        </Card.Header>
-        <Card.Body>
+        </CardHeader>
+        <CardBody>
           <div
             className="rounded-circle bg-primary-subtle text-primary d-flex justify-content-center align-items-center mb-3"
             style={{ width: 56, height: 56, fontSize: 22 }}>
@@ -34,19 +34,19 @@ export default function OwnerDetails({ property }: OwnerDetailsProps) {
           {!property?.ownerPhone && !property?.ownerEmail && (
             <p className="small text-muted mb-0">İletişim bilgilerini mülk düzenleme ekranından ekleyebilirsiniz.</p>
           )}
-        </Card.Body>
+        </CardBody>
       </Card>
       <Card>
-        <Card.Header>
+        <CardHeader>
           <h4 className="mb-0">Yer gösterimi & takip</h4>
-        </Card.Header>
-        <Card.Body>
+        </CardHeader>
+        <CardBody>
           <p className="text-muted">Takvimden tarih ve sorumlu personel seçin. Planlanan gösterim iş panosunda da görünür.</p>
           <Link className="btn btn-primary w-100" href={`/pages/calendar?${params}`}>
             Yer gösterimi planla
           </Link>
           <p className="small text-muted mt-3 mb-0">Gösterim sonrasında görüşme kaydına müşterinin bu mülk için yorumunu ekleyin.</p>
-        </Card.Body>
+        </CardBody>
       </Card>
     </Col>
   )

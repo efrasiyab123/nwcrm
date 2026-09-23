@@ -1,5 +1,7 @@
+import { currentAccess, allRecords } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { propertyVideo } from '@/lib/property-media'
 import { logPersonnelAction } from '@/lib/personnel-action-log'
 
 function normalizeUploadRef(value: unknown): string | null {
@@ -73,83 +75,97 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       extra,
     } = body as Record<string, unknown>
 
-    const normalizedUrls = Array.isArray(imageUrls)
-      ? imageUrls.map(normalizeUploadRef).filter((u): u is string => Boolean(u))
-      : undefined
+    const normalizedUrls = Array.isArray(imageUrls) ? imageUrls.map(normalizeUploadRef).filter((u): u is string => Boolean(u)) : undefined
     const normalizedCover = normalizeUploadRef(coverPhotoName)
-    const normalizedPromoVideo =
-      promoVideo === null || promoVideo === '' ? null : normalizeUploadRef(promoVideo)
+    let normalizedPromoVideo: string | null
+    try {
+      normalizedPromoVideo = propertyVideo(promoVideo)?.ref || null
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : 'Geçersiz video' }, { status: 400 })
+    }
+    const ownerCustomerId = typeof body.ownerCustomerId === 'string' && body.ownerCustomerId.trim() ? body.ownerCustomerId.trim() : null
+    if (ownerCustomerId) {
+      const member = await currentAccess(req)
+      if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
+      const owner = await prisma.customer.findFirst({
+        where: { id: ownerCustomerId, ...(!allRecords(member.role) ? { advisorId: member.id } : {}) },
+        select: { id: true },
+      })
+      if (!owner) return NextResponse.json({ error: 'Mülk sahibi bulunamadı veya erişim yetkiniz yok' }, { status: 403 })
+    }
     const resolvedMainImage =
-      normalizedCover && (normalizedUrls ? normalizedUrls.includes(normalizedCover) : true)
-        ? normalizedCover
-        : normalizedUrls?.[0] ?? null
+      normalizedCover && (normalizedUrls ? normalizedUrls.includes(normalizedCover) : true) ? normalizedCover : (normalizedUrls?.[0] ?? null)
 
     const shouldSyncImageList = imageUrls !== undefined && Array.isArray(imageUrls)
     const existingExtraPlain =
-      existing.extra && typeof existing.extra === 'object' && !Array.isArray(existing.extra)
-        ? { ...(existing.extra as Record<string, unknown>) }
-        : {}
+      existing.extra && typeof existing.extra === 'object' && !Array.isArray(existing.extra) ? { ...(existing.extra as Record<string, unknown>) } : {}
     const bodyExtraPlain =
       extra !== undefined && typeof extra === 'object' && !Array.isArray(extra) ? { ...(extra as Record<string, unknown>) } : null
 
     const mergedExtraForDb =
-      bodyExtraPlain != null ?
-        ({ ...bodyExtraPlain, ...(shouldSyncImageList ? { imageUrls: normalizedUrls ?? [] } : {}) } as object)
-      : shouldSyncImageList ?
-        ({ ...existingExtraPlain, imageUrls: normalizedUrls ?? [] } as object)
-      : undefined
+      bodyExtraPlain != null
+        ? ({ ...bodyExtraPlain, ...(shouldSyncImageList ? { imageUrls: normalizedUrls ?? [] } : {}) } as object)
+        : shouldSyncImageList
+          ? ({ ...existingExtraPlain, imageUrls: normalizedUrls ?? [] } as object)
+          : undefined
 
-    if (status === 'Sold' && existing.status !== 'Sold' || existing.status === 'Sold' && status && status !== 'Sold') return NextResponse.json({ error: 'Satış durumu Satış merkezinden yönetilir' }, { status: 409 })
-    const property = await prisma.property.update({
-      where: { id },
-      data: {
-        ...(name != null && { title: String(name) }),
-        ...(description !== undefined && { description: description ? String(description) : null }),
-        ...(agentComment !== undefined && { agentComment: agentComment ? String(agentComment) : null }),
-        ...(publishOnWebsite !== undefined && { publishOnWebsite: publishOnWebsite === true }),
-        ...(zipCode !== undefined && { zipCode: zipCode ? String(zipCode) : null }),
-        ...(type !== undefined && { type: type ? String(type) : existing.type }),
-        ...(propertyType !== undefined && { propertyType: propertyType ? String(propertyType) : existing.propertyType }),
-        ...(status !== undefined && { status: status ? String(status) : existing.status }),
-        ...(price !== undefined && { price: price != null ? Number(price) : null }),
-        ...(bedrooms !== undefined && { bedrooms: bedrooms != null ? Number(bedrooms) : null }),
-        ...(bathrooms !== undefined && { bathrooms: bathrooms != null ? Number(bathrooms) : null }),
-        ...(sqftGross !== undefined && { sqftGross: sqftGross != null ? Number(sqftGross) : null }),
-        ...(floor !== undefined && { floor: floor != null ? Number(floor) : null }),
-        ...(buildingAge !== undefined && { buildingAge: buildingAge != null ? Number(buildingAge) : null }),
-        ...(totalFloors !== undefined && { totalFloors: totalFloors != null ? Number(totalFloors) : null }),
-        ...(heating !== undefined && { heating: heating ? String(heating) : null }),
-        ...(facade !== undefined && { facade: facade ? String(facade) : null }),
-        ...(country !== undefined && { country: country ? String(country) : null }),
-        ...(city !== undefined && { city: city ? String(city) : null }),
-        ...(district !== undefined && { district: district ? String(district) : null }),
-        ...(neighborhood !== undefined && { neighborhood: neighborhood ? String(neighborhood) : null }),
-        ...(address !== undefined && { address: address ? String(address) : null }),
-        ...(latitude !== undefined && { latitude: latitude != null ? Number(latitude) : null }),
-        ...(longitude !== undefined && { longitude: longitude != null ? Number(longitude) : null }),
-        ...(ownerName !== undefined && { ownerName: ownerName ? String(ownerName) : null }),
-        ...(ownerPhone !== undefined && { ownerPhone: ownerPhone ? String(ownerPhone) : null }),
-        ...(ownerEmail !== undefined && { ownerEmail: ownerEmail ? String(ownerEmail) : null }),
-        ...(deedStatus !== undefined && { deedStatus: deedStatus ? String(deedStatus) : null }),
-        ...(legalNotes !== undefined && { legalNotes: legalNotes ? String(legalNotes) : null }),
-        ...(commissionRate !== undefined && { commissionRate: commissionRate != null ? Number(commissionRate) : null }),
-        ...(commissionAmount !== undefined && { commissionAmount: commissionAmount != null ? Number(commissionAmount) : null }),
-        ...(financialNote !== undefined && { financialNote: financialNote ? String(financialNote) : null }),
-        ...(currency !== undefined && { currency: currency ? String(currency) : existing.currency }),
-        ...((coverPhotoName !== undefined || normalizedUrls !== undefined) && { mainimage: resolvedMainImage }),
-        ...(promoVideo !== undefined && { promoVideo: normalizedPromoVideo }),
-        ...(mergedExtraForDb !== undefined && { extra: mergedExtraForDb }),
-      },
-    })
+    if ((status === 'Sold' && existing.status !== 'Sold') || (existing.status === 'Sold' && status && status !== 'Sold'))
+      return NextResponse.json({ error: 'Satış durumu Satış merkezinden yönetilir' }, { status: 409 })
+    const property = await prisma.$transaction(async (tx) => {
+      const saved = await tx.property.update({
+        where: { id },
+        data: {
+          ...(name != null && { title: String(name) }),
+          ...(description !== undefined && { description: description ? String(description) : null }),
+          ...(agentComment !== undefined && { agentComment: agentComment ? String(agentComment) : null }),
+          ...(publishOnWebsite !== undefined && { publishOnWebsite: publishOnWebsite === true }),
+          ...(zipCode !== undefined && { zipCode: zipCode ? String(zipCode) : null }),
+          ...(type !== undefined && { type: type ? String(type) : existing.type }),
+          ...(propertyType !== undefined && { propertyType: propertyType ? String(propertyType) : existing.propertyType }),
+          ...(status !== undefined && { status: status ? String(status) : existing.status }),
+          ...(price !== undefined && { price: price != null ? Number(price) : null }),
+          ...(bedrooms !== undefined && { bedrooms: bedrooms != null ? Number(bedrooms) : null }),
+          ...(bathrooms !== undefined && { bathrooms: bathrooms != null ? Number(bathrooms) : null }),
+          ...(sqftGross !== undefined && { sqftGross: sqftGross != null ? Number(sqftGross) : null }),
+          ...(floor !== undefined && { floor: floor != null ? Number(floor) : null }),
+          ...(buildingAge !== undefined && { buildingAge: buildingAge != null ? Number(buildingAge) : null }),
+          ...(totalFloors !== undefined && { totalFloors: totalFloors != null ? Number(totalFloors) : null }),
+          ...(heating !== undefined && { heating: heating ? String(heating) : null }),
+          ...(facade !== undefined && { facade: facade ? String(facade) : null }),
+          ...(country !== undefined && { country: country ? String(country) : null }),
+          ...(city !== undefined && { city: city ? String(city) : null }),
+          ...(district !== undefined && { district: district ? String(district) : null }),
+          ...(neighborhood !== undefined && { neighborhood: neighborhood ? String(neighborhood) : null }),
+          ...(address !== undefined && { address: address ? String(address) : null }),
+          ...(latitude !== undefined && { latitude: latitude != null ? Number(latitude) : null }),
+          ...(longitude !== undefined && { longitude: longitude != null ? Number(longitude) : null }),
+          ...(body.ownerCustomerId !== undefined && { ownerCustomerId }),
+          ...(ownerName !== undefined && { ownerName: ownerName ? String(ownerName) : null }),
+          ...(ownerPhone !== undefined && { ownerPhone: ownerPhone ? String(ownerPhone) : null }),
+          ...(ownerEmail !== undefined && { ownerEmail: ownerEmail ? String(ownerEmail) : null }),
+          ...(deedStatus !== undefined && { deedStatus: deedStatus ? String(deedStatus) : null }),
+          ...(legalNotes !== undefined && { legalNotes: legalNotes ? String(legalNotes) : null }),
+          ...(commissionRate !== undefined && { commissionRate: commissionRate != null ? Number(commissionRate) : null }),
+          ...(commissionAmount !== undefined && { commissionAmount: commissionAmount != null ? Number(commissionAmount) : null }),
+          ...(financialNote !== undefined && { financialNote: financialNote ? String(financialNote) : null }),
+          ...(currency !== undefined && { currency: currency ? String(currency) : existing.currency }),
+          ...((coverPhotoName !== undefined || normalizedUrls !== undefined) && { mainimage: resolvedMainImage }),
+          ...(promoVideo !== undefined && { promoVideo: normalizedPromoVideo }),
+          ...(mergedExtraForDb !== undefined && { extra: mergedExtraForDb }),
+        },
+      })
 
-    if (imageUrls !== undefined && Array.isArray(imageUrls)) {
-      await prisma.propertyImage.deleteMany({ where: { propertyId: id } })
-      if (normalizedUrls && normalizedUrls.length > 0) {
-        await prisma.propertyImage.createMany({
-          data: normalizedUrls.map((url) => ({ propertyId: id, url })),
-        })
+      if (imageUrls !== undefined && Array.isArray(imageUrls)) {
+        await tx.propertyImage.deleteMany({ where: { propertyId: id } })
+        if (normalizedUrls && normalizedUrls.length > 0) {
+          await tx.propertyImage.createMany({
+            data: normalizedUrls.map((url) => ({ propertyId: id, url })),
+          })
+        }
       }
-    }
+
+      return saved
+    })
 
     const updated = await prisma.property.findUnique({
       where: { id },
@@ -207,7 +223,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
 
     if (body.action === 'restore_from_archive') {
-      if (await prisma.crmDeal.count({ where: { propertyId: id, stage: 'WON' } })) return NextResponse.json({ error: 'Satış kaydı olan mülk arşivden açılamaz' }, { status: 409 })
+      if (await prisma.crmDeal.count({ where: { propertyId: id, stage: 'WON' } }))
+        return NextResponse.json({ error: 'Satış kaydı olan mülk arşivden açılamaz' }, { status: 409 })
       const restored = await prisma.property.update({
         where: { id },
         data: { deletedAt: null, status: 'Active' },
@@ -251,14 +268,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       SOLD_BY_OTHER: 'Başkası sattı',
     }
 
-
     const existing = await prisma.property.findUnique({ where: { id }, select: { extra: true } })
     if (!existing) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
 
     const existingExtra =
-      existing.extra && typeof existing.extra === 'object' && !Array.isArray(existing.extra)
-        ? (existing.extra as Record<string, unknown>)
-        : {}
+      existing.extra && typeof existing.extra === 'object' && !Array.isArray(existing.extra) ? (existing.extra as Record<string, unknown>) : {}
 
     const updated = await prisma.$transaction(async (tx) => {
       const property = await tx.property.update({
@@ -308,7 +322,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (message.toLowerCase().includes('foreign key')) {
       return NextResponse.json(
         { error: 'Bu ilan baska kayitlarla iliskili oldugu icin kalici silinemez. Once bagli kayitlari temizleyin.' },
-        { status: 400 }
+        { status: 400 },
       )
     }
     return NextResponse.json({ error: 'İşlem başarısız oldu' }, { status: 500 })

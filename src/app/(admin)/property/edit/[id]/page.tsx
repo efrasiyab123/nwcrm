@@ -93,6 +93,7 @@ export default async function PropertyEditPage({ params }: Props) {
     address: property.address,
     latitude: property.latitude,
     longitude: property.longitude,
+    ownerCustomerId: property.ownerCustomerId,
     ownerName: property.ownerName,
     ownerPhone: property.ownerPhone,
     ownerEmail: property.ownerEmail,

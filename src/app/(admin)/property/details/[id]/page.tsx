@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import PageTitle from '@/components/PageTitle'
 import { prisma } from '@/lib/db'
 import { isPrismaTimeoutError } from '@/lib/prisma-timeout'
@@ -8,7 +9,7 @@ import OwnerDetails from '../components/OwnerDetails'
 
 export const dynamic = 'force-dynamic'
 
-type Props = { params: Promise<{ id: string }> }
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ view?: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
@@ -21,8 +22,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: p ? `${p.title} - İlan Detayı` : 'İlan Detayı' }
 }
 
-export default async function PropertyDetailPage({ params }: Props) {
+export default async function PropertyDetailPage({ params, searchParams }: Props) {
   const { id } = await params
+  const presentation = (await searchParams).view !== 'internal'
   let property: any = null
   let hasDbTimeout = false
   try {
@@ -90,9 +92,21 @@ export default async function PropertyDetailPage({ params }: Props) {
   return (
     <>
       <PageTitle title={property.title} subName="Emlak - İlan Detayı" />
+      <div className="d-flex justify-content-between align-items-center gap-3 mb-3">
+        <span className="text-muted">
+          {presentation ? 'Sunum modu · Mülk sahibi, iç notlar ve finans bilgileri gizli.' : 'Personel görünümü · Özel bilgiler gösteriliyor.'}
+        </span>
+        <Link
+          prefetch={false}
+          className="btn btn-outline-primary flex-shrink-0"
+          href={`/property/details/${id}${presentation ? '?view=internal' : ''}`}>
+          {presentation ? 'Tüm bilgileri göster' : 'Sunum moduna geç'}
+        </Link>
+      </div>
       <div className="row">
         <PropertyDetailView
           property={property}
+          presentation={presentation}
           latestInspection={latestInspection}
           lienAlert={{
             activeCount: lienAlert._count._all,
@@ -100,7 +114,7 @@ export default async function PropertyDetailPage({ params }: Props) {
             blockingCount,
           }}
         />
-        <OwnerDetails property={property} />
+        {!presentation && <OwnerDetails property={property} />}
       </div>
     </>
   )
