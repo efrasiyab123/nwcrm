@@ -280,7 +280,7 @@ export default function ExpenseEntryView() {
                   <Form.Control
                     type="file"
                     accept="image/*,.pdf"
-                    onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)}
+                    onChange={(e) => setDocumentFile((e.target as HTMLInputElement).files?.[0] ?? null)}
                   />
                   {documentFile && <small className="text-muted d-block mt-1">{documentFile.name}</small>}
                 </Form.Group>

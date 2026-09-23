@@ -333,7 +333,7 @@ export default function VehicleHandoverView() {
                   <Form.Control
                     type="file"
                     accept="image/*"
-                    onChange={(e) => setReturnPhotoFile(e.target.files?.[0] ?? null)}
+                    onChange={(e) => setReturnPhotoFile((e.target as HTMLInputElement).files?.[0] ?? null)}
                   />
                   {returnPhotoFile && (
                     <small className="text-muted d-block mt-1">{returnPhotoFile.name}</small>

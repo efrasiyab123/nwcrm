@@ -1,11 +1,15 @@
+import { currentAccess, isAdmin } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { hash } from 'bcryptjs'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const actor = await currentAccess(req)
+    if (!actor || !isAdmin(actor.role)) return NextResponse.json({ error: "Yönetici yetkisi gerekli" }, { status: 403 })
     const { id } = await params
     const body = (await req.json().catch(() => ({}))) as { role?: string; isActive?: boolean; newPassword?: string }
+    if (id === actor.id && (body.isActive === false || body.role && !isAdmin(body.role))) return NextResponse.json({ error: "Kendi yönetici yetkinizi kaldıramazsınız" }, { status: 400 })
     const data: { role?: string; isActive?: boolean; passwordHash?: string } = {}
     if (typeof body.role === 'string' && body.role.trim()) data.role = body.role.trim()
     if (typeof body.isActive === 'boolean') data.isActive = body.isActive
@@ -33,9 +37,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const actor = await currentAccess(req)
+    if (!actor || !isAdmin(actor.role)) return NextResponse.json({ error: "Yönetici yetkisi gerekli" }, { status: 403 })
+    if ((await params).id === actor.id) return NextResponse.json({ error: "Kendi hesabınızı silemezsiniz" }, { status: 400 })
     const { id } = await params
+    if (await prisma.crmDeal.count({ where: { OR: [{advisorId:id},{closedById:id},{createdById:id}] } }) || await prisma.property.count({where:{OR:[{uploadedById:id},{portfolioAdvisorId:id}]}})) return NextResponse.json({error:'Personelin satış/portföy geçmişi var. Silmek yerine pasife alın.'},{status:409})
     await prisma.user.delete({ where: { id } })
     return NextResponse.json({ success: true })
   } catch (error) {

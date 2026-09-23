@@ -17,6 +17,7 @@ import {
   TabPane,
   Tabs,
 } from 'react-bootstrap'
+import type { Inspection } from './FieldInspectionDetail'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 
 const PropertyMapOSM = dynamic(
@@ -28,23 +29,7 @@ type Room = { id: string; roomType: string; roomName: string; order: number }
 type CheckItem = { id: string; roomId: string | null; itemKey: string; itemLabel: string; status: string; note: string | null }
 type Media = { id: string; path: string; mediaType: string; roomId: string | null; checkItemId: string | null }
 
-type Inspection = {
-  id: string
-  status: string
-  identityData: Record<string, unknown> | null
-  legalData: Record<string, unknown> | null
-  buildingData: Record<string, unknown> | null
-  systemsData: Record<string, unknown> | null
-  extrasData: Record<string, unknown> | null
-  resultData: Record<string, unknown> | null
-  locationLat: number | null
-  locationLng: number | null
-  addressVerified: boolean | null
-  rooms: Room[]
-  checkItems: CheckItem[]
-  media: Media[]
-  property?: { latitude?: number | null; longitude?: number | null } | null
-}
+
 
 const STEPS = [
   { key: 'a', title: 'Kimlik & Konum', icon: 'solar:map-point-wave-bold-duotone' },
@@ -435,7 +420,7 @@ export default function InspectionFormStepper({
                       accept="image/*"
                       className="form-control"
                       onChange={(e) => {
-                        const f = e.target.files?.[0]
+                        const f = (e.target as HTMLInputElement).files?.[0]
                         if (f) uploadFile(f, { category: 'identity' })
                       }}
                     />
@@ -509,7 +494,7 @@ export default function InspectionFormStepper({
                     accept="image/*,application/pdf"
                     className="form-control"
                     onChange={(e) => {
-                      const f = e.target.files?.[0]
+                      const f = (e.target as HTMLInputElement).files?.[0]
                       if (f) uploadFile(f, { category: 'legal' })
                     }}
                   />
@@ -603,7 +588,7 @@ export default function InspectionFormStepper({
                         accept="image/*"
                         className="form-control form-control-sm"
                         onChange={(e) => {
-                          const f = e.target.files?.[0]
+                          const f = (e.target as HTMLInputElement).files?.[0]
                           if (f) uploadFile(f, { category: 'systems_electric' })
                         }}
                       />
@@ -637,7 +622,7 @@ export default function InspectionFormStepper({
                         accept="image/*"
                         className="form-control form-control-sm"
                         onChange={(e) => {
-                          const f = e.target.files?.[0]
+                          const f = (e.target as HTMLInputElement).files?.[0]
                           if (f) uploadFile(f, { category: 'systems_plumbing' })
                         }}
                       />
@@ -671,7 +656,7 @@ export default function InspectionFormStepper({
                         accept="image/*"
                         className="form-control form-control-sm"
                         onChange={(e) => {
-                          const f = e.target.files?.[0]
+                          const f = (e.target as HTMLInputElement).files?.[0]
                           if (f) uploadFile(f, { category: 'systems_heating' })
                         }}
                       />
@@ -755,7 +740,7 @@ export default function InspectionFormStepper({
                               className="form-control form-control-sm"
                               style={{ width: 120 }}
                               onChange={(e) => {
-                                const f = e.target.files?.[0]
+                                const f = (e.target as HTMLInputElement).files?.[0]
                                 if (f) uploadFile(f, { checkItemId: item.id, roomId: room.id })
                               }}
                             />
@@ -799,7 +784,7 @@ export default function InspectionFormStepper({
                         accept="image/*"
                         className="form-control form-control-sm"
                         onChange={(e) => {
-                          const f = e.target.files?.[0]
+                          const f = (e.target as HTMLInputElement).files?.[0]
                           if (f) uploadFile(f, { category: 'extras_havuz' })
                         }}
                       />
@@ -831,7 +816,7 @@ export default function InspectionFormStepper({
                         accept="image/*"
                         className="form-control form-control-sm"
                         onChange={(e) => {
-                          const f = e.target.files?.[0]
+                          const f = (e.target as HTMLInputElement).files?.[0]
                           if (f) uploadFile(f, { category: 'extras_bahce' })
                         }}
                       />
@@ -863,7 +848,7 @@ export default function InspectionFormStepper({
                         accept="image/*"
                         className="form-control form-control-sm"
                         onChange={(e) => {
-                          const f = e.target.files?.[0]
+                          const f = (e.target as HTMLInputElement).files?.[0]
                           if (f) uploadFile(f, { category: 'extras_garaj' })
                         }}
                       />

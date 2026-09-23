@@ -65,7 +65,7 @@ export default function ValuationDetayModal({ valuationId, onClose, onRefresh }:
   useEffect(() => { loadDetail() }, [valuationId])
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const file = (e.target as HTMLInputElement).files?.[0]
     if (!file) return
     if (file.type !== 'application/pdf') {
       toast.error('Sadece PDF yükleyebilirsiniz.')

@@ -36,7 +36,7 @@ export async function buildValuationSummaryRows(requestIds: string[]): Promise<V
   const byId = new Map(rows.map((r) => [r.id, r]))
 
   return uniqueIds
-    .map((id) => {
+    .map((id): ValuationSummaryRow | null => {
       const row = byId.get(id)
       if (!row) return null
       const data = mergeReportData(row.reportData)

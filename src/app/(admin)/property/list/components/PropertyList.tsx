@@ -1,3 +1,4 @@
+import { serverRecordScope } from '@/lib/server-record-scope'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { prisma } from '@/lib/db'
 import { isPrismaTimeoutError } from '@/lib/prisma-timeout'
@@ -70,8 +71,9 @@ const PropertyList = async ({ filter }: Props) => {
           ? { deletedAt: null, OR: [{ type: 'Rent' }, { type: 'Kiralik' }] }
           : { deletedAt: null }
   try {
+    const scope = await serverRecordScope()
     list = await prisma.property.findMany({
-      where,
+      where: { AND: [where, ...(scope.all ? [] : [{ OR: [{ portfolioAdvisorId: scope.id }, { uploadedById: scope.id }] }])] },
       orderBy: { createdAt: 'desc' },
       take: 50,
     })
@@ -211,16 +213,12 @@ const PropertyList = async ({ filter }: Props) => {
                         <td>{priceStr}</td>
                         <td>
                           <div className="d-flex gap-2">
-                            <Button variant="light" size="sm" asChild>
-                              <Link href={`/property/details/${item.id}`}>
+                            <Link href={`/property/details/${item.id}`} className="btn btn-light btn-sm">
                                 <IconifyIcon icon="solar:eye-broken" className="align-middle fs-18" />
                               </Link>
-                            </Button>
-                            <Button variant="soft-primary" size="sm" asChild>
-                              <Link href={`/property/edit/${item.id}`}>
+                            <Link href={`/property/edit/${item.id}`} className="btn btn-soft-primary btn-sm">
                                 <IconifyIcon icon="solar:pen-2-broken" className="align-middle fs-18" />
                               </Link>
-                            </Button>
                             {item.deletedAt ? (
                               <PropertyArchiveActionsButton propertyId={item.id} compact />
                             ) : (

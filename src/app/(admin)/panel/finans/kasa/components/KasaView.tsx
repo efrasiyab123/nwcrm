@@ -988,7 +988,7 @@ function KasaNewTransactionForm({
                   value={tutar}
                   onChange={(e) => setTutar(e.target.value)}
                   placeholder="0,00"
-                  required={transactionType !== 'DEVIR'}
+                  required
                 />
               </Form.Group>
               <Row>

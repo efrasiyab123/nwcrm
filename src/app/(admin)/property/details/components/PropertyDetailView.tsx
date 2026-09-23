@@ -1,3 +1,5 @@
+import SalesWorkspace from '@/components/crm/SalesWorkspace'
+import MeetingTimeline from '@/components/crm/MeetingTimeline'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import Link from 'next/link'
 import { Button, Card, CardBody, Col, Row } from 'react-bootstrap'
@@ -242,6 +244,7 @@ export default function PropertyDetailView({ property, latestInspection = null, 
             <p className="fw-medium text-dark fs-18 mb-0">{priceStr}</p>
           </div>
 
+          <SalesWorkspace propertyId={property.id} compact /><MeetingTimeline propertyId={property.id} propertyTitle={property.title} />
           <PropertyFieldInspectionBand propertyId={property.id} latestInspection={latestInspection} />
           {(lienAlert?.activeCount || 0) > 0 ? (
             <div className="alert alert-danger py-2 mt-2 mb-3">

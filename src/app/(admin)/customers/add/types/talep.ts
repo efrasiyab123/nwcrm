@@ -73,9 +73,9 @@ export const defaultTalep = (id: string): TalepItem => ({
   manzara: 'yok',
   aciliyet: 'normal',
   hedefTarih: '',
-  ekCephe: 'güney, batı',
-  isitma: 'yerden / kombi',
-  ozelKriterler: 'jeneratör, deprem izolatörü',
+  ekCephe: '',
+  isitma: '',
+  ozelKriterler: '',
   aciklama: '',
 })
 

@@ -147,8 +147,8 @@ export async function POST(req: NextRequest) {
     const created = await prisma.tapuTransaction.create({
       data: {
         propertyId: String(propertyId),
-        transactionType: type,
-        status: stat,
+        transactionType: String(type),
+        status: String(stat),
         malikCariId: malikCariId ? String(malikCariId) : null,
         malikCustomerId: malikCustomerId ? String(malikCustomerId) : null,
         musteriCariId: musteriCariId ? String(musteriCariId) : null,

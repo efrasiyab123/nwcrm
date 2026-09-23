@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 
@@ -89,8 +90,8 @@ export async function POST(req: NextRequest) {
     const created = await prisma.propertyAttributeChange.create({
       data: {
         propertyId: String(propertyId),
-        islemTuru: tur,
-        status: stat,
+        islemTuru: String(tur),
+        status: String(stat),
         basvuruTarihi: basvuruTarihi ? new Date(String(basvuruTarihi)) : null,
         hedefTamamlanmaTarihi: hedefTamamlanmaTarihi ? new Date(String(hedefTamamlanmaTarihi)) : null,
         sonucTarihi: sonucTarihi ? new Date(String(sonucTarihi)) : null,
@@ -98,7 +99,7 @@ export async function POST(req: NextRequest) {
         notes: notes ? String(notes) : null,
         eskiNitelik: eskiNitelik != null ? String(eskiNitelik) : null,
         yeniNitelik: yeniNitelik != null ? String(yeniNitelik) : null,
-        degisenAlanlar: Array.isArray(degisenAlanlar) ? degisenAlanlar : null,
+        degisenAlanlar: Array.isArray(degisenAlanlar) ? degisenAlanlar : Prisma.DbNull,
         kurum: kurum ? String(kurum) : null,
         dosyaNo: dosyaNo ? String(dosyaNo) : null,
         islemYapanKisi: islemYapanKisi ? String(islemYapanKisi) : null,

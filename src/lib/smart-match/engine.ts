@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { isActiveTalep, scoreTalepWithProperty } from './scoring'
 import type { TalepLike } from './types'
@@ -9,28 +10,31 @@ type RunResult = {
   partial: number
 }
 
-function readActiveTalep(talepler: unknown): TalepLike | null {
-  if (!Array.isArray(talepler)) return null
-  const first = talepler.find((t) => t && typeof t === 'object' && isActiveTalep(t as TalepLike))
-  return first ? (first as TalepLike) : null
+function readActiveTalepler(talepler: unknown): TalepLike[] {
+  if (!Array.isArray(talepler)) return []
+  return talepler.filter((t): t is TalepLike => !!t && typeof t === 'object' && isActiveTalep(t as TalepLike))
 }
 
 export async function runSmartMatch(topN = 30): Promise<RunResult> {
-  const smartMatch = getSmartMatchDelegate()
+  getSmartMatchDelegate()
+  return prisma.$transaction(async tx => {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(823742)`
+  const smartMatch = tx.smartMatch
+  await smartMatch.updateMany({ data: { score: 0 } })
   const [customers, properties] = await Promise.all([
-    prisma.customer.findMany({
+    tx.customer.findMany({
       where: {
         durum: 'Aktif',
-        talepler: { not: null },
+        talepler: { not: Prisma.DbNull },
       },
       select: {
         id: true,
         adSoyad: true,
         talepler: true,
       },
-      take: 1000,
+
     }),
-    prisma.property.findMany({
+    tx.property.findMany({
       where: { deletedAt: null, status: { in: ['Active', 'Aktif'] } },
       select: {
         id: true,
@@ -42,11 +46,13 @@ export async function runSmartMatch(topN = 30): Promise<RunResult> {
         neighborhood: true,
         price: true,
         currency: true,
+        latitude: true,
+        longitude: true,
         sqftGross: true,
         bedrooms: true,
         bathrooms: true,
       },
-      take: 2000,
+
     }),
   ])
 
@@ -55,47 +61,46 @@ export async function runSmartMatch(topN = 30): Promise<RunResult> {
   let partial = 0
 
   for (const customer of customers) {
-    const talep = readActiveTalep(customer.talepler)
-    if (!talep) continue
-    const talepId = talep.id || `talep-${customer.id}`
+    for (const [index, talep] of readActiveTalepler(customer.talepler).entries()) {
+      const talepId = talep.id || `talep-${customer.id}-${index}`
 
-    const scored = properties
-      .map((property) => ({
-        property,
-        result: scoreTalepWithProperty(talep, property),
-      }))
-      .filter((x) => x.result.score >= 50)
-      .sort((a, b) => b.result.score - a.result.score)
-      .slice(0, topN)
+      const scored = properties
+        .map((property) => ({
+          property,
+          result: scoreTalepWithProperty(talep, property),
+        }))
+        .filter((x) => x.result.score >= 50)
+        .sort((a, b) => b.result.score - a.result.score)
+        .slice(0, topN)
 
-    for (const row of scored) {
-      total += 1
-      if (row.result.score >= 80) suggested += 1
-      else partial += 1
-      await smartMatch.upsert({
-        where: {
-          customerId_propertyId_talepId: {
+      for (const row of scored) {
+        total += 1
+        if (row.result.score >= 80) suggested += 1
+        else partial += 1
+        await smartMatch.upsert({
+          where: {
+            customerId_propertyId_talepId: {
+              customerId: customer.id,
+              propertyId: row.property.id,
+              talepId,
+            },
+          },
+          update: {
+            score: row.result.score,
+            scoreBreakdown: { parts: row.result.parts },
+          },
+          create: {
             customerId: customer.id,
             propertyId: row.property.id,
             talepId,
+            score: row.result.score,
+            scoreBreakdown: { parts: row.result.parts },
+            status: row.result.score >= 80 ? 'SUGGESTED' : 'REVIEW',
           },
-        },
-        update: {
-          score: row.result.score,
-          scoreBreakdown: { parts: row.result.parts },
-          status: row.result.score >= 80 ? 'SUGGESTED' : 'REVIEW',
-        },
-        create: {
-          customerId: customer.id,
-          propertyId: row.property.id,
-          talepId,
-          score: row.result.score,
-          scoreBreakdown: { parts: row.result.parts },
-          status: row.result.score >= 80 ? 'SUGGESTED' : 'REVIEW',
-        },
-      })
+        })
+      }
     }
   }
-
   return { total, suggested, partial }
+  }, { timeout: 120000 })
 }

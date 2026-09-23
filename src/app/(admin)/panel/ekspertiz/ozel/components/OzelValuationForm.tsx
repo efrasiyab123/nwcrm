@@ -339,7 +339,7 @@ export default function OzelValuationForm({ properties, caris, customers, users,
       <h6 className="text-muted border-bottom pb-1 mb-2 mt-3">Rapor PDF</h6>
       <Row className="g-2">
         <Col xs={12}>
-          <Form.Control type="file" accept="application/pdf" onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)} />
+          <Form.Control type="file" accept="application/pdf" onChange={(e) => setPdfFile((e.target as HTMLInputElement).files?.[0] ?? null)} />
           {pdfFile && <Form.Text className="text-muted">Seçili: {pdfFile.name} ({(pdfFile.size / 1024).toFixed(1)} KB)</Form.Text>}
         </Col>
       </Row>

@@ -107,11 +107,7 @@ export async function PATCH(
       const missing: string[] = []
       const av = full?.addressVerified
       const addressVerifiedOk =
-        av === true ||
-        av === false ||
-        av === 'E' ||
-        av === 'H' ||
-        (typeof av === 'string' && av.length > 0)
+        typeof av === 'boolean'
       if (!addressVerifiedOk) missing.push('Adres doğruluğu seçilmedi')
       if (!media.some((m) => m.category === 'identity')) missing.push('Bina girişi fotoğrafı yüklenmedi')
       const tapuTypeRaw = legalData?.tapuType

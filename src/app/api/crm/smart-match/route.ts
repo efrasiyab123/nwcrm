@@ -1,8 +1,11 @@
+import { currentAccess, allRecords } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { getSmartMatchDelegate } from '@/lib/smart-match/delegate'
 
 export async function GET(req: NextRequest) {
   try {
+    const actor = await currentAccess(req)
+    if (!actor) return NextResponse.json({ error: "Oturum gerekli" }, { status: 401 })
     const { searchParams } = new URL(req.url)
     const minScore = Number(searchParams.get('minScore') || '50')
     const status = searchParams.get('status')
@@ -10,6 +13,8 @@ export async function GET(req: NextRequest) {
     const smartMatch = getSmartMatchDelegate()
     const items = await smartMatch.findMany({
       where: {
+        ...(!allRecords(actor.role) ? { customer: { advisorId: actor.id } } : {}),
+        property: { deletedAt: null, status: { in: ["Active", "Aktif"] } },
         score: { gte: Number.isFinite(minScore) ? minScore : 50 },
         ...(status ? { status } : {}),
       },

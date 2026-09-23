@@ -40,7 +40,7 @@ export default function KontratDetayModal({ contractId, onClose, onRefresh }: Pr
   useEffect(() => { fetch('/api/finans/accounts').then((r) => r.json()).then((d) => setAccounts(Array.isArray(d) ? d : [])) }, [])
 
   const uploadDoc = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const file = (e.target as HTMLInputElement).files?.[0]
     if (!file) return
     if (file.type !== 'application/pdf') return toast.error('Sadece PDF')
     const fd = new FormData()

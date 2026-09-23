@@ -157,16 +157,12 @@ export default function BordroDashboardView({ onNavigateToCreate, onNavigateToLi
               {onNavigateToCreate ? (
                 <Button variant="outline-primary" size="sm" onClick={onNavigateToCreate}>Bordro Oluştur</Button>
               ) : (
-                <Button variant="outline-primary" size="sm" asChild>
-                  <Link href="/panel/finans/bordro/olustur">Bordro Oluştur</Link>
-                </Button>
+                <Link href="/panel/finans/bordro/olustur" className="btn btn-outline-primary btn-sm">Bordro Oluştur</Link>
               )}
               {onNavigateToList ? (
                 <Button variant="outline-secondary" size="sm" className="ms-2" onClick={onNavigateToList}>Listeye Git</Button>
               ) : (
-                <Button variant="outline-secondary" size="sm" className="ms-2" asChild>
-                  <Link href="/panel/finans/bordro/liste">Listeye Git</Link>
-                </Button>
+                <Link href="/panel/finans/bordro/liste" className="btn btn-outline-secondary btn-sm ms-2">Listeye Git</Link>
               )}
             </div>
           </div>

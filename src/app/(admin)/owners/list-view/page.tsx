@@ -1,3 +1,4 @@
+import { serverRecordScope } from '@/lib/server-record-scope'
 import { prisma } from '@/lib/db'
 import OwnerListTable from './components/OwnerListTable'
 
@@ -11,9 +12,11 @@ const OwnersListPage = async ({ searchParams }: { searchParams: SearchParams }) 
   const sehir = typeof params?.sehir === 'string' ? params.sehir.trim() : ''
   const durum = typeof params?.durum === 'string' ? params.durum.trim() : ''
 
+  const scope = await serverRecordScope()
   const ownerData = await prisma.customer.findMany({
     where: {
-      tip: 'Malik',
+      OR: [{ tip: 'Malik' }, { roles: { has: 'OWNER' } }],
+      ...(!scope.all ? { advisorId: scope.id } : {}),
       ...(adSoyad ? { adSoyad: { contains: adSoyad, mode: 'insensitive' } } : {}),
       ...(sehir ? { sehir: { contains: sehir, mode: 'insensitive' } } : {}),
       ...(durum ? { durum } : {}),

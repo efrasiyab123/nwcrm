@@ -4,6 +4,7 @@ import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import Image from 'next/image'
 import Link from 'next/link'
 import { signOut } from 'next-auth/react'
+import { disableDeviceReminders } from '@/lib/reminder-browser'
 import { Dropdown, DropdownHeader, DropdownItem, DropdownMenu, DropdownToggle } from 'react-bootstrap'
 import { useSession } from 'next-auth/react'
 import { useEffect, useState } from 'react'
@@ -59,7 +60,7 @@ const ProfileDropdown = () => {
         <DropdownItem
           as="button"
           className="text-danger"
-          onClick={() => signOut({ callbackUrl: '/auth/sign-in' })}>
+          onClick={async () => { await disableDeviceReminders().catch(() => {}); await signOut({ callbackUrl: '/auth/sign-in' }) }}>
           <IconifyIcon icon="solar:logout-3-broken" className="align-middle me-2 fs-18" />
           <span className="align-middle">Çıkış</span>
         </DropdownItem>

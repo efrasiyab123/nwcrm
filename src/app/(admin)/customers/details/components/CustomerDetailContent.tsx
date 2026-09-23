@@ -1,3 +1,9 @@
+import CustomerAdvisor from '@/components/crm/CustomerAdvisor'
+import CustomerPropertyOffers from '@/components/crm/CustomerPropertyOffers'
+import RequestLocation from '@/components/crm/RequestLocation'
+import CustomerPreferences from '@/components/crm/CustomerPreferences'
+import SalesWorkspace from '@/components/crm/SalesWorkspace'
+import MeetingTimeline from '@/components/crm/MeetingTimeline'
 import Link from 'next/link'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Col, Row } from 'react-bootstrap'
@@ -163,6 +169,7 @@ function TalepCard({ t, index }: { t: TalepLike; index: number }) {
             </Col>
           )}
         </Row>
+        <RequestLocation lat={t.lat} lng={t.lng} radiusKm={t.radiusKm} />
       </CardBody>
     </Card>
   )
@@ -208,23 +215,22 @@ export default function CustomerDetailContent({ customer }: { customer: Customer
               </div>
             </div>
             <div className="d-flex gap-2">
-              <Button variant="outline-primary" size="sm" asChild>
-                <Link href={`/customers/add?edit=${customer.id}`}>
+              <Link href={`/customers/add?edit=${customer.id}`} className="btn btn-outline-primary btn-sm">
                   <IconifyIcon icon="solar:pen-2-broken" className="me-1" />
                   Düzenle
                 </Link>
-              </Button>
-              <Button variant="outline-secondary" size="sm" asChild>
-                <Link href="/customers/list-view">
+              <Link href="/customers/list-view" className="btn btn-outline-secondary btn-sm">
                   <IconifyIcon icon="solar:arrow-left-outline" className="me-1" />
                   Listeye dön
                 </Link>
-              </Button>
             </div>
           </div>
         </CardBody>
       </Card>
 
+      <CustomerAdvisor customerId={customer.id} />
+      <CustomerPropertyOffers customerId={customer.id} customerName={customer.adSoyad} />
+      <CustomerPreferences customerId={customer.id} /><SalesWorkspace customerId={customer.id} compact /><MeetingTimeline customerId={customer.id} customerName={customer.adSoyad} />
       <Row>
         <Col xl={8} lg={12}>
           {/* İletişim */}

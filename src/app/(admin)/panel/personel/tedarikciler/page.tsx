@@ -317,7 +317,7 @@ export default function TedarikcilerPage() {
             </Col>
             <Col md={12}>
               <Form.Label>Hata Fotoğrafı / Ek Dosya</Form.Label>
-              <Form.Control type="file" multiple onChange={(e) => uploadMedia(e.target.files)} />
+              <Form.Control type="file" multiple onChange={(e) => uploadMedia((e.target as HTMLInputElement).files)} />
               {!!newMedia.length && <div className="small text-muted mt-1">{newMedia.length} dosya eklendi</div>}
             </Col>
           </Row>

@@ -2,8 +2,8 @@
 import Choices, { type Options as ChoiceOption } from 'choices.js'
 import { type HTMLAttributes, type ReactElement, useEffect, useRef } from 'react'
 
-export type ChoiceProps = HTMLAttributes<HTMLInputElement> &
-  HTMLAttributes<HTMLSelectElement> & {
+export type ChoiceProps = Omit<HTMLAttributes<HTMLInputElement>, 'onChange'> &
+  Omit<HTMLAttributes<HTMLSelectElement>, 'onChange'> & {
     multiple?: boolean
     className?: string
     options?: Partial<ChoiceOption>
@@ -19,22 +19,26 @@ export type ChoiceProps = HTMLAttributes<HTMLInputElement> &
 const ChoicesFormInput = ({ children, multiple, className, onChange, allowInput, options, ...props }: ChoiceProps) => {
   const choicesRef = useRef<HTMLInputElement & HTMLSelectElement>(null)
 
+  const changeRef = useRef(onChange)
+  changeRef.current = onChange
   useEffect(() => {
     if (choicesRef.current) {
       const choices = new Choices(choicesRef.current, {
         ...options,
         placeholder: true,
-        allowHTML: true,
+        allowHTML: false,
         shouldSort: false,
       })
-      choices.passedElement.element.addEventListener('change', (e: Event) => {
+      const onSelect = (e: Event) => {
         if (!(e.target instanceof HTMLSelectElement)) return
-        if (onChange) {
-          onChange(e.target.value)
+        if (changeRef.current) {
+          changeRef.current(e.target.value)
         }
-      })
+      }
+      choices.passedElement.element.addEventListener('change', onSelect)
+      return () => { choices.passedElement.element.removeEventListener('change', onSelect); choices.destroy() }
     }
-  }, [choicesRef])
+  }, [])
 
   return allowInput ? (
     <input ref={choicesRef} multiple={multiple} className={className} {...props} />

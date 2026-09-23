@@ -311,7 +311,7 @@ export default function ValuationForm({ properties, editId, onSuccess, onCancel 
             <Form.Control
               type="file"
               accept="application/pdf"
-              onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => setPdfFile((e.target as HTMLInputElement).files?.[0] ?? null)}
             />
             {pdfFile && (
               <Form.Text className="text-muted">

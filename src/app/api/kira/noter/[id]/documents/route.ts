@@ -17,8 +17,8 @@ export async function POST(
     const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
     const uploadedById = (token?.id ?? token?.sub) as string | null ?? null
     const { id } = await params
-    const process = await prisma.notaryProcess.findUnique({ where: { id } })
-    if (!process) return NextResponse.json({ error: 'Noter kaydı bulunamadı' }, { status: 404 })
+    const notaryProcess = await prisma.notaryProcess.findUnique({ where: { id } })
+    if (!notaryProcess) return NextResponse.json({ error: 'Noter kaydı bulunamadı' }, { status: 404 })
 
     const formData = await req.formData()
     const file = formData.get('file')

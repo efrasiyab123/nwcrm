@@ -34,7 +34,7 @@ function formatMoney(n: number, currency = 'TRY') {
 
 type Row = {
   id: string
-  kadastroDosyaNo?: string | null
+  dosyaNo?: string | null
   islemTuru: string
   status: string
   il: string | null
@@ -143,7 +143,7 @@ export default function KadastroView() {
                 <tbody>
                   {list.map((r) => (
                     <tr key={r.id}>
-                      <td>{r.kadastroDosyaNo ?? '—'}</td>
+                      <td>{r.dosyaNo ?? '—'}</td>
                       <td>{r.property?.title ?? '—'}</td>
                       <td>{ISLEM_TURU_LABELS[r.islemTuru] ?? r.islemTuru}</td>
                       <td>{r.ada || '—'} / {r.parsel || '—'}</td>

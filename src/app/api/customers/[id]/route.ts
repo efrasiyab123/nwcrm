@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { logPersonnelAction } from '@/lib/personnel-action-log'
@@ -54,40 +55,40 @@ export async function PATCH(
       timeline,
     } = body as Record<string, unknown>
 
-    if (!adSoyad || typeof adSoyad !== 'string' || !adSoyad.trim()) {
+    if (adSoyad !== undefined && (typeof adSoyad !== 'string' || !adSoyad.trim())) {
       return NextResponse.json({ error: 'Ad soyad gerekli' }, { status: 400 })
     }
-    if (!telefon || typeof telefon !== 'string' || !telefon.trim()) {
+    if (telefon !== undefined && (typeof telefon !== 'string' || !telefon.trim())) {
       return NextResponse.json({ error: 'Telefon gerekli' }, { status: 400 })
     }
 
     const customer = await prisma.customer.update({
       where: { id },
       data: {
-        tip: typeof tip === 'string' ? tip : null,
-        adSoyad: String(adSoyad).trim(),
-        firmaAdi: typeof firmaAdi === 'string' ? firmaAdi.trim() || null : null,
-        tcNo: typeof tcNo === 'string' ? tcNo.trim() || null : null,
-        vergiNo: typeof vergiNo === 'string' ? vergiNo.trim() || null : null,
-        vergiDairesi: typeof vergiDairesi === 'string' ? vergiDairesi.trim() || null : null,
-        durum: typeof durum === 'string' ? durum : 'Aktif',
-        telefon: String(telefon).trim(),
-        telefon2: typeof telefon2 === 'string' ? telefon2.trim() || null : null,
-        email: typeof email === 'string' ? email.trim() : '',
-        ulke: typeof ulke === 'string' ? ulke.trim() || null : null,
-        sehir: typeof sehir === 'string' ? sehir.trim() || null : null,
-        ilce: typeof ilce === 'string' ? ilce.trim() || null : null,
-        mahalle: typeof mahalle === 'string' ? mahalle.trim() || null : null,
-        adres: typeof adres === 'string' ? adres.trim() || null : null,
-        kaynak: typeof kaynak === 'string' ? kaynak.trim() || null : null,
-        aralikMin: typeof aralikMin === 'string' ? aralikMin.trim() || null : null,
-        aralikMax: typeof aralikMax === 'string' ? aralikMax.trim() || null : null,
-        puan: typeof puan === 'number' ? puan : puan != null ? Number(puan) : null,
-        etiketler: typeof etiketler === 'string' ? etiketler.trim() || null : null,
-        sevmez: typeof sevmez === 'string' ? sevmez.trim() || null : null,
-        ozelNot: typeof ozelNot === 'string' ? ozelNot.trim() || null : null,
-        talepler: Array.isArray(talepler) ? talepler : null,
-        timeline: Array.isArray(timeline) ? timeline : null,
+        tip: body.tip === undefined ? undefined : typeof tip === 'string' ? tip : null,
+        adSoyad: body.adSoyad === undefined ? undefined : String(adSoyad).trim(),
+        firmaAdi: body.firmaAdi === undefined ? undefined : typeof firmaAdi === 'string' ? firmaAdi.trim() || null : null,
+        tcNo: body.tcNo === undefined ? undefined : typeof tcNo === 'string' ? tcNo.trim() || null : null,
+        vergiNo: body.vergiNo === undefined ? undefined : typeof vergiNo === 'string' ? vergiNo.trim() || null : null,
+        vergiDairesi: body.vergiDairesi === undefined ? undefined : typeof vergiDairesi === 'string' ? vergiDairesi.trim() || null : null,
+        durum: body.durum === undefined ? undefined : typeof durum === 'string' ? durum : 'Aktif',
+        telefon: body.telefon === undefined ? undefined : String(telefon).trim(),
+        telefon2: body.telefon2 === undefined ? undefined : typeof telefon2 === 'string' ? telefon2.trim() || null : null,
+        email: body.email === undefined ? undefined : typeof email === 'string' ? email.trim() : '',
+        ulke: body.ulke === undefined ? undefined : typeof ulke === 'string' ? ulke.trim() || null : null,
+        sehir: body.sehir === undefined ? undefined : typeof sehir === 'string' ? sehir.trim() || null : null,
+        ilce: body.ilce === undefined ? undefined : typeof ilce === 'string' ? ilce.trim() || null : null,
+        mahalle: body.mahalle === undefined ? undefined : typeof mahalle === 'string' ? mahalle.trim() || null : null,
+        adres: body.adres === undefined ? undefined : typeof adres === 'string' ? adres.trim() || null : null,
+        kaynak: body.kaynak === undefined ? undefined : typeof kaynak === 'string' ? kaynak.trim() || null : null,
+        aralikMin: body.aralikMin === undefined ? undefined : typeof aralikMin === 'string' ? aralikMin.trim() || null : null,
+        aralikMax: body.aralikMax === undefined ? undefined : typeof aralikMax === 'string' ? aralikMax.trim() || null : null,
+        puan: body.puan === undefined ? undefined : typeof puan === 'number' ? puan : puan != null ? Number(puan) : null,
+        etiketler: body.etiketler === undefined ? undefined : typeof etiketler === 'string' ? etiketler.trim() || null : null,
+        sevmez: body.sevmez === undefined ? undefined : typeof sevmez === 'string' ? sevmez.trim() || null : null,
+        ozelNot: body.ozelNot === undefined ? undefined : typeof ozelNot === 'string' ? ozelNot.trim() || null : null,
+        talepler: body.talepler === undefined ? undefined : Array.isArray(talepler) ? talepler : Prisma.DbNull,
+        timeline: body.timeline === undefined ? undefined : Array.isArray(timeline) ? timeline : Prisma.DbNull,
       },
     })
 

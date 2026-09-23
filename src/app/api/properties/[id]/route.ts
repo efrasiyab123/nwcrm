@@ -99,6 +99,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         ({ ...existingExtraPlain, imageUrls: normalizedUrls ?? [] } as object)
       : undefined
 
+    if (status === 'Sold' && existing.status !== 'Sold' || existing.status === 'Sold' && status && status !== 'Sold') return NextResponse.json({ error: 'Satış durumu Satış merkezinden yönetilir' }, { status: 409 })
     const property = await prisma.property.update({
       where: { id },
       data: {
@@ -206,6 +207,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
 
     if (body.action === 'restore_from_archive') {
+      if (await prisma.crmDeal.count({ where: { propertyId: id, stage: 'WON' } })) return NextResponse.json({ error: 'Satış kaydı olan mülk arşivden açılamaz' }, { status: 409 })
       const restored = await prisma.property.update({
         where: { id },
         data: { deletedAt: null, status: 'Active' },
@@ -241,15 +243,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
 
     const archiveReason = body.archiveReason || 'SOLD'
+    if (archiveReason === 'SOLD') return NextResponse.json({ error: 'Satış ve komisyonu Satış merkezi üzerinden tamamlayın' }, { status: 409 })
     const soldTo = (body.soldTo || '').trim()
     const reasonLabels: Record<string, string> = {
       SOLD: 'Satıldı',
       OWNER_WITHDREW: 'Satmaktan vazgeçti',
       SOLD_BY_OTHER: 'Başkası sattı',
     }
-    if (archiveReason === 'SOLD' && !soldTo) {
-      return NextResponse.json({ error: 'Satıldı için alıcı adı zorunludur' }, { status: 400 })
-    }
+
 
     const existing = await prisma.property.findUnique({ where: { id }, select: { extra: true } })
     if (!existing) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
@@ -263,7 +264,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       const property = await tx.property.update({
         where: { id },
         data: {
-          status: archiveReason === 'SOLD' ? 'Sold' : 'Archived',
+          status: 'Archived',
           deletedAt: new Date(),
           extra: {
             ...existingExtra,

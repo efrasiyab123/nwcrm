@@ -85,6 +85,7 @@ export async function POST(req: NextRequest) {
       ? persons
       : [{ userId: (body as { userId?: string }).userId, sharePercent: 100, roleInDeal: null }].filter((p) => p.userId)
 
+    if (personList.some(p => !p.userId)) return NextResponse.json({ error: 'Geçersiz personel' }, { status: 400 })
     if (personList.length === 0) return NextResponse.json({ error: 'En az bir personel (userId) gerekli' }, { status: 400 })
 
     const record = await prisma.closingRecord.create({
@@ -100,7 +101,7 @@ export async function POST(req: NextRequest) {
         description: description || null,
         persons: {
           create: personList.map((p) => ({
-            userId: p.userId,
+            userId: p.userId!,
             sharePercent: p.sharePercent != null ? p.sharePercent : 100,
             roleInDeal: p.roleInDeal ?? null,
           })),

@@ -147,19 +147,15 @@ const SignUp = () => {
                   </form>
                   <p className="mt-3 fw-semibold no-span text-center">veya şununla giriş yap</p>
                   <div className="text-center">
-                    <Button variant="outline-secondary" className="shadow-none border" asChild>
-                      <Link href="/auth/sign-in">
+                    <Link href="/auth/sign-in" className="btn btn-outline-secondary shadow-none border">
                         <IconifyIcon icon="bxl:google" className="fs-20 me-1" />
                         Google ile giriş
                       </Link>
-                    </Button>
                     &nbsp;
-                    <Button variant="outline-primary" className="shadow-none" asChild>
-                      <Link href="/auth/sign-in">
+                    <Link href="/auth/sign-in" className="btn btn-outline-primary shadow-none">
                         <IconifyIcon icon="ri:facebook-fill" className="fs-20 me-1" />
                         Facebook ile giriş
                       </Link>
-                    </Button>
                   </div>
                 </div>
               </CardBody>

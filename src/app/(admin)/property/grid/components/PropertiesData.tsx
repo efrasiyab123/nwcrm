@@ -1,3 +1,4 @@
+import { serverRecordScope } from '@/lib/server-record-scope'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { prisma } from '@/lib/db'
 import { isPrismaTimeoutError } from '@/lib/prisma-timeout'
@@ -180,7 +181,8 @@ function mapTypeToVariantAndLabel(type: string | null): { variant: string; typeL
 const PropertiesData = async ({ filter, city, district, minPrice, maxPrice }: Props) => {
   let list: Awaited<ReturnType<typeof prisma.property.findMany>> = []
   let hasDbTimeout = false
-  const whereAnd: Prisma.PropertyWhereInput[] = []
+  const scope = await serverRecordScope()
+  const whereAnd: Prisma.PropertyWhereInput[] = scope.all ? [] : [{ OR: [{ portfolioAdvisorId: scope.id }, { uploadedById: scope.id }] }]
   if (filter === 'sold') {
     whereAnd.push({ OR: [{ status: 'Sold' }, { deletedAt: { not: null } }] })
   } else if (filter === 'sale') {

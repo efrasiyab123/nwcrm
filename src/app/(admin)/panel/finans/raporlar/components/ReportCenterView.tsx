@@ -352,27 +352,27 @@ export default function ReportCenterView() {
                     <Button size="sm" variant="outline-secondary" onClick={() => setSelectedRow(null)}>Kapat</Button>
                   </Card.Header>
                   <Card.Body>
-                    {selectedRow.id && (
+                    {Boolean(selectedRow.id) && (
                       <p className="small mb-1">
                         Kayıt ID: <code>{String(selectedRow.id)}</code>
                       </p>
                     )}
-                    {result.report_type === 'BORDRO_OZET' && selectedRow.id && (
+                    {result.report_type === 'BORDRO_OZET' && Boolean(selectedRow.id) && (
                       <Button size="sm" variant="outline-primary" className="me-1" as="a" href={`/panel/finans/bordro/${selectedRow.id}`} target="_blank" rel="noreferrer">
                         Bordro detayına git
                       </Button>
                     )}
-                    {(result.report_type === 'PRIM_OZET' || result.report_type === 'KOMISYON_IS_BAZLI') && selectedRow.id && (
+                    {(result.report_type === 'PRIM_OZET' || result.report_type === 'KOMISYON_IS_BAZLI') && Boolean(selectedRow.id) && (
                       <Button size="sm" variant="outline-primary" className="me-1" as="a" href="/panel/finans/satis-kapama" target="_blank" rel="noreferrer">
                         Satış kapama / Prim
                       </Button>
                     )}
-                    {(result.report_type === 'FIN_KASA_DEFTERI' || result.report_type === 'FIN_BANKA_EKSTRESI') && selectedRow.id && (
+                    {(result.report_type === 'FIN_KASA_DEFTERI' || result.report_type === 'FIN_BANKA_EKSTRESI') && Boolean(selectedRow.id) && (
                       <Button size="sm" variant="outline-primary" as="a" href={`/panel/finans/kasa?transactionId=${selectedRow.id}`} target="_blank" rel="noreferrer">
                         Kasa fişine git
                       </Button>
                     )}
-                    {!['BORDRO_OZET', 'PRIM_OZET', 'KOMISYON_IS_BAZLI', 'FIN_KASA_DEFTERI', 'FIN_BANKA_EKSTRESI'].includes(result.report_type || '') && selectedRow.id && (
+                    {!['BORDRO_OZET', 'PRIM_OZET', 'KOMISYON_IS_BAZLI', 'FIN_KASA_DEFTERI', 'FIN_BANKA_EKSTRESI'].includes(result.report_type || '') && Boolean(selectedRow.id) && (
                       <Button size="sm" variant="outline-primary" as="a" href={`/panel/finans/kasa?transactionId=${selectedRow.id}`} target="_blank" rel="noreferrer">
                         Kayda git
                       </Button>

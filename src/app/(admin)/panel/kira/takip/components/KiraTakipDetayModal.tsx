@@ -280,7 +280,7 @@ export default function KiraTakipDetayModal({ trackingId, onClose, onRefresh }: 
                     className="d-none"
                     onChange={(e) => {
                       const subId = subFileRef.current?.getAttribute('data-sub')
-                      uploadSubscriptionDoc(subId || '', e.target.files?.[0] || null)
+                      uploadSubscriptionDoc(subId || '', (e.target as HTMLInputElement).files?.[0] || null)
                       e.currentTarget.value = ''
                     }}
                   />
@@ -381,7 +381,7 @@ export default function KiraTakipDetayModal({ trackingId, onClose, onRefresh }: 
                       accept="application/pdf"
                       className="d-none"
                       onChange={(e) => {
-                        uploadSiteDoc(e.target.files?.[0] || null)
+                        uploadSiteDoc((e.target as HTMLInputElement).files?.[0] || null)
                         e.currentTarget.value = ''
                       }}
                     />

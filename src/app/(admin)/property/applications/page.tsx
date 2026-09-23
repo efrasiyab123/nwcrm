@@ -27,7 +27,7 @@ const PropertyApplicationsPage = async () => {
   return (
     <>
       <PageTitle title="Talepler / Başvurular" subName="İlan İşlemleri" />
-      <PropertyApplicationsView initialData={records} />
+      <PropertyApplicationsView initialData={records.map(record => ({ ...record, createdAt: record.createdAt.toISOString() }))} />
     </>
   )
 }

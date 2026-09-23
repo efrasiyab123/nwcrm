@@ -15,11 +15,16 @@ export type TalepLike = {
   ilce?: string
   mahalle?: string
   aciliyet?: string
+  lat?: number | null
+  lng?: number | null
+  radiusKm?: number
   aciklama?: string
 }
 
 export type PropertyLike = {
   id: string
+  latitude?: number | null
+  longitude?: number | null
   type: string
   propertyType: string
   status: string

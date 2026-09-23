@@ -13,7 +13,7 @@ type UserItem = {
   isActive: boolean
 }
 
-const STORAGE_KEY = 'personel-yetki-v1'
+
 
 const permissionGroups: Record<string, string[]> = {
   'Genel Yonetim': [
@@ -129,26 +129,6 @@ type StoredData = {
   perUser: Record<string, string[]>
 }
 
-function loadStored(): StoredData {
-  if (typeof window === 'undefined') return { roleTemplates: defaultRoleTemplates, perUser: {} }
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { roleTemplates: defaultRoleTemplates, perUser: {} }
-    const parsed = JSON.parse(raw) as StoredData
-    return {
-      roleTemplates: parsed.roleTemplates && Object.keys(parsed.roleTemplates).length ? parsed.roleTemplates : defaultRoleTemplates,
-      perUser: parsed.perUser || {},
-    }
-  } catch {
-    return { roleTemplates: defaultRoleTemplates, perUser: {} }
-  }
-}
-
-function saveStored(data: StoredData) {
-  if (typeof window === 'undefined') return
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-}
-
 export default function PersonelYetkiView() {
   const [users, setUsers] = useState<UserItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -163,15 +143,20 @@ export default function PersonelYetkiView() {
   const [newPassword, setNewPassword] = useState('')
   const [passwordSaving, setPasswordSaving] = useState(false)
 
+  const [policyVersion, setPolicyVersion] = useState<string | null>(null)
+  const [policyReady, setPolicyReady] = useState(false)
+  const [policySaving, setPolicySaving] = useState(false)
   useEffect(() => {
-    const stored = loadStored()
-    setRoleTemplates(stored.roleTemplates)
-    setPerUserPermissions(stored.perUser)
+    fetch('/api/access-policy').then(async r => { const row = await r.json(); if (!r.ok) throw new Error(row.error); setRoleTemplates(row.data.roleTemplates); setPerUserPermissions(row.data.perUser); setPolicyVersion(row.updatedAt); setPolicyReady(true) }).catch(e => toast.error(e.message))
   }, [])
-
-  useEffect(() => {
-    saveStored({ roleTemplates, perUser: perUserPermissions })
-  }, [roleTemplates, perUserPermissions])
+  async function savePolicy() {
+    setPolicySaving(true)
+    try {
+      const r = await fetch('/api/access-policy', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { roleTemplates, perUser: perUserPermissions }, updatedAt: policyVersion }) })
+      const row = await r.json(); if (!r.ok) throw new Error(row.error)
+      setPolicyVersion(row.updatedAt); toast.success('İzinler sunucuda kaydedildi')
+    } catch(e) { toast.error(e instanceof Error ? e.message : 'Kaydedilemedi') } finally { setPolicySaving(false) }
+  }
 
   const roleNames = useMemo(() => Object.keys(roleTemplates), [roleTemplates])
   const selectedUser = useMemo(() => users.find((u) => u.id === selectedUserId) || null, [selectedUserId, users])
@@ -385,7 +370,7 @@ export default function PersonelYetkiView() {
             Dinamik Yetki Rolleri
           </CardTitle>
         </CardHeader>
-        <CardBody>
+        <CardBody><Button className="mb-3" disabled={!policyReady || policySaving} onClick={savePolicy}>{policySaving ? "Kaydediliyor…" : "Yetki değişikliklerini kaydet"}</Button>
           <div className="d-flex gap-2 mb-3">
             <Form.Control
               value={newRoleName}

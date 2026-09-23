@@ -1,5 +1,6 @@
 'use client'
 
+import MemberPicker from '@/components/crm/MemberPicker'
 import PageTitle from '@/components/PageTitle'
 import { useEffect, useMemo, useState } from 'react'
 import {
@@ -129,7 +130,7 @@ export default function GorevlerPage() {
         name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email,
       }))
     setUsers(list)
-    if (!assigneeUserIds.length && list.length) setAssigneeUserIds([list[0].id])
+
   }
 
   useEffect(() => {
@@ -719,7 +720,7 @@ export default function GorevlerPage() {
               </Col>
               <Col md={12}>
                 <Form.Label>Karta dosya ekle</Form.Label>
-                <Form.Control type="file" multiple onChange={(e) => handleAttachmentUpload(e.target.files, selectedTask)} />
+                <Form.Control type="file" multiple onChange={(e) => handleAttachmentUpload((e.target as HTMLInputElement).files, selectedTask)} />
               </Col>
               <Col md={12}>
                 <div className="fw-semibold mb-2">Yorumlar</div>
@@ -795,19 +796,7 @@ export default function GorevlerPage() {
               </Col>
             )}
             <Col md={4}>
-              <Form.Select
-                multiple
-                value={assigneeUserIds}
-                onChange={(e) => setAssigneeUserIds(Array.from(e.target.selectedOptions).map((opt) => opt.value).filter(Boolean))}
-                style={{ minHeight: 86 }}
-              >
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </Form.Select>
-              <div className="small text-muted mt-1">Ctrl/Cmd ile 2-3+ personel secilebilir</div>
+              <MemberPicker label="Görevlendirilecek üyeleri seç" multiple value={assigneeUserIds} onChange={setAssigneeUserIds} />
             </Col>
             <Col md={12}>
               <Form.Control placeholder="Aciklama (opsiyonel)" value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -846,7 +835,7 @@ export default function GorevlerPage() {
             </Col>
             <Col md={12}>
               <Form.Label className="mb-1">Ek Dosyalar (PDF, gorsel, Word, Excel)</Form.Label>
-              <Form.Control type="file" multiple onChange={(e) => handleAttachmentUpload(e.target.files)} />
+              <Form.Control type="file" multiple onChange={(e) => handleAttachmentUpload((e.target as HTMLInputElement).files)} />
               {uploading && <div className="small text-muted mt-1">Dosyalar yukleniyor...</div>}
               {!!attachments.length && (
                 <div className="d-flex flex-wrap gap-1 mt-2">

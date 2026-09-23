@@ -23,8 +23,8 @@ const TextAreaFormInput = <TFieldValues extends FieldValues = FieldValues, TName
       control={control}
       render={({ field, fieldState }) => (
         <FormGroup className={containerClassName ?? ''}>
-          {label && <FormLabel>{label}</FormLabel>}
-          <FormControl id={id} rows={rows} as="textarea" {...other} {...field} isInvalid={Boolean(fieldState.error?.message)} />
+          {label && <FormLabel htmlFor={id ?? name}>{label}</FormLabel>}
+          <FormControl id={id ?? name} rows={rows} as="textarea" {...other} {...field} isInvalid={Boolean(fieldState.error?.message)} />
           {!noValidate && fieldState.error?.message && <Feedback type="invalid">{fieldState.error?.message}</Feedback>}
         </FormGroup>
       )}

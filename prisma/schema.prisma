@@ -10,6 +10,8 @@ datasource db {
 }
 
 model User {
+  uploadedProperties Property[] @relation("PropertyUploader")
+  portfolioProperties Property[] @relation("PortfolioAdvisor")
   id           String    @id @default(cuid())
   email        String    @unique
   passwordHash String
@@ -23,6 +25,11 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
+  crmMeetings                      CrmMeeting[]
+  assignedCustomers                Customer[] @relation("CustomerAdvisor")
+  customerPropertyOffers           CustomerPropertyOffer[]
+  pushSubscriptions                CrmPushSubscription[]
+  reminderPreference               CrmReminderPreference?
   personnelExpenses                PersonnelExpense[]
   closingRecordPersons             ClosingRecordPerson[]
   commissionItems                  CommissionItem[]
@@ -96,6 +103,14 @@ model NotificationReadReceipt {
 }
 
 model Property {
+  uploadedById String?
+  uploadedBy User? @relation("PropertyUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  portfolioAdvisorId String?
+  portfolioAdvisor User? @relation("PortfolioAdvisor", fields: [portfolioAdvisorId], references: [id], onDelete: SetNull)
+  ownerCustomerId String?
+  crmDeals CrmDeal[]
+  crmTasks CrmTask[]
+  @@index([portfolioAdvisorId])
   id           String  @id @default(cuid())
   title        String
   description  String?
@@ -131,6 +146,7 @@ model Property {
   // Media
   mainimage  String?
   promoVideo String? // Tanıtım videosu (StoredMedia db_* veya legacy dosya adı)
+  meetingProperties CrmMeetingProperty[]
   images     PropertyImage[]
 
   // Owner & Legal
@@ -1486,6 +1502,14 @@ model PropertyFeature {
 }
 
 model Customer {
+  crmDeals CrmDeal[]
+  crmTasks CrmTask[]
+  roles String[] @default([])
+  meetings CrmMeeting[]
+  propertyOffers CustomerPropertyOffer[]
+  advisorId String?
+  advisor User? @relation("CustomerAdvisor", fields: [advisorId], references: [id], onDelete: SetNull)
+  @@index([advisorId])
   id           String  @id @default(cuid())
   tip          String?
   adSoyad      String
@@ -2733,4 +2757,190 @@ model WhatsappAudienceSnapshot {
 
   @@index([campaignId, createdAt])
   @@index([customerId, createdAt])
+}
+
+// One meeting can discuss several properties, each with its own outcome.
+model CrmMeeting {
+  id String @id @default(cuid())
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  actorId String
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  kind String @default("MEETING")
+  occurredAt DateTime
+  notes String
+  properties CrmMeetingProperty[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  @@index([customerId, occurredAt])
+}
+
+model CrmMeetingProperty {
+  id String @id @default(cuid())
+  meetingId String
+  meeting CrmMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  propertyId String
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  outcome String @default("UNDECIDED")
+  notes String @default("")
+  @@unique([meetingId, propertyId])
+  @@index([propertyId])
+}
+
+model CustomerPropertyOffer {
+  convertedPropertyId String? @unique
+  id String @id @default(cuid())
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  title String
+  transactionType String @default("SALE")
+  propertyType String
+  city String
+  district String @default("")
+  neighborhood String @default("")
+  address String @default("")
+  price Decimal? @db.Decimal(18, 2)
+  currency String @default("TRY")
+  area Float?
+  rooms String @default("")
+  parcel String @default("")
+  description String @default("")
+  notes String @default("")
+  photos String[] @default([])
+  status String @default("NEW")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+}
+
+model CrmPushSubscription {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint String @unique
+  p256dh String
+  auth String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  deliveries CrmReminderDelivery[]
+  @@index([userId])
+}
+model CrmReminderPreference {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  minutes Int @default(15)
+}
+model CrmReminderDelivery {
+  id String @id @default(cuid())
+  subscriptionId String
+  subscription CrmPushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  reminderKey String
+  attempts Int @default(0)
+  lockedUntil DateTime @default(now())
+  deliveredAt DateTime?
+  createdAt DateTime @default(now())
+  @@unique([subscriptionId, reminderKey])
+  @@index([createdAt])
+}
+model CrmReminderWorker {
+  id String @id
+  lastRunAt DateTime
+}
+
+model CrmAccessPolicy {
+  id String @id
+  data Json
+  updatedAt DateTime @updatedAt
+}
+model CrmTask {
+  id String @id
+  data Json
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  propertyId String?
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  meetingId String?
+  automationKey String? @unique
+  updatedAt DateTime @updatedAt
+  @@index([customerId])
+  @@index([propertyId])
+}
+model CrmDeal {
+  id String @id @default(cuid())
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  propertyId String
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  advisorId String
+  stage String @default("NEW")
+  nextAction String @default("")
+  nextActionAt DateTime?
+  lostReason String @default("")
+  agreedPrice Decimal? @db.Decimal(18,2)
+  currency String @default("TRY")
+  commissionTotal Decimal? @db.Decimal(18,2)
+  advisorShare Decimal? @db.Decimal(18,2)
+  companyShare Decimal? @db.Decimal(18,2)
+  paidToAdvisor Decimal @default(0) @db.Decimal(18,2)
+  closedById String?
+  closedAt DateTime?
+  createdById String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  offers CrmNegotiation[]
+  events CrmDealEvent[]
+  payments CrmCommissionPayment[]
+  @@index([advisorId, stage])
+  @@index([propertyId, stage])
+}
+model CrmNegotiation {
+  id String @id @default(cuid())
+  dealId String
+  deal CrmDeal @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  side String
+  amount Decimal @db.Decimal(18,2)
+  currency String
+  note String @default("")
+  validUntil DateTime?
+  createdById String
+  createdAt DateTime @default(now())
+}
+model CrmDealEvent {
+  id String @id @default(cuid())
+  dealId String
+  deal CrmDeal @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  actorId String
+  action String
+  data Json
+  createdAt DateTime @default(now())
+  @@index([dealId, createdAt])
+}
+model CrmCommissionPayment {
+  id String @id @default(cuid())
+  dealId String
+  deal CrmDeal @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  amount Decimal @db.Decimal(18,2)
+  reference String
+  actorId String
+  paidAt DateTime @default(now())
+  @@unique([dealId, reference])
+}
+model CrmCustomerPreference {
+  customerId String @id
+  data Json
+  updatedAt DateTime @updatedAt
+}
+model CrmSharedSelection {
+  id String @id @default(cuid())
+  tokenHash String @unique
+  customerId String
+  propertyIds String[]
+  expiresAt DateTime
+  revokedAt DateTime?
+  responses Json @default("{}")
+  createdById String
+  createdAt DateTime @default(now())
 }

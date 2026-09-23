@@ -232,7 +232,7 @@ export default function KontratForm({
         </Col>
         <Col md={8}>
           <Form.Label>PDF Dosya</Form.Label>
-          <Form.Control type="file" accept="application/pdf" onChange={(e) => setPdfFile(e.target.files?.[0] || null)} />
+          <Form.Control type="file" accept="application/pdf" onChange={(e) => setPdfFile((e.target as HTMLInputElement).files?.[0] || null)} />
           <Form.Text className="text-muted">Kaydet ile birlikte seçtiğiniz PDF sözleşmeye versiyonlu olarak eklenir.</Form.Text>
         </Col>
       </Row>

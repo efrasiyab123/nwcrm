@@ -4,6 +4,7 @@ import ProfileDropdown from './components/ProfileDropdown'
 import TopSearchForm from './components/TopSearchForm'
 import ThemeCustomizerToggle from './components/ThemeCustomizerToggle'
 import Notifications from './components/Notifications'
+import ReminderCenter from '@/components/crm/ReminderCenter'
 import ThemeModeToggle from './components/ThemeModeToggle'
 import MaximizeScreen from './components/MaximizeScreen'
 import { Container } from 'react-bootstrap'
@@ -24,6 +25,7 @@ const page = () => {
               <MaximizeScreen />
 
               <Notifications />
+              <ReminderCenter />
 
               <ThemeCustomizerToggle />
 

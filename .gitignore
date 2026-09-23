@@ -44,3 +44,15 @@ next-env.d.ts
 # local backup dumps (too large for git hosting)
 /10.02.2026 yedek
 /11.02.2026
+
+# CRM test output and backup artifacts
+/.backups/
+/.cache/
+/.next-crm-check/
+/.next-crm-preview/
+
+# Local runtime data and ad-hoc extraction files
+/uploads/
+/public/uploads/
+/.analytics/
+/.tmp-*

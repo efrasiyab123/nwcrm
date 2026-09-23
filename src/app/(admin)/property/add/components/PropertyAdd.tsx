@@ -164,7 +164,7 @@ type InspectionSummary = {
 } | null
 
 type PropertyAddProps = {
-  onPreviewChange?: (values: FormValues) => void
+  onPreviewChange?: (values: FormValues & { imageUrls: string[] }) => void
   initialData?: PropertyForForm | null
   propertyId?: string | null
   latestInspection?: InspectionSummary
@@ -210,15 +210,15 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
 
   const yesNoOptions = useMemo(() => ['Yok', 'Var'] as const, [])
 
-  const messageSchema: yup.SchemaOf<FormValues> = yup.object({
-    name: yup.string().required('Please enter name'),
-    description: yup.string().required('Please enter description'),
-    zipCode: yup.string().required('Please enter Zip-Code'),
-  }) as yup.SchemaOf<FormValues>
+  const messageSchema: yup.ObjectSchema<FormValues> = yup.object({
+    name: yup.string().required('İlan başlığı girin'),
+    description: yup.string().required('Açıklama girin'),
+    zipCode: yup.string().default(''),
+  }) as yup.ObjectSchema<FormValues>
 
   const defaultValuesFromData = useMemo((): Partial<FormValues> => {
     if (!initialData) {
-      return { status: 'Active', type: 'Sale', propertyType: 'Daire', currency: 'USD', publishOnWebsite: true }
+      return { status: 'Active', type: 'Sale', propertyType: 'Daire', currency: 'TRY', publishOnWebsite: true }
     }
     const extra = (initialData.extra ?? {}) as Record<string, unknown>
     return {
@@ -278,7 +278,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
   // Önizleme kartı için sadece gerekli alanlar değişince parent'ı güncelle (preview objesi her render'da yeni referans olduğu için doğrudan bağımlılık kullanılmaz)
   useEffect(() => {
     if (!onPreviewChange) return
-    onPreviewChange(preview)
+    onPreviewChange({ ...preview, coverPhotoName: coverFileName ?? imageUrls[0], imageUrls })
   }, [
     onPreviewChange,
     preview.name,
@@ -293,6 +293,10 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
     preview.city,
     preview.district,
     preview.neighborhood,
+    preview.currency,
+    preview.type,
+    coverFileName,
+    imageUrls,
   ])
 
   useEffect(() => {
@@ -606,12 +610,13 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                   <span className="input-group-text fs-20 px-2 py-0">
                     <IconifyIcon icon="ri:money-dollar-circle-line" />
                   </span>
-
+                  <Form.Select aria-label="Para birimi" style={{ maxWidth: 90 }} {...register('currency')}><option value="TRY">₺ TRY</option><option value="USD">$ USD</option><option value="EUR">€ EUR</option></Form.Select>
                   <input
                     type="text"
                     id="property-price"
                     className="form-control"
                     placeholder="Örn: 1.250.000"
+                    value={typeof preview.price === 'number' && Number.isFinite(preview.price) ? preview.price.toLocaleString('tr-TR') : ''}
                     onInput={(e: any) => {
                       let value = e.target.value.replace(/\D/g, '')
                       e.target.value = value ? Number(value).toLocaleString('tr-TR') : ''
@@ -755,7 +760,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                     className="form-control"
                     placeholder="Adres yazın ve Enter'a basın..."
                     value={addressQuery}
-                    onChange={(e) => setAddressQuery(e.target.value)}
+                    onChange={(e) => { setAddressQuery(e.target.value); setValue('address', e.target.value, { shouldDirty: true }) }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault()
@@ -1482,11 +1487,9 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
               </Button>
             </Col>
             <Col lg={2}>
-              <Button variant="outline-secondary" asChild className="w-100">
-                <Link href={isEdit && propertyId ? `/property/details/${propertyId}` : '/property/grid'}>
+              <Link href={isEdit && propertyId ? `/property/details/${propertyId}` : '/property/grid'} className="btn btn-outline-secondary w-100">
                   İptal
                 </Link>
-              </Button>
             </Col>
           </Row>
         </div>

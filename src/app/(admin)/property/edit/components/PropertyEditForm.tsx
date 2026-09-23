@@ -38,7 +38,7 @@ const schema = yup.object({
   name: yup.string().required('Başlık gerekli'),
   description: yup.string().required('Açıklama gerekli'),
   zipCode: yup.string().required('Posta kodu gerekli'),
-}) as yup.SchemaOf<FormValues>
+}) as yup.ObjectSchema<FormValues>
 
 export default function PropertyEditForm({ property }: { property: Property }) {
   const router = useRouter()
@@ -209,9 +209,7 @@ export default function PropertyEditForm({ property }: { property: Property }) {
             </CardBody>
           </Card>
           <div className="d-flex gap-2 justify-content-end mb-4">
-            <Button variant="outline-secondary" asChild>
-              <Link href={`/property/details/${property.id}`}>İptal</Link>
-            </Button>
+            <Link href={`/property/details/${property.id}`} className="btn btn-outline-secondary">İptal</Link>
             <Button variant="primary" type="submit" disabled={isSubmitting}>
               {isSubmitting ? 'Kaydediliyor...' : 'Kaydet'}
             </Button>

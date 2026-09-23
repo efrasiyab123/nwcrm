@@ -69,7 +69,13 @@ const schema = yup.object({
   adSoyad: yup.string().required('Ad soyad giriniz'),
   telefon: yup.string().required('Telefon giriniz'),
   email: yup.string().email('Geçerli e-posta giriniz').required('E-posta giriniz'),
-}) as yup.Schema<FormValues>
+  sehir: yup.string().defined(),
+  ilce: yup.string().defined(),
+  mahalle: yup.string().defined(),
+  adres: yup.string().defined(),
+  durum: yup.string().defined(),
+  ozelNot: yup.string().defined(),
+})
 
 export default function AddOwner({
   initialData,

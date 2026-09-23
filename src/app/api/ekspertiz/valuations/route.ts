@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
         riskNote: riskNote ? String(riskNote) : null,
         riskScore: riskScore != null ? Number(riskScore) : null,
         description: description ? String(description) : null,
-        status: st,
+        status: String(st),
       },
       include: {
         property: { select: { id: true, title: true } },

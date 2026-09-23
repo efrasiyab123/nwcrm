@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { buildCustomerListWhere } from '@/lib/customer-list-where'
-import { customersToVcf, customersToXlsx } from '@/lib/customer-export'
+import { customersToVcf, customersToXlsx, customersToXlsxZip } from '@/lib/customer-export'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -30,6 +30,13 @@ function normalizeFormat(raw: string | null): 'xlsx' | 'vcf' | null {
   return null
 }
 
+function parseBatchSize(raw: string | null): number | null {
+  if (!raw?.trim()) return null
+  const n = Number.parseInt(raw, 10)
+  if (!Number.isFinite(n) || n < 1 || n > 500) return null
+  return n
+}
+
 /** Aktif filtrelerle müşteri dışa aktar (xlsx | vcf). Talepler dahil değil. */
 export async function GET(req: NextRequest) {
   try {
@@ -39,9 +46,14 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'format=xlsx veya format=vcf olmalı' }, { status: 400 })
     }
 
+    const batchSize = parseBatchSize(searchParams.get('batchSize'))
+    if (searchParams.get('batchSize') && batchSize === null) {
+      return NextResponse.json({ error: 'batchSize 1–500 arasında olmalı' }, { status: 400 })
+    }
+
     const params: Record<string, string | undefined> = {}
     searchParams.forEach((value, key) => {
-      if (key === 'format' || key === 'page' || key === 'pageSize') return
+      if (key === 'format' || key === 'page' || key === 'pageSize' || key === 'batchSize') return
       params[key] = value
     })
 
@@ -61,6 +73,18 @@ export async function GET(req: NextRequest) {
         headers: {
           'Content-Type': 'text/vcard; charset=utf-8',
           'Content-Disposition': `attachment; filename="musteriler-rehber-${count}-${stamp}.vcf"`,
+          'Cache-Control': 'no-store',
+        },
+      })
+    }
+
+    if (batchSize) {
+      const fileCount = Math.ceil(count / batchSize) || 1
+      const buffer = await customersToXlsxZip(rows, batchSize)
+      return new NextResponse(new Uint8Array(buffer), {
+        headers: {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': `attachment; filename="musteriler-${count}-${fileCount}x${batchSize}-${stamp}.zip"`,
           'Cache-Control': 'no-store',
         },
       })

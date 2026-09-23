@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { buildPrivateValuationTextFilter } from '@/lib/private-valuation-query'
@@ -170,14 +171,14 @@ export async function POST(req: NextRequest) {
         deadline: deadline ? new Date(String(deadline)) : null,
         notes: notes ? String(notes) : null,
         assignedUserId: assignedUserId ? String(assignedUserId) : null,
-        status: st,
+        status: String(st),
         paymentStatus: paymentStatus ? String(paymentStatus) : 'PAYMENT_PENDING',
         checklistTapu: !!checklistTapu,
         checklistFotograf: !!checklistFotograf,
         checklistKonum: !!checklistKonum,
         checklistEmsal: !!checklistEmsal,
         region: region ? String(region) : null,
-        emsalList: emsalList ?? null,
+        emsalList: emsalList == null ? Prisma.DbNull : emsalList as Prisma.InputJsonValue,
         avgUnitPrice: avgUnitPrice != null ? Number(avgUnitPrice) : null,
         locationScore: locationScore != null ? Number(locationScore) : null,
         buildingAgeScore: buildingAgeScore != null ? Number(buildingAgeScore) : null,
@@ -203,7 +204,7 @@ export async function POST(req: NextRequest) {
         unitLabel: unitLabel ? String(unitLabel) : null,
         scheduledDate: scheduledDate ? new Date(String(scheduledDate)) : null,
         inspectionDate: inspectionDate ? new Date(String(inspectionDate)) : null,
-        reportData: reportData ?? null,
+        reportData: reportData == null ? Prisma.DbNull : reportData as Prisma.InputJsonValue,
       },
       include: {
         property: { select: { id: true, title: true } },

@@ -36,7 +36,7 @@ type Room = { id: string; roomType: string; roomName: string; order: number }
 type Media = { id: string; path: string; mediaType: string; caption: string | null; roomId: string | null; checkItemId: string | null; category?: string | null }
 type CheckItem = { id: string; roomId: string | null; category: string; itemKey: string; itemLabel: string; status: string; note: string | null }
 
-type Inspection = {
+export type Inspection = {
   id: string
   propertyId: string
   status: string
@@ -105,11 +105,7 @@ function getCompletionChecklist(inspection: Inspection): { label: string; ok: bo
   // Step A – Kimlik ve Konum (konum otomatik, personel girmek zorunda değil)
   const av = inspection.addressVerified
   const addressVerifiedOk =
-    av === true ||
-    av === false ||
-    av === 'E' ||
-    av === 'H' ||
-    (typeof av === 'string' && av.length > 0)
+    typeof av === 'boolean'
   items.push({
     label: 'Adres doğruluğu seçildi',
     ok: addressVerifiedOk,

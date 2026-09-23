@@ -6,6 +6,10 @@ import PropertyAdd from './PropertyAdd'
 import PropertyAddCard from './PropertyAddCard'
 
 type FormValues = {
+  coverPhotoName?: string
+  imageUrls?: string[]
+  currency?: string
+  type?: string
   name?: string
   propertyType?: string
   status?: string
@@ -31,6 +35,10 @@ const PropertyAddWrapper = () => {
   return (
     <Row>
       <PropertyAddCard
+        coverPhotoName={preview.coverPhotoName}
+        imageUrls={preview.imageUrls}
+        currencyCode={preview.currency}
+        listingType={preview.type}
         title={preview.name}
         propertyType={preview.propertyType}
         address={previewAddress}

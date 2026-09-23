@@ -1,3 +1,8 @@
+import { currentAccess, allRecords } from '@/lib/access-control'
+import { crmCurrentMember } from '@/lib/crm-current-member'
+import { normalizedPhone } from '@/lib/crm-workflow'
+import { workflowSettings } from '@/lib/crm-automation'
+import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { logPersonnelAction } from '@/lib/personnel-action-log'
@@ -7,7 +12,9 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const tip = searchParams.get('tip')
     const q = searchParams.get('q')?.trim()
-    const where: Record<string, unknown> = {}
+    const member = await currentAccess(req)
+    if (!member) return NextResponse.json({ error: "Oturum gerekli" }, { status: 401 })
+    const where: Record<string, unknown> = allRecords(member.role) ? {} : { advisorId: member.id }
     if (tip) where.tip = tip
     if (q) {
       where.OR = [
@@ -66,8 +73,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Telefon gerekli' }, { status: 400 })
     }
 
-    const customer = await prisma.customer.create({
+    const actor = await crmCurrentMember(req)
+    if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
+    const phone = normalizedPhone(telefon)
+    const settings = await workflowSettings()
+    const customer = await prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(823745)`
+      const contacts = await tx.customer.findMany({ select: { id: true, telefon: true } })
+      if (contacts.some(c => normalizedPhone(c.telefon) === phone)) throw new Error('DUPLICATE_CUSTOMER')
+      let advisorId = actor.id
+      if (settings.autoAssign && settings.advisorIds.length) {
+        const active = await tx.user.findMany({ where: { id: { in: settings.advisorIds }, isActive: true }, orderBy: { id: 'asc' }, select: { id: true } })
+        if (active.length) {
+          const cursor = await tx.crmAccessPolicy.findUnique({ where: { id: 'lead-rotation' } })
+          const index = Number((cursor?.data as { index?: number } | null)?.index || 0)
+          advisorId = active[index % active.length].id
+          await tx.crmAccessPolicy.upsert({ where: { id: 'lead-rotation' }, create: { id: 'lead-rotation', data: { index: index + 1 } }, update: { data: { index: index + 1 } } })
+        }
+      }
+      return tx.customer.create({
       data: {
+        advisorId,
         tip: typeof tip === 'string' ? tip : null,
         adSoyad: String(adSoyad).trim(),
         firmaAdi: typeof firmaAdi === 'string' ? firmaAdi.trim() || null : null,
@@ -90,10 +116,12 @@ export async function POST(req: NextRequest) {
         etiketler: typeof etiketler === 'string' ? etiketler.trim() || null : null,
         sevmez: typeof sevmez === 'string' ? sevmez.trim() || null : null,
         ozelNot: typeof ozelNot === 'string' ? ozelNot.trim() || null : null,
-        talepler: Array.isArray(talepler) ? talepler : null,
-        timeline: Array.isArray(timeline) ? timeline : null,
+        talepler: Array.isArray(talepler) ? talepler : Prisma.DbNull,
+        timeline: Array.isArray(timeline) ? timeline : Prisma.DbNull,
       },
     })
+
+    }, { timeout: 30000 })
 
     await logPersonnelAction(req, {
       action: 'CUSTOMER_CREATED',
@@ -105,6 +133,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, customer }, { status: 201 })
   } catch (error) {
+    if (error instanceof Error && error.message === 'DUPLICATE_CUSTOMER') return NextResponse.json({ error: 'Bu telefon numarasıyla müşteri zaten kayıtlı. Önce mevcut kaydı kontrol edin.' }, { status: 409 })
     console.error('Create customer error:', error)
     return NextResponse.json({ error: 'Müşteri kaydedilemedi' }, { status: 500 })
   }

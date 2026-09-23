@@ -216,7 +216,7 @@ export default function BeyanForm({ properties, malikler, onSuccess, onCancel }:
             <Col md={2}>
               <Form.Group className="mb-2">
                 <Form.Label>EKB dosyası (PDF/JPG/PNG)</Form.Label>
-                <Form.Control type="file" accept=".pdf,image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) doUpload(f, 'ekbDosyaPath'); e.target.value = '' }} disabled={uploadingEkb} />
+                <Form.Control type="file" accept=".pdf,image/*" onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) doUpload(f, 'ekbDosyaPath'); e.target.value = '' }} disabled={uploadingEkb} />
                 {form.ekbDosyaPath ? <small className="text-success">Yüklendi</small> : <small className="text-muted">Dosya seçilmedi</small>}
               </Form.Group>
             </Col>
@@ -311,7 +311,7 @@ export default function BeyanForm({ properties, malikler, onSuccess, onCancel }:
             <Col md={6}>
               <Form.Group className="mb-2">
                 <Form.Label>Beyan belgesi (PDF/JPG/PNG)</Form.Label>
-                <Form.Control type="file" accept=".pdf,image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) doUpload(f, 'beyanBelgesiPath'); e.target.value = '' }} disabled={uploadingBeyan} />
+                <Form.Control type="file" accept=".pdf,image/*" onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) doUpload(f, 'beyanBelgesiPath'); e.target.value = '' }} disabled={uploadingBeyan} />
                 {form.beyanBelgesiPath ? <small className="text-success">Yüklendi</small> : <small className="text-muted">Dosya seçilmedi</small>}
               </Form.Group>
             </Col>
@@ -356,7 +356,7 @@ export default function BeyanForm({ properties, malikler, onSuccess, onCancel }:
             <Col md={4}>
               <Form.Group className="mb-2">
                 <Form.Label>Yetki belgesi</Form.Label>
-                <Form.Control type="file" accept=".pdf,image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) doUpload(f, 'yetkiBelgesiPath'); e.target.value = '' }} disabled={uploadingYetki} />
+                <Form.Control type="file" accept=".pdf,image/*" onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) doUpload(f, 'yetkiBelgesiPath'); e.target.value = '' }} disabled={uploadingYetki} />
                 {form.yetkiBelgesiPath ? <small className="text-success">Yüklendi</small> : null}
               </Form.Group>
             </Col>
@@ -395,7 +395,7 @@ export default function BeyanForm({ properties, malikler, onSuccess, onCancel }:
               <Col md={3}>
                 <Form.Label className="small">Makbuz / PDF</Form.Label>
                 {d.makbuzPath ? <small className="d-block text-success">Yüklendi</small> : <small className="text-muted">Makbuz yok</small>}
-                <Form.Control type="file" accept=".pdf,image/*" disabled={debtUploading === i} onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadDebtMakbuz(i, f); e.target.value = '' }} />
+                <Form.Control type="file" accept=".pdf,image/*" disabled={debtUploading === i} onChange={(e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) uploadDebtMakbuz(i, f); e.target.value = '' }} />
                 <Form.Text className="text-muted small">Yeni dosya seçersen eski yolun yerine yazılır.</Form.Text>
               </Col>
             </Row>

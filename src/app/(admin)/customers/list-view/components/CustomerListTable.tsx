@@ -6,12 +6,18 @@ import { useSearchParams } from 'next/navigation'
 import { useRouter } from 'next/navigation'
 import {
   Button,
+  ButtonGroup,
   Card,
   CardBody,
   CardFooter,
   CardHeader,
   CardTitle,
   Col,
+  Dropdown,
+  DropdownHeader,
+  DropdownItem,
+  DropdownMenu,
+  DropdownToggle,
   Row,
 } from 'react-bootstrap'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
@@ -137,7 +143,7 @@ export default function CustomerListTable({
   }, [searchParams])
   const xlsxExportHref = `/api/customers/export?format=xlsx${exportQuery ? `&${exportQuery}` : ''}`
   const vcfExportHref = `/api/customers/export?format=vcf${exportQuery ? `&${exportQuery}` : ''}`
-  const [exporting, setExporting] = useState<'xlsx' | 'vcf' | null>(null)
+  const [exporting, setExporting] = useState<'xlsx' | 'vcf' | number | null>(null)
   const [detailCustomer, setDetailCustomer] = useState<CustomerRow | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [quickSearch, setQuickSearch] = useState('')
@@ -221,7 +227,7 @@ export default function CustomerListTable({
   }
 
   const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const file = (e.target as HTMLInputElement).files?.[0]
     e.target.value = ''
     if (!file) return
     if (!file.name.toLowerCase().endsWith('.vcf')) {
@@ -305,6 +311,10 @@ export default function CustomerListTable({
     }
   }
 
+  const BATCH_EXPORT_SIZES = [10, 20, 50] as const
+
+  const batchFileCount = (size: number) => (totalCount === 0 ? 0 : Math.ceil(totalCount / size))
+
   const downloadExport = async (format: 'xlsx' | 'vcf') => {
     if (totalCount === 0) {
       alert('Dışa aktarılacak müşteri yok.')
@@ -322,6 +332,39 @@ export default function CustomerListTable({
       const disposition = res.headers.get('Content-Disposition') || ''
       const match = disposition.match(/filename="([^"]+)"/)
       const fallback = format === 'xlsx' ? 'musteriler.xlsx' : 'musteriler-rehber.vcf'
+      const filename = match ? decodeURIComponent(match[1]) : fallback
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Dışa aktarma hatası')
+    } finally {
+      setExporting(null)
+    }
+  }
+
+  const downloadBatchExport = async (batchSize: number) => {
+    if (totalCount === 0) {
+      alert('Dışa aktarılacak müşteri yok.')
+      return
+    }
+    setExporting(batchSize)
+    try {
+      const qs = exportQuery ? `&${exportQuery}` : ''
+      const href = `/api/customers/export?format=xlsx&batchSize=${batchSize}${qs}`
+      const res = await fetch(href)
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(err.error || 'Dışa aktarma başarısız')
+      }
+      const blob = await res.blob()
+      const disposition = res.headers.get('Content-Disposition') || ''
+      const match = disposition.match(/filename="([^"]+)"/)
+      const fileCount = batchFileCount(batchSize)
+      const fallback = `musteriler-${totalCount}-${fileCount}x${batchSize}.zip`
       const filename = match ? decodeURIComponent(match[1]) : fallback
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -370,19 +413,45 @@ export default function CustomerListTable({
                     />
                   </div>
                 </div>
-                <Button variant="primary" size="sm" as={Link} href="/customers/add">
+                <Link className="btn btn-primary btn-sm" href="/customers/add">
                   Yeni Müşteri
-                </Button>
-                <Button
-                  variant="outline-success"
-                  size="sm"
-                  disabled={exporting !== null || totalCount === 0}
-                  onClick={() => downloadExport('xlsx')}
-                  title="Excel tablosu (.xlsx) — isim, telefon, şirket… (talepler yok)"
-                >
-                  <IconifyIcon icon="solar:export-bold" className="me-1" />
-                  {exporting === 'xlsx' ? 'Hazırlanıyor…' : 'Excel'}
-                </Button>
+                </Link>
+                <Dropdown as={ButtonGroup} className="d-inline-flex">
+                  <Button
+                    variant="outline-success"
+                    size="sm"
+                    disabled={exporting !== null || totalCount === 0}
+                    onClick={() => downloadExport('xlsx')}
+                    title="Tüm müşteriler tek Excel dosyasında"
+                  >
+                    <IconifyIcon icon="solar:export-bold" className="me-1" />
+                    {exporting === 'xlsx' ? 'Hazırlanıyor…' : 'Excel'}
+                  </Button>
+                  <DropdownToggle
+                    split
+                    variant="outline-success"
+                    size="sm"
+                    disabled={exporting !== null || totalCount === 0}
+                    id="excel-batch-export"
+                  />
+                  <DropdownMenu align="end">
+                    <DropdownHeader className="small">Parçalı Excel (ZIP)</DropdownHeader>
+                    {BATCH_EXPORT_SIZES.map((size) => {
+                      const files = batchFileCount(size)
+                      return (
+                        <DropdownItem
+                          key={size}
+                          disabled={exporting !== null}
+                          onClick={() => downloadBatchExport(size)}
+                        >
+                          {exporting === size
+                            ? `Hazırlanıyor… (${size}'li)`
+                            : `${size}'li dosyalar · ${files} dosya`}
+                        </DropdownItem>
+                      )
+                    })}
+                  </DropdownMenu>
+                </Dropdown>
                 <Button
                   variant="outline-info"
                   size="sm"
@@ -393,17 +462,14 @@ export default function CustomerListTable({
                   <IconifyIcon icon="solar:smartphone-2-bold" className="me-1" />
                   {exporting === 'vcf' ? 'Hazırlanıyor…' : 'Rehber (VCF)'}
                 </Button>
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  as={Link}
+                <Link className="btn btn-outline-primary btn-sm"
                   href={printHref}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
                   <IconifyIcon icon="solar:printer-minimalistic-bold" className="me-1" />
                   Yazdır
-                </Button>
+                </Link>
                 <Button
                   variant="outline-secondary"
                   size="sm"
@@ -489,12 +555,12 @@ export default function CustomerListTable({
                           <td>{new Date(item.createdAt).toLocaleDateString('tr-TR')}</td>
                           <td>
                             <div className="d-flex gap-2">
-                              <Button variant="light" size="sm" as={Link} href={`/customers/details?id=${item.id}`} title="Detay sayfası">
+                              <Link className="btn btn-light btn-sm" href={`/customers/details?id=${item.id}`} title="Detay sayfası">
                                 <IconifyIcon icon="solar:eye-broken" className="align-middle fs-18" />
-                              </Button>
-                              <Button variant="soft-primary" size="sm" as={Link} href={`/customers/add?edit=${item.id}`}>
+                              </Link>
+                              <Link className="btn btn-soft-primary btn-sm" href={`/customers/add?edit=${item.id}`}>
                                 <IconifyIcon icon="solar:pen-2-broken" className="align-middle fs-18" />
-                              </Button>
+                              </Link>
                               <Button variant="soft-danger" size="sm" onClick={() => handleDelete(item.id, item.adSoyad)}>
                                 <IconifyIcon icon="solar:trash-bin-minimalistic-2-broken" className="align-middle fs-18" />
                               </Button>

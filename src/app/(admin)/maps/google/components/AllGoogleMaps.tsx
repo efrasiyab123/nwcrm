@@ -86,7 +86,7 @@ const MapWithMarkers = () => {
 }
 
 const StreetViewMap = () => {
-  let mapRef: any = useRef()
+  let mapRef: any = useRef(null)
 
   /**
    * Activate the street view

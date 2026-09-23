@@ -1,15 +1,17 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { MapContainer, TileLayer, useMapEvents, Marker, Popup, useMap } from 'react-leaflet'
+import { MapContainer, TileLayer, useMapEvents, Circle, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
-function Recenter({ lat, lng }: { lat: number; lng: number }) {
+function Recenter({ lat, lng, radiusKm }: { lat: number; lng: number; radiusKm?: number }) {
   const map = useMap()
   useEffect(() => {
-    map.setView([lat, lng], map.getZoom())
-  }, [lat, lng, map])
+    map.invalidateSize()
+    if (radiusKm && radiusKm > 0) map.fitBounds(L.circle([lat, lng], { radius: radiusKm * 1000 }).getBounds(), { padding: [20, 20] })
+    else map.setView([lat, lng], map.getZoom())
+  }, [lat, lng, radiusKm, map])
   return null
 }
 
@@ -27,6 +29,8 @@ type PropertyMapOSMProps = {
   center: Position
   markerPosition: Position | null
   onMapClick: (lat: number, lng: number) => void
+  properties?: Array<{ id: string; title: string; latitude: number | null; longitude: number | null }>
+  radiusKm?: number
   height?: number
   className?: string
 }
@@ -44,6 +48,8 @@ export default function PropertyMapOSM({
   center,
   markerPosition,
   onMapClick,
+  radiusKm,
+  properties = [],
   height = 260,
   className = '',
 }: PropertyMapOSMProps) {
@@ -68,8 +74,10 @@ export default function PropertyMapOSM({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
+        {properties.filter(p => p.latitude != null && p.longitude != null).map(p => <Marker key={p.id} position={[p.latitude!, p.longitude!]} icon={defaultIcon}><Popup><a href={`/property/details/${p.id}`} target="_blank" rel="noopener noreferrer">{p.title}</a></Popup></Marker>)}
         <MapClickHandler onMapClick={onMapClick} />
-        {markerPosition && <Recenter lat={markerPosition.lat} lng={markerPosition.lng} />}
+        <Recenter lat={center.lat} lng={center.lng} radiusKm={markerPosition ? radiusKm : undefined} />
+        {markerPosition && radiusKm && radiusKm > 0 && <Circle center={[markerPosition.lat, markerPosition.lng]} radius={radiusKm * 1000} pathOptions={{ color: "#007aff", fillOpacity: 0.12 }}><Popup>{radiusKm} km yarıçapındaki arama bölgesi</Popup></Circle>}
         {markerPosition && (
           <Marker position={[markerPosition.lat, markerPosition.lng]} icon={defaultIcon}>
             <Popup>Seçilen konum</Popup>

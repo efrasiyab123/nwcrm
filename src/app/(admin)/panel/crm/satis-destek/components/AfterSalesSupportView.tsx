@@ -66,7 +66,7 @@ const schema = yup.object({
   priority: yup.string().required('Aciliyet zorunlu'),
   status: yup.string().required('Durum zorunlu'),
   internalNote: yup.string(),
-}) as yup.Schema<FormValues>
+}) as yup.ObjectSchema<FormValues>
 
 const formatMoneyTRY = (value: number | null | undefined) => {
   if (typeof value !== 'number') return '—'

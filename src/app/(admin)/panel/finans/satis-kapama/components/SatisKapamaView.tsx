@@ -874,7 +874,7 @@ function RuleModal({
                 multiple
                 value={selectedUserIds}
                 onChange={(e) => setSelectedUserIds(Array.from((e.target as HTMLSelectElement).selectedOptions, (o) => o.value))}
-                size={Math.min(6, users.length + 1)}
+                htmlSize={Math.min(6, users.length + 1)}
               >
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>{[u.firstName, u.lastName].filter(Boolean).join(' ') || u.email}</option>

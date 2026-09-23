@@ -530,7 +530,7 @@ export default function RuhsatProjeView({ preset }: { preset?: ViewPreset }) {
                           {DOC_CATEGORIES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
                         </Form.Select>
                         <Form.Control size="sm" value={docNote} onChange={(e) => setDocNote(e.target.value)} placeholder="Belge notu" style={{ maxWidth: 180 }} />
-                        <Form.Control size="sm" type="file" accept=".pdf,.jpg,.jpeg,.png" style={{ maxWidth: 210 }} onChange={(e) => setDocFile(e.target.files?.[0] || null)} />
+                        <Form.Control size="sm" type="file" accept=".pdf,.jpg,.jpeg,.png" style={{ maxWidth: 210 }} onChange={(e) => setDocFile((e.target as HTMLInputElement).files?.[0] || null)} />
                         <Button size="sm" disabled={uploading} onClick={() => uploadDoc()}>{uploading ? 'Yükleniyor...' : 'Yükle'}</Button>
                       </div>
                       <div className="d-flex flex-column gap-2">
@@ -651,7 +651,7 @@ export default function RuhsatProjeView({ preset }: { preset?: ViewPreset }) {
           <Form.Group className="mb-2"><Form.Label>Sözleşme türü</Form.Label><Form.Select value={contractForm.contractType} onChange={(e) => setContractForm((s) => ({ ...s, contractType: e.target.value }))}><option value="KAT_KARSILIGI">Kat karşılığı</option><option value="OZEL_TAAHHUT">Özel taahhüt</option></Form.Select></Form.Group>
           <Form.Group className="mb-2"><Form.Label>Sözleşme tarihi</Form.Label><Form.Control type="date" value={contractForm.contractDate} onChange={(e) => setContractForm((s) => ({ ...s, contractDate: e.target.value }))} /></Form.Group>
           <Form.Group className="mb-2"><Form.Label>Durum</Form.Label><Form.Select value={contractForm.status} onChange={(e) => setContractForm((s) => ({ ...s, status: e.target.value }))}><option value="DRAFT">Taslak</option><option value="SIGNED">İmzalı</option><option value="NOTARY">Noterde</option></Form.Select></Form.Group>
-          <Form.Group className="mb-2"><Form.Label>Dosya</Form.Label><Form.Control type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setContractForm((s) => ({ ...s, file: e.target.files?.[0] || null }))} /></Form.Group>
+          <Form.Group className="mb-2"><Form.Label>Dosya</Form.Label><Form.Control type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setContractForm((s) => ({ ...s, file: (e.target as HTMLInputElement).files?.[0] || null }))} /></Form.Group>
           <Form.Group><Form.Label>Not</Form.Label><Form.Control as="textarea" rows={3} value={contractForm.note} onChange={(e) => setContractForm((s) => ({ ...s, note: e.target.value }))} /></Form.Group>
         </Modal.Body>
         <Modal.Footer><Button variant="secondary" onClick={() => setShowContract(false)}>Vazgeç</Button><Button disabled={saving || uploading} onClick={submitContract}>Kaydet</Button></Modal.Footer>
@@ -665,7 +665,7 @@ export default function RuhsatProjeView({ preset }: { preset?: ViewPreset }) {
           <Form.Group className="mb-2"><Form.Label>Noter tarihi</Form.Label><Form.Control type="date" value={vekaletForm.noterTarih} onChange={(e) => setVekaletForm((s) => ({ ...s, noterTarih: e.target.value }))} /></Form.Group>
           <Form.Group className="mb-2"><Form.Label>Geçerlilik süresi</Form.Label><Form.Control value={vekaletForm.validity} onChange={(e) => setVekaletForm((s) => ({ ...s, validity: e.target.value }))} /></Form.Group>
           <Form.Group className="mb-2"><Form.Label>Vekalet durumu</Form.Label><Form.Select value={vekaletForm.status} onChange={(e) => setVekaletForm((s) => ({ ...s, status: e.target.value }))}><option value="HAS">Var</option><option value="NONE">Yok</option><option value="EXPIRED">Süresi doldu</option></Form.Select></Form.Group>
-          <Form.Group className="mb-2"><Form.Label>Dosya</Form.Label><Form.Control type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setVekaletForm((s) => ({ ...s, file: e.target.files?.[0] || null }))} /></Form.Group>
+          <Form.Group className="mb-2"><Form.Label>Dosya</Form.Label><Form.Control type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setVekaletForm((s) => ({ ...s, file: (e.target as HTMLInputElement).files?.[0] || null }))} /></Form.Group>
           <Form.Group><Form.Label>Not</Form.Label><Form.Control as="textarea" rows={3} value={vekaletForm.note} onChange={(e) => setVekaletForm((s) => ({ ...s, note: e.target.value }))} /></Form.Group>
         </Modal.Body>
         <Modal.Footer><Button variant="secondary" onClick={() => setShowVekalet(false)}>Vazgeç</Button><Button disabled={saving || uploading} onClick={submitVekalet}>Kaydet</Button></Modal.Footer>
@@ -678,7 +678,7 @@ export default function RuhsatProjeView({ preset }: { preset?: ViewPreset }) {
           <Form.Group className="mb-2"><Form.Label>Tarih</Form.Label><Form.Control type="date" value={invoiceForm.tarih} onChange={(e) => setInvoiceForm((s) => ({ ...s, tarih: e.target.value }))} /></Form.Group>
           <Form.Group className="mb-2"><Form.Label>Tutar</Form.Label><Form.Control type="number" step="0.01" value={invoiceForm.tutar} onChange={(e) => setInvoiceForm((s) => ({ ...s, tutar: e.target.value }))} /></Form.Group>
           <Form.Group className="mb-2"><Form.Label>Durum</Form.Label><Form.Select value={invoiceForm.status} onChange={(e) => setInvoiceForm((s) => ({ ...s, status: e.target.value }))}><option value="PENDING">Bekliyor</option><option value="READY">Hazır</option><option value="ISSUED">Kesildi</option></Form.Select></Form.Group>
-          <Form.Group className="mb-2"><Form.Label>Dosya</Form.Label><Form.Control type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setInvoiceForm((s) => ({ ...s, file: e.target.files?.[0] || null }))} /></Form.Group>
+          <Form.Group className="mb-2"><Form.Label>Dosya</Form.Label><Form.Control type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setInvoiceForm((s) => ({ ...s, file: (e.target as HTMLInputElement).files?.[0] || null }))} /></Form.Group>
           <Form.Group><Form.Label>Not</Form.Label><Form.Control as="textarea" rows={3} value={invoiceForm.note} onChange={(e) => setInvoiceForm((s) => ({ ...s, note: e.target.value }))} /></Form.Group>
         </Modal.Body>
         <Modal.Footer><Button variant="secondary" onClick={() => setShowInvoice(false)}>Vazgeç</Button><Button disabled={saving || uploading} onClick={submitInvoice}>Kaydet</Button></Modal.Footer>

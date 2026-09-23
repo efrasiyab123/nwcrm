@@ -8,7 +8,7 @@ const ThemeModeToggle = () => {
   const isDark = theme === 'dark'
   return (
     <div className="topbar-item">
-      <button type="button" onClick={() => changeTheme(isDark ? 'light' : 'dark')} className="topbar-button" id="light-dark-mode">
+      <button type="button" onClick={() => changeTheme(isDark ? 'light' : 'dark')} className="topbar-button" id="light-dark-mode" aria-label={isDark ? "Açık temaya geç" : "Koyu temaya geç"} title={isDark ? "Açık tema" : "Koyu tema"}>
         {theme == 'dark' ? (
           <IconifyIcon icon="ri:sun-line" className="fs-24 dark-mode" />
         ) : (

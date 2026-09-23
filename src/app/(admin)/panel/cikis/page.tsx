@@ -2,10 +2,11 @@
 
 import { useEffect } from 'react'
 import { signOut } from 'next-auth/react'
+import { disableDeviceReminders } from '@/lib/reminder-browser'
 
 const LogoutPage = () => {
   useEffect(() => {
-    void signOut({ callbackUrl: '/auth/sign-in' })
+    void disableDeviceReminders().catch(() => {}).finally(() => signOut({ callbackUrl: '/auth/sign-in' }))
   }, [])
 
   return (

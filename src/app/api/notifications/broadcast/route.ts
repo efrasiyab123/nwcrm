@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { prisma } from '@/lib/db'
@@ -59,8 +60,8 @@ export async function POST(req: NextRequest) {
       message,
       channel: body.channel || 'office',
       targetType,
-      targetRoles: targetRoles.length ? targetRoles : null,
-      targetUserIds: targetUserIds.length ? targetUserIds : null,
+      targetRoles: targetRoles.length ? targetRoles : Prisma.DbNull,
+      targetUserIds: targetUserIds.length ? targetUserIds : Prisma.DbNull,
       createdByUserId: me.id,
     },
   })

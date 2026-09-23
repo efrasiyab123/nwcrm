@@ -1,3 +1,4 @@
+import { currentAccess, allRecords } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { prisma } from '@/lib/db'
@@ -10,9 +11,12 @@ async function getCurrentUserId(req: NextRequest): Promise<string | null> {
   return typeof id === 'string' && id ? id : null
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!await getCurrentUserId(req)) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
   try {
-    const tasks = await listTasks()
+    const actor = await currentAccess(req)
+    if (!actor) return NextResponse.json({ error: "Oturum gerekli" }, { status: 401 })
+    const tasks = (await listTasks()).filter(t => allRecords(actor.role) || t.createdByUserId === actor.id || t.assigneeUserIds?.includes(actor.id) || t.assigneeUserId === actor.id)
     const userIds = Array.from(
       new Set(tasks.flatMap((t) => [...(t.assigneeUserIds || []), t.assigneeUserId, t.createdByUserId]).filter(Boolean) as string[]),
     )
@@ -41,6 +45,9 @@ export async function POST(req: NextRequest) {
     const userId = await getCurrentUserId(req)
     if (!userId) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const body = (await req.json().catch(() => ({}))) as {
+      customerId?: string
+      propertyId?: string
+      meetingId?: string
       boardId?: string
       title?: string
       description?: string
@@ -59,6 +66,7 @@ export async function POST(req: NextRequest) {
     if (!title || !taskType) {
       return NextResponse.json({ error: 'Baslik ve gorev tipi gerekli' }, { status: 400 })
     }
+    if (body.dueDate && !Number.isFinite(Date.parse(body.dueDate))) return NextResponse.json({ error: 'Geçersiz tarih' }, { status: 400 })
     const normalizedAssignees = Array.isArray(body.assigneeUserIds)
       ? body.assigneeUserIds.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
       : body.assigneeUserId
@@ -86,6 +94,9 @@ export async function POST(req: NextRequest) {
       : []
 
     const created = await createTask({
+      customerId: body.customerId,
+      propertyId: body.propertyId,
+      meetingId: body.meetingId,
       boardId: body.boardId || 'default-board',
       title,
       description: body.description,

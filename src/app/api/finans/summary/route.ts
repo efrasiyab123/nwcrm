@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
     const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1)
 
-    const statusFilter = { in: ['APPROVED', 'POSTED'] as const }
+    const statusFilter = { in: ['APPROVED', 'POSTED'] }
     const dateToday = { gte: todayStart, lt: todayEnd }
     const dateMonth = { gte: monthStart, lt: monthEnd }
     const accountFilter = accountId ? { accountId } : {}

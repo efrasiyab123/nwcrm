@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
 
     const dateWhere = { transactionDate: { gte: start, lte: end } }
     const accountFilter = filters.account_id ? { accountId: filters.account_id } : {}
-    const statusFilter = { status: { in: ['APPROVED', 'POSTED'] as const } }
+    const statusFilter = { status: { in: ['APPROVED', 'POSTED'] } }
 
     switch (report_type) {
       case 'FIN_KASA_DEFTERI':

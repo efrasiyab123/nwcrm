@@ -445,7 +445,7 @@ export default function KiraDavalarView() {
                 <Form.Select size="sm" style={{ width: 180 }} value={docType} onChange={(e) => setDocType(e.target.value)}>
                   {DOC_TYPE_OPTIONS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
                 </Form.Select>
-                <Form.Control size="sm" type="file" accept="application/pdf" style={{ maxWidth: 240 }} onChange={(e) => setDocFile(e.target.files?.[0] || null)} />
+                <Form.Control size="sm" type="file" accept="application/pdf" style={{ maxWidth: 240 }} onChange={(e) => setDocFile((e.target as HTMLInputElement).files?.[0] || null)} />
                 <Button size="sm" disabled={uploadingDoc} onClick={uploadDocument}>{uploadingDoc ? 'Yükleniyor...' : 'PDF Yükle'}</Button>
               </div>
               <div className="d-flex flex-column gap-1">

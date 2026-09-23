@@ -1,0 +1,15 @@
+# Use together with the existing docker-compose.yml after applying the migration.
+services:
+  s_nwcrm_reminders:
+    image: nwcrm
+    entrypoint: ["node", "scripts/reminder-worker.mjs"]
+    command: []
+    env_file:
+      - ${NWCRM_ENV_FILE:-.env}
+    environment:
+      REMINDER_APP_URL: http://s_nwcrm:3001
+    restart: unless-stopped
+    depends_on:
+      - s_nwcrm
+    networks:
+      - bridge_network

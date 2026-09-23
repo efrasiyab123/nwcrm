@@ -43,7 +43,7 @@ export function ensureSection(doc: PDFKit.PDFDocument, minContentHeight = 72) {
 
 function drawLogo(doc: PDFKit.PDFDocument, logo: Buffer, x: number, y: number, maxW: number, maxH: number, align: 'left' | 'center' = 'left') {
   try {
-    doc.image(logo, x, y, { fit: [maxW, maxH], align, valign: 'center' })
+    doc.image(logo, x, y, { fit: [maxW, maxH], align: align === 'center' ? 'center' : undefined, valign: 'center' })
   } catch {
     /* logo yüklenemezse metin fallback */
   }
@@ -128,7 +128,7 @@ function strokeCell(
   w: number,
   h: number,
   fill?: string,
-  border = BRAND.border
+  border: string = BRAND.border
 ) {
   if (fill) doc.rect(x, y, w, h).fill(fill)
   doc.rect(x, y, w, h).strokeColor(border).lineWidth(0.5).stroke()

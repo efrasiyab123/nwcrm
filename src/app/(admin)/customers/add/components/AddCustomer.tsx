@@ -77,7 +77,7 @@ const schema = yup.object({
     return yup.string().email().isValidSync(value)
   }),
   telefon: yup.string().required('Telefon giriniz'),
-}) as yup.SchemaOf<FormValues>
+}) as yup.ObjectSchema<FormValues>
 
 const onlyDigits = (v: string) => v.replace(/\D/g, '').slice(0, 11)
 
@@ -494,9 +494,7 @@ const AddCustomer = ({
             </Button>
           </Col>
           <Col lg={2}>
-            <Button variant="outline-secondary" type="button" className="w-100" asChild>
-              <a href="/customers/list-view">İptal</a>
-            </Button>
+            <a href="/customers/list-view" className="btn btn-outline-secondary w-100">İptal</a>
           </Col>
         </Row>
       </div>

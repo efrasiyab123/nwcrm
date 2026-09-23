@@ -53,7 +53,7 @@ const schema = yup.object({
     then: (s) => s.required('Yeni şifreyi tekrar girin').oneOf([yup.ref('newPassword')], 'Şifreler eşleşmiyor'),
     otherwise: (s) => s.notRequired(),
   }),
-}) as yup.Schema<FormValues>
+}) as yup.ObjectSchema<FormValues>
 
 export default function ProfileForm() {
   const { data: session, status } = useSession()
@@ -256,7 +256,7 @@ export default function ProfileForm() {
                             className="d-none"
                             disabled={avatarUploading}
                             onChange={(e) => {
-                              const f = e.target.files?.[0]
+                              const f = (e.target as HTMLInputElement).files?.[0]
                               if (f) handleAvatarDrop([f])
                               e.target.value = ''
                             }}

@@ -88,7 +88,7 @@ export default function SozlesmeDetayView({ contractId, onClose, onRefresh }: Pr
   }
 
   const uploadDocument = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const file = (e.target as HTMLInputElement).files?.[0]
     if (!file) return
     setUploadingDoc(true)
     const fd = new FormData()

@@ -4,7 +4,7 @@ import { prisma } from '@/lib/db'
 import {
   fromNet,
   fromBrut,
-  tevkifatAmount,
+  tevkifatAmount as calculateTevkifat,
   stopajAmount,
   netAmount as calcNet,
   round2,
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
       if (to) {
         const toDate = new Date(to)
         toDate.setDate(toDate.getDate() + 1)
-        (where.transactionDate as Record<string, Date>).lt = toDate
+        ;(where.transactionDate as Record<string, Date>).lt = toDate
       }
     }
 
@@ -185,7 +185,7 @@ export async function POST(req: NextRequest) {
         brutAmount = res.brut
       }
       const tevk = tevkifatVar && kdvAmount != null
-        ? tevkifatAmount(kdvAmount, Number(tevkifatPay) || 0, Number(tevkifatPayda) || 10)
+        ? calculateTevkifat(kdvAmount, Number(tevkifatPay) || 0, Number(tevkifatPayda) || 10)
         : 0
       const stop = stopajVar && matrah != null
         ? stopajAmount(matrah, Number(stopajRate) || 0)

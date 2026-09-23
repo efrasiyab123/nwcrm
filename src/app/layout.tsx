@@ -21,6 +21,7 @@ export const metadata: Metadata = {
     default: DEFAULT_PAGE_TITLE,
   },
   description: 'New World Emlak CRM - Emlak Yönetim Paneli',
+  appleWebApp: { capable: true, title: 'NW CRM', statusBarStyle: 'default' },
 }
 
 const splashScreenStyles = `
@@ -60,7 +61,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
+    <html lang="tr">
       <head>
         <style suppressHydrationWarning>{splashScreenStyles}</style>
       </head>

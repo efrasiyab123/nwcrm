@@ -1,5 +1,6 @@
 /** Müşteri dışa aktarım — tablo (Excel) ve rehber (VCF); talepler dahil değil */
 
+import JSZip from 'jszip'
 import * as XLSX from 'xlsx'
 
 export type CustomerExportRow = {
@@ -95,6 +96,29 @@ function rowToCells(r: CustomerExportRow): string[] {
     text(r.kaynak),
     new Date(r.createdAt).toLocaleDateString('tr-TR'),
   ]
+}
+
+function chunkRows<T>(rows: T[], size: number): T[][] {
+  const chunks: T[][] = []
+  for (let i = 0; i < rows.length; i += size) chunks.push(rows.slice(i, i + size))
+  return chunks
+}
+
+/** Parçalı Excel — her dosyada en fazla batchSize kayıt, hepsi tek ZIP içinde */
+export async function customersToXlsxZip(rows: CustomerExportRow[], batchSize: number): Promise<Buffer> {
+  const chunks = chunkRows(rows, batchSize)
+  const zip = new JSZip()
+  const pad = String(chunks.length).length
+
+  chunks.forEach((chunk, index) => {
+    const part = String(index + 1).padStart(pad, '0')
+    const buffer = customersToXlsx(chunk)
+    zip.file(`musteriler-${part}-${chunk.length}.xlsx`, buffer)
+  })
+
+  return Buffer.from(
+    await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 6 } })
+  )
 }
 
 /** Gerçek Excel (.xlsx) dosyası */

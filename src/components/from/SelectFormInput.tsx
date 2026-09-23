@@ -14,8 +14,9 @@ const SelectFormInput = <TFieldValues extends FieldValues = FieldValues, TName e
   noValidate,
   labelClassName: labelClass,
   children,
+  options,
   ...other
-}: FormInputProps<TFieldValues> & FormControlProps & InputHTMLAttributes<HTMLSelectElement>) => {
+}: FormInputProps<TFieldValues> & FormControlProps & InputHTMLAttributes<HTMLSelectElement> & { options?: { value: string; label: string }[] }) => {
   return (
     <Controller<TFieldValues, TName>
       name={name as TName}
@@ -32,7 +33,7 @@ const SelectFormInput = <TFieldValues extends FieldValues = FieldValues, TName e
               <>{label}</>
             ))}
           <FormSelect id={id ?? name} {...other} {...field} isInvalid={Boolean(fieldState.error?.message)}>
-            {children}
+            {children || options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </FormSelect>
           {!noValidate && fieldState.error?.message && <Feedback type="invalid">{fieldState.error?.message}</Feedback>}
         </FormGroup>

@@ -69,10 +69,7 @@ export default function PropertySoldButton({
   }, [showModal])
 
   const handleSold = async () => {
-    if (archiveReason === 'SOLD' && !selectedCustomer) {
-      toast.error('Lutfen bir alici secin.')
-      return
-    }
+    if (archiveReason === 'SOLD') { setShowModal(false); router.push(`/panel/crm/satis-merkezi?propertyId=${propertyId}`); return }
 
     setLoading(true)
     try {
@@ -146,7 +143,7 @@ export default function PropertySoldButton({
 
       <Modal show={showModal} onHide={() => !loading && setShowModal(false)} centered>
         <Modal.Header closeButton={!loading}>
-          <Modal.Title>Ilani satildi olarak isaretle</Modal.Title>
+          <Modal.Title>Satış veya arşiv işlemi</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <Form.Group className="mb-3">
@@ -161,6 +158,8 @@ export default function PropertySoldButton({
               <option value="SOLD_BY_OTHER">Baskasi (diger emlakci) satti</option>
             </Form.Select>
           </Form.Group>
+          {archiveReason === "SOLD" && <p>Alıcıyı, satışı yapan danışmanı ve komisyon paylaşımını satış merkezinde kaydedin.</p>}
+          <div hidden={archiveReason === "SOLD"}>
           <Form.Group className="mb-3">
             <Form.Label>Alici (Musteri) {archiveReason === 'SOLD' ? '*' : '(opsiyonel)'}</Form.Label>
             <Form.Select
@@ -194,16 +193,17 @@ export default function PropertySoldButton({
               type="file"
               accept="application/pdf,.pdf"
               disabled={loading}
-              onChange={(e) => setContractFile(e.target.files?.[0] || null)}
+              onChange={(e) => setContractFile((e.target as HTMLInputElement).files?.[0] || null)}
             />
           </Form.Group>
+          </div>
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowModal(false)} disabled={loading}>
             Vazgec
           </Button>
           <Button variant="success" onClick={handleSold} disabled={loading || loadingCustomers}>
-            {loading ? 'Kaydediliyor...' : 'Arsive Al'}
+            {loading ? 'Kaydediliyor…' : archiveReason === 'SOLD' ? 'Satış merkezine git' : 'Arşive al'}
           </Button>
         </Modal.Footer>
       </Modal>

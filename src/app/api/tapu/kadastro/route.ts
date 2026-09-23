@@ -107,7 +107,6 @@ export async function POST(req: NextRequest) {
 
     const created = await prisma.cadastreProcess.create({
       data: {
-        kadastroDosyaNo,
         propertyId: String(body.propertyId),
         islemTuru: ISLEM_TURU_LIST.includes(body.islemTuru) ? body.islemTuru : 'DIGER',
         status: STATUS_LIST.includes(body.status) ? body.status : 'DRAFT',
@@ -141,7 +140,7 @@ export async function POST(req: NextRequest) {
         nitelikSurecBaslatildiMi: toBool(body.nitelikSurecBaslatildiMi, false),
         linkedAttributeChangeId: body.linkedAttributeChangeId ? String(body.linkedAttributeChangeId) : null,
         haritaMuhendisi: body.haritaMuhendisi ? String(body.haritaMuhendisi) : null,
-        dosyaNo: body.dosyaNo ? String(body.dosyaNo) : null,
+        dosyaNo: body.dosyaNo ? String(body.dosyaNo) : kadastroDosyaNo,
         olcumTarihi: toDate(body.olcumTarihi),
         kadastroBasvuruTarihi: toDate(body.kadastroBasvuruTarihi),
         kurum: body.kurum ? String(body.kurum) : null,

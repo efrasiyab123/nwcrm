@@ -13,7 +13,10 @@ async function main() {
     await client.connect()
     // Check a CRM table as well as connectivity; an empty DB must not pass.
     await client.query('SELECT "id" FROM "User" LIMIT 0')
-    console.log('CRM database connection and User table verified.')
+    await client.query('SELECT "id" FROM "CrmTask" LIMIT 0')
+    await client.query('SELECT "id" FROM "CrmDeal" LIMIT 0')
+    await client.query('SELECT "portfolioAdvisorId", "uploadedById" FROM "Property" LIMIT 0')
+    console.log('CRM database connection and required workflow schema verified.')
   } finally {
     await client.end()
   }

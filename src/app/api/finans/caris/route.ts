@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
         phone: phone?.trim() || null,
         email: email?.trim() || null,
         description: description?.trim() || null,
-        specialties: Array.isArray(specialties) ? specialties.filter((x) => typeof x === 'string' && x.trim()) : null,
+        specialties: Array.isArray(specialties) ? specialties.filter((x) => typeof x === 'string' && x.trim()) : Prisma.DbNull,
         score: score != null ? Number(score) : 0,
         isActiveWorker: isActiveWorker ?? true,
         status: cariStatus,

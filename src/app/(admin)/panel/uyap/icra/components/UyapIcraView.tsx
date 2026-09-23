@@ -528,7 +528,7 @@ export default function UyapIcraView({
                   <option value="KALDIRMA_ONAYI">Kaldırma Onayı</option>
                   <option value="DIGER">Diğer</option>
                 </Form.Select>
-                <Form.Control size="sm" type="file" accept="application/pdf" style={{ maxWidth: 240 }} onChange={(e) => setDocFile(e.target.files?.[0] || null)} />
+                <Form.Control size="sm" type="file" accept="application/pdf" style={{ maxWidth: 240 }} onChange={(e) => setDocFile((e.target as HTMLInputElement).files?.[0] || null)} />
                 <Button size="sm" disabled={uploading} onClick={uploadDoc}>{uploading ? 'Yükleniyor...' : 'PDF Yükle'}</Button>
               </div>
               <div className="d-flex flex-column gap-1">
@@ -691,7 +691,7 @@ export default function UyapIcraView({
             <Col md={6}><Form.Label>Malik (Müşteri)</Form.Label><Form.Select value={createForm.ownerId} onChange={(e) => setCreateForm((s) => ({ ...s, ownerId: e.target.value }))}><option value="">Seçiniz</option>{customers.map((c: any) => <option key={c.id} value={c.id}>{c.adSoyad}</option>)}</Form.Select></Col>
             <Col md={6}><Form.Label>Malik (Serbest Metin)</Form.Label><Form.Control value={createForm.ownerName} onChange={(e) => setCreateForm((s) => ({ ...s, ownerName: e.target.value }))} /></Col>
             {!forceProcessKind ? (
-              <Col md={4}><Form.Label>İşlem Tipi</Form.Label><Form.Select value={createForm.processKind} onChange={(e) => setCreateForm((s) => ({ ...s, processKind: e.target.value }))}><option value="ICRA">İcra</option><option value="IDARI">İdari</option></Form.Select></Col>
+              <Col md={4}><Form.Label>İşlem Tipi</Form.Label><Form.Select value={createForm.processKind} onChange={(e) => setCreateForm((s) => ({ ...s, processKind: e.target.value === 'IDARI' ? 'IDARI' : 'ICRA' }))}><option value="ICRA">İcra</option><option value="IDARI">İdari</option></Form.Select></Col>
             ) : null}
             <Col md={4}>
               <Form.Label>Kurum</Form.Label>

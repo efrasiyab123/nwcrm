@@ -1,7 +1,7 @@
 'use client'
 
 import { Card, CardBody, CardHeader, CardTitle, Col, Row, Button, Form } from 'react-bootstrap'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useRef, useEffect } from 'react'
 import type { TalepItem, TalepOzellik } from '../types/talep'
 import { TURKEY_CITIES, CITY_DISTRICTS } from '../data/cities'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
@@ -30,6 +30,24 @@ type TalepCardProps = {
 export default function TalepCard({ index, talep, onChange, onRemove, canRemove }: TalepCardProps) {
   const [mapCenter, setMapCenter] = useState({ lat: talep.lat ?? 37.8714, lng: talep.lng ?? 32.4846 })
   const [mapLoading, setMapLoading] = useState(false)
+  const [nearby, setNearby] = useState<{ total: number; properties: { id: string; title: string; latitude: number; longitude: number; distance: number }[] }>({ total: 0, properties: [] })
+  const [nearbyError, setNearbyError] = useState('')
+  const [nearbyLoading, setNearbyLoading] = useState(false)
+  useEffect(() => {
+    if (talep.lat == null || talep.lng == null) { setNearby({ total: 0, properties: [] }); setNearbyError(''); setNearbyLoading(false); return }
+    const controller = new AbortController()
+    setNearbyLoading(true)
+    const timer = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/properties/nearby?lat=${talep.lat}&lng=${talep.lng}&radius=${talep.radiusKm}`, { signal: controller.signal })
+        const data = await r.json()
+        if (!r.ok) throw new Error(data.error)
+        setNearby(data); setNearbyError('')
+      } catch (e) { if (!controller.signal.aborted) { setNearby({ total: 0, properties: [] }); setNearbyError(e instanceof Error ? e.message : 'Mülkler yüklenemedi') } }
+      finally { if (!controller.signal.aborted) setNearbyLoading(false) }
+    }, 300)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [talep.lat, talep.lng, talep.radiusKm])
   const [addressQuery, setAddressQuery] = useState(talep.adresAra)
 
   const ilceSecenekleri = useMemo(() => CITY_DISTRICTS[talep.sehir] ?? [], [talep.sehir])
@@ -55,7 +73,13 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
     return a && b ? `${a} - ${b}` : a || b || ''
   }, [talep.katMin, talep.katMax])
 
-  const update = (part: Partial<TalepItem>) => onChange({ ...talep, ...part })
+  const latestTalep = useRef(talep)
+  latestTalep.current = talep
+  const requestId = useRef(0)
+  const update = (part: Partial<TalepItem>) => {
+    latestTalep.current = { ...latestTalep.current, ...part }
+    onChange(latestTalep.current)
+  }
 
   const toggleOzellik = (o: TalepOzellik) => {
     const next = talep.ozellikler.includes(o) ? talep.ozellikler.filter((x) => x !== o) : [...talep.ozellikler, o]
@@ -68,33 +92,37 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
       ...(parsed.city && { sehir: parsed.city }),
       ...(parsed.district && { ilce: parsed.district }),
       ...(parsed.neighborhood && { mahalle: parsed.neighborhood }),
-      semtBolge: semtBolge || undefined,
+      semtBolge: semtBolge || '',
       ...(adresAraText != null && { adresAra: adresAraText }),
     })
   }
 
   const handleMapClick = async (lat: number, lng: number) => {
+    const request = ++requestId.current
     setMapCenter({ lat, lng })
     update({ lat, lng })
     setMapLoading(true)
     try {
       const result = await nominatimReverse(lat, lng)
-      if (result) {
+      if (result && request === requestId.current) {
         const parsed = parseAddressToForm(result)
         fillAddressFromParsed(parsed, result.display_name)
+        setAddressQuery(result.display_name)
       }
     } catch {
       toast.error('Adres bilgisi alınamadı.')
     } finally {
-      setMapLoading(false)
+      if (request === requestId.current) setMapLoading(false)
     }
   }
 
   const handleAddressSearch = async () => {
     if (!addressQuery.trim()) return
+    const request = ++requestId.current
     setMapLoading(true)
     try {
       const results = await nominatimSearch(addressQuery)
+      if (request !== requestId.current) return
       if (!results?.length) {
         toast.error('Adres bulunamadı.')
         return
@@ -117,7 +145,7 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
     } catch {
       toast.error('Arama sırasında hata oluştu.')
     } finally {
-      setMapLoading(false)
+      if (request === requestId.current) setMapLoading(false)
     }
   }
 
@@ -126,27 +154,29 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
       toast.error('Konum desteklenmiyor.')
       return
     }
+    const request = ++requestId.current
     setMapLoading(true)
     navigator.geolocation.getCurrentPosition(
       async (p) => {
+        if (request !== requestId.current) return
         const lat = p.coords.latitude
         const lng = p.coords.longitude
         setMapCenter({ lat, lng })
         update({ lat, lng })
         try {
           const result = await nominatimReverse(lat, lng)
-          if (result) {
+          if (result && request === requestId.current) {
             const parsed = parseAddressToForm(result)
             fillAddressFromParsed(parsed, result.display_name)
           }
         } catch {
           // ignore
         } finally {
-          setMapLoading(false)
+          if (request === requestId.current) setMapLoading(false)
         }
       },
       () => {
-        setMapLoading(false)
+        if (request === requestId.current) setMapLoading(false)
         toast.error('Konum alınamadı.')
       }
     )
@@ -360,7 +390,7 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
         {/* Talep Lokasyonu (Harita) */}
         <div className="mb-3">
           <h6 className="mb-2">Talep Lokasyonu (Harita)</h6>
-          <p className="text-muted small mb-2">Müşterinin adres aldığı istediği bölge. Haritadan tıkla. 5 km çapla arayalım.</p>
+          <p className="text-muted small mb-2">Haritaya tıklayıp merkez seçin. Seçtiğiniz yarıçap haritada mavi alan olarak görünür.</p>
           <Row className="g-2 mb-2">
             <Col md={5}>
               <Form.Control
@@ -376,7 +406,7 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
             <Col md={1}>
               <Form.Group>
                 <Form.Label className="small mb-0">Yarıçap (km)</Form.Label>
-                <Form.Control type="number" value={talep.radiusKm} onChange={(e) => update({ radiusKm: Number(e.target.value) || 5 })} />
+                <Form.Control aria-label="Yarıçap (km)" type="number" min={0.1} max={100} step={0.5} value={talep.radiusKm} onChange={(e) => update({ radiusKm: Math.min(100, Math.max(0.1, Number(e.target.value) || 5)) })} />
               </Form.Group>
             </Col>
             <Col md={2}>
@@ -389,18 +419,19 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
               <Button variant="outline-primary" size="sm" onClick={handleMyLocation} title="Bulunduğum konum">
                 <IconifyIcon icon="solar:map-point-wave-bold-duotone" />
               </Button>
-              <Button variant="outline-secondary" size="sm" onClick={() => { update({ lat: null, lng: null }); setMapCenter({ lat: 37.8714, lng: 32.4846 }) }} title="Temizle">
+              <Button variant="outline-secondary" size="sm" onClick={() => { ++requestId.current; setMapLoading(false); setAddressQuery(''); update({ lat: null, lng: null, adresAra: '' }); setMapCenter({ lat: 37.8714, lng: 32.4846 }) }} title="Temizle">
                 <IconifyIcon icon="solar:eraser-bold-duotone" />
               </Button>
             </Col>
           </Row>
-          <p className="text-muted small mb-2">Arama ve ters-geocoding Nominatim ile çalışır (internet gerekir).</p>
+          <p className="text-muted small mb-2">{markerPosition ? `${talep.radiusKm} km yarıçap seçildi. Bölge müşteri talebiyle birlikte kaydedilir.` : 'Arama bölgesini belirlemek için haritadan bir merkez seçin.'}</p>
           <div className="border rounded overflow-hidden">
-            <PropertyMapOSM center={mapCenter} markerPosition={markerPosition} onMapClick={handleMapClick} height={260} />
+            <PropertyMapOSM center={mapCenter} markerPosition={markerPosition} radiusKm={talep.radiusKm} properties={nearby.properties} onMapClick={handleMapClick} height={260} />
             {mapLoading && <div className="small text-muted p-1 bg-light">Aranıyor...</div>}
           </div>
         </div>
 
+        {markerPosition && <div className="mb-3 small" aria-live="polite">{nearbyLoading ? 'Bölgedeki mülkler aranıyor…' : nearbyError ? <span className="text-danger">{nearbyError}</span> : <><strong>{talep.radiusKm} km içinde {nearby.total} aktif mülk</strong><span className="text-muted d-block">Konumu kayıtlı mülkler gösterilir. Bütçe ve diğer kriterler akıllı eşleştirmede değerlendirilir.</span>{nearby.properties.slice(0, 5).map(p => <a className="d-block mt-1" key={p.id} href={`/property/details/${p.id}`} target="_blank" rel="noopener noreferrer">{p.title} · {p.distance.toFixed(1)} km</a>)}</>}</div>}
         {/* Semt / Bölge */}
         <Form.Group className="mb-3">
           <Form.Label>Semt / Bölge</Form.Label>
@@ -477,7 +508,7 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
             </Form.Group>
           </Col>
           <Col xs={12}>
-            <Form.Text className="text-muted">Bu alanlar kriter_json içine kaydedilir; filtre/sıralama/AI eşleşme için uygundur.</Form.Text>
+            <Form.Text className="text-muted">Müşterinin özellikle istediği özellikleri yazın.</Form.Text>
           </Col>
         </Row>
 

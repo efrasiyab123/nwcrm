@@ -19,6 +19,7 @@ type OwnerRow = {
 }
 
 type LinkedProperty = {
+  price?: number | null
   propertyId?: string
   title?: string
   city?: string

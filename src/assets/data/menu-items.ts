@@ -1,6 +1,7 @@
 import { MenuItemType } from '@/types/menu'
 
 export const MENU_ITEMS: MenuItemType[] = [
+  { key: 'crm-sales-workspace', label: 'Satış merkezi', icon: 'ri:briefcase-line', url: '/panel/crm/satis-merkezi' },
   // =========================================================
   // ÜST KISAYOLLAR
   // =========================================================
@@ -151,6 +152,12 @@ export const MENU_ITEMS: MenuItemType[] = [
         key: 'smart-match',
         label: 'Akıllı Eşleşme',
         url: '/panel/crm/akilli-eslesme', // akilli_eslesme.php
+        parentKey: 'crm-customer',
+      },
+      {
+        key: 'customer-property-offers',
+        label: 'Müşterinin sunduğu mülkler',
+        url: '/panel/crm/sunulan-mulkler',
         parentKey: 'crm-customer',
       },
       {

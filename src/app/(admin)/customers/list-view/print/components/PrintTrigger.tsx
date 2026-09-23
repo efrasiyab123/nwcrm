@@ -39,9 +39,7 @@ export default function PrintTrigger() {
         <IconifyIcon icon="solar:printer-minimalistic-bold" className="me-1" />
         Yazdır
       </Button>
-      <Button variant="outline-secondary" asChild>
-        <Link href="/customers/list-view">Listeye dön</Link>
-      </Button>
+      <Link href="/customers/list-view" className="btn btn-outline-secondary">Listeye dön</Link>
     </div>
   )
 }

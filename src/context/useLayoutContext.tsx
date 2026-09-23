@@ -17,7 +17,7 @@ const useLayoutContext = () => {
   return context
 }
 
-const getPreferredTheme = (): ThemeType => (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+const getPreferredTheme = (): ThemeType => (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 
 const LayoutProvider = ({ children }: ChildrenType) => {
   const queryParams = useQueryParams()

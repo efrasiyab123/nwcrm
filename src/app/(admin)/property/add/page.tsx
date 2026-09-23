@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: 'Mülk Ekle' }
 const PropertyAddPage = () => {
   return (
     <>
-      <PageTitle title="Mülk Ekle" subName="Real Estate" />
+      <PageTitle title="Mülk Ekle" subName="Gayrimenkul" />
       <PropertyAddWrapper />
     </>
   )

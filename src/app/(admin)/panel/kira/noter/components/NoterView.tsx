@@ -367,7 +367,7 @@ function NotaryDetailModal({ id, users, accounts, onClose, onSaved }: any) {
   }
 
   const uploadDoc = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const file = (e.target as HTMLInputElement).files?.[0]
     if (!file) return
     if (file.type !== 'application/pdf') return toast.error('Sadece PDF kabul edilir')
     setUploading(true)

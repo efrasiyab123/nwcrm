@@ -14,6 +14,7 @@ services:
       - 3001:3001
     volumes:
       - nwcrm_uploads:/app/public/uploads
+      - nwcrm_analytics:/app/.analytics
     networks:
       - bridge_network
 networks:
@@ -21,3 +22,4 @@ networks:
     external: true
 volumes:
   nwcrm_uploads:
+  nwcrm_analytics:

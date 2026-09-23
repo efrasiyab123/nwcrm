@@ -1,8 +1,10 @@
+import { distanceKm, hasCoordinates } from '@/lib/geo'
 import type { PropertyLike, ScorePart, ScoreResult, TalepLike } from './types'
 
 function toNumber(input: unknown): number | null {
   if (typeof input === 'number' && Number.isFinite(input)) return input
   if (typeof input !== 'string') return null
+  if (!input.trim()) return null
   const normalized = input.replace(/[^\d.,-]/g, '').replace(/\./g, '').replace(',', '.')
   const n = Number(normalized)
   return Number.isFinite(n) ? n : null
@@ -26,6 +28,12 @@ export function isActiveTalep(talep: TalepLike): boolean {
 
 export function scoreTalepWithProperty(talep: TalepLike, property: PropertyLike): ScoreResult {
   const parts: ScorePart[] = []
+  if (hasCoordinates(talep.lat, talep.lng) && typeof talep.radiusKm === 'number' && talep.radiusKm > 0) {
+    const distance = hasCoordinates(property.latitude, property.longitude) ? distanceKm(talep.lat!, talep.lng!, property.latitude!, property.longitude!) : null
+    const matched = distance !== null && distance <= talep.radiusKm
+    parts.push({ key: 'radius', label: 'Arama bölgesi', score: 0, matched, reason: distance === null ? 'Mülk konumu bilinmiyor' : `${distance.toFixed(1)} km / ${talep.radiusKm} km yarıçap` })
+    if (!matched) return { score: 0, parts }
+  }
 
   const talepType = String(talep.islemTipi || '').toLocaleLowerCase('tr-TR')
   const propertyType = String(property.type || '').toLocaleLowerCase('tr-TR')

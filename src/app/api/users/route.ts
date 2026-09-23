@@ -1,8 +1,10 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
+import { getToken } from 'next-auth/jwt'
 import { prisma } from '@/lib/db'
 
 /** Personel atama dropdown için kullanıcı listesi (id, email, ad soyad) */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!(await getToken({ req, secret: process.env.NEXTAUTH_SECRET }))) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
   try {
     const users = await prisma.user.findMany({
       select: {

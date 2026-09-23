@@ -62,7 +62,7 @@ export default function KadastroDetayModal({ cadastreId, onClose, onRefresh }: P
   useEffect(() => { fetch('/api/finans/accounts').then((r) => r.json()).then((d) => setAccounts(Array.isArray(d) ? d : [])) }, [])
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+    const file = (e.target as HTMLInputElement).files?.[0]
     if (!file) return
     if (file.type !== 'application/pdf') { toast.error('Sadece PDF.'); return }
     if (file.size > 20 * 1024 * 1024) { toast.error('Max 20MB.'); return }

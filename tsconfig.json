@@ -26,16 +26,21 @@
         "./src/*"
       ]
     },
-    "target": "ES2017"
+    "target": "ES2022"
   },
   "include": [
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-crm-preview/types/**/*.ts",
+    ".next-crm-preview/dev/types/**/*.ts",
+    ".next-crm-check/types/**/*.ts",
+    ".next-crm-check/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    ".cache"
   ]
 }

@@ -1,3 +1,5 @@
+import { currentAccess, allRecords } from '@/lib/access-control'
+import { crmCurrentMember } from '@/lib/crm-current-member'
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
@@ -12,10 +14,12 @@ function normalizeUploadRef(value: unknown): string | null {
   return fileName || null
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const member = await currentAccess(req)
+    if (!member) return NextResponse.json({ error: "Oturum gerekli" }, { status: 401 })
     const list = await prisma.property.findMany({
-      where: { deletedAt: null },
+      where: { deletedAt: null, ...(!allRecords(member.role) ? { OR: [{ portfolioAdvisorId: member.id }, { uploadedById: member.id }] } : {}) },
       orderBy: { createdAt: 'desc' },
       take: 100,
     })
@@ -28,6 +32,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const actor = await crmCurrentMember(req)
+    if (!actor) return NextResponse.json({ error: "Oturum gerekli" }, { status: 401 })
     const body = await req.json()
 
     const {
@@ -93,6 +99,8 @@ export async function POST(req: NextRequest) {
     const property = await prisma.$transaction(async (tx) => {
       const created = await tx.property.create({
         data: {
+          uploadedById: actor.id,
+          portfolioAdvisorId: actor.id,
           title: name,
           description: description ?? null,
           agentComment: agentComment ? String(agentComment) : null,
