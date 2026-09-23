@@ -9,5 +9,12 @@ coverage
 .env
 .env.local
 .env.*.local
+.env.*
+*.dump
+.cache
+.analytics
+.tmp-*
+uploads
+public/uploads
 10.02.2026 yedek
 11.02.2026
