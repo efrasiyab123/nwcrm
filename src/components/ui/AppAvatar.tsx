@@ -1,8 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import Image from 'next/image'
-import avatar1 from '@/assets/images/users/avatar-1.jpg'
+import { avatarSource } from '@/lib/avatar'
 
 type Props = {
   src?: string
@@ -12,13 +12,9 @@ type Props = {
 }
 
 export default function AppAvatar({ src, alt, size = 36, className }: Props) {
-  const initial = useMemo(() => {
-    if (!src || !src.trim()) return avatar1
-    if (src.startsWith('http://') || src.startsWith('https://') || src.startsWith('/')) return src
-    return `/uploads/${src}`
-  }, [src])
-
-  const [imgSrc, setImgSrc] = useState<string | typeof avatar1>(initial)
+  const normalized = avatarSource(src)
+  const [failedSource, setFailedSource] = useState<string | null>(null)
+  const imgSrc = normalized && normalized !== failedSource ? normalized : '/images/avatar-placeholder.svg'
 
   return (
     <Image
@@ -27,7 +23,8 @@ export default function AppAvatar({ src, alt, size = 36, className }: Props) {
       width={size}
       height={size}
       className={className}
-      onError={() => setImgSrc(avatar1)}
+      onError={() => setFailedSource(normalized)}
+      style={{ objectFit: 'cover' }}
       unoptimized={typeof imgSrc === 'string'}
     />
   )

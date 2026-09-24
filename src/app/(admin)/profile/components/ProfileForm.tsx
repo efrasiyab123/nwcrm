@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
-import { Button, Card, CardBody, CardHeader, CardTitle, Col, FormControl, FormGroup, FormLabel, Row } from 'react-bootstrap'
+import { Button, Card, CardBody, CardHeader, CardTitle, Col, Form, FormControl, FormGroup, FormLabel, Row } from 'react-bootstrap'
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
@@ -13,7 +13,9 @@ import TextFormInput from '@/components/from/TextFormInput'
 import PasswordFormInput from '@/components/from/PasswordFormInput'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 
-const UPLOAD_DIR = 'uploads'
+import AppAvatar from '@/components/ui/AppAvatar'
+import { useLayoutContext } from '@/context/useLayoutContext'
+import type { MenuType, ThemeType } from '@/types/context'
 
 type ProfileData = {
   id: string
@@ -56,15 +58,16 @@ const schema = yup.object({
 }) as yup.ObjectSchema<FormValues>
 
 export default function ProfileForm() {
-  const { data: session, status } = useSession()
+  const { data: session, status, update } = useSession()
   const router = useRouter()
+  const layout = useLayoutContext()
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [avatarFilename, setAvatarFilename] = useState<string | null>(null)
   const [avatarUploading, setAvatarUploading] = useState(false)
 
-  const { handleSubmit, control, setValue, watch, reset, register } = useForm<FormValues>({
+  const { handleSubmit, control, setValue, reset, register } = useForm<FormValues>({
     resolver: yupResolver(schema),
     defaultValues: {
       firstName: '',
@@ -75,8 +78,6 @@ export default function ProfileForm() {
       confirmPassword: '',
     },
   })
-
-  const newPassword = watch('newPassword')
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -126,8 +127,12 @@ export default function ProfileForm() {
   const handleAvatarDrop = async (acceptedFiles: File[]) => {
     if (!acceptedFiles.length) return
     const file = acceptedFiles[0]
-    if (!file.type.startsWith('image/')) {
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
       toast.error('Sadece resim dosyası yükleyin')
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Fotoğraf en fazla 10 MB olabilir.')
       return
     }
     setAvatarUploading(true)
@@ -177,6 +182,9 @@ export default function ProfileForm() {
         toast.error((json as { error?: string }).error || 'Profil güncellenemedi')
         return
       }
+      await update()
+      window.dispatchEvent(new Event('crm:profile-updated'))
+      setProfile({ ...profile!, firstName: values.firstName, lastName: values.lastName, birthDate: values.birthDate, avatar: avatarFilename })
       toast.success('Profil güncellendi')
       if (values.newPassword?.trim()) {
         setValue('currentPassword', '')
@@ -211,11 +219,9 @@ export default function ProfileForm() {
     )
   }
 
-  const avatarUrl = avatarFilename ? `/${UPLOAD_DIR}/${avatarFilename}` : null
-
   return (
     <Row>
-      <Col xl={8} lg={10}>
+      <Col xl={8} lg={8}>
         <Card>
           <CardHeader>
             <CardTitle as="h4" className="mb-0">
@@ -224,6 +230,9 @@ export default function ProfileForm() {
           </CardHeader>
           <CardBody>
             <form onSubmit={handleSubmit(onSubmit)} className="needs-validation">
+              <p className="text-muted">
+                Fotoğraf ve kişisel bilgileriniz Kaydet ile güncellenir. Fotoğraf: JPG, PNG, WebP veya GIF, en fazla 10 MB.
+              </p>
               <Row className="g-3">
                 {/* Profil resmi */}
                 <Col xs={12}>
@@ -231,20 +240,7 @@ export default function ProfileForm() {
                     <FormLabel>Profil resmi</FormLabel>
                     <div className="d-flex align-items-center gap-3 flex-wrap">
                       <div className="position-relative">
-                        {avatarUrl ? (
-                          <img
-                            src={avatarUrl}
-                            alt="Profil"
-                            width={96}
-                            height={96}
-                            className="rounded-circle object-fit-cover border"
-                            style={{ width: 96, height: 96 }}
-                          />
-                        ) : (
-                          <div className="rounded-circle border bg-light d-flex align-items-center justify-content-center text-muted" style={{ width: 96, height: 96 }}>
-                            <IconifyIcon icon="ri:user-line" className="fs-1" />
-                          </div>
-                        )}
+                        <AppAvatar src={avatarFilename ?? undefined} alt="Profil fotoğrafı önizlemesi" size={96} className="rounded-circle border" />
                       </div>
                       <div className="d-flex flex-column gap-1">
                         <label className="btn btn-sm btn-outline-primary mb-0">
@@ -252,9 +248,9 @@ export default function ProfileForm() {
                           {avatarUploading ? 'Yükleniyor...' : 'Resim seç'}
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/webp,image/gif"
                             className="d-none"
-                            disabled={avatarUploading}
+                            disabled={avatarUploading || saving}
                             onChange={(e) => {
                               const f = (e.target as HTMLInputElement).files?.[0]
                               if (f) handleAvatarDrop([f])
@@ -268,7 +264,7 @@ export default function ProfileForm() {
                             variant="outline-secondary"
                             size="sm"
                             onClick={() => setAvatarFilename(null)}
-                            disabled={avatarUploading}>
+                            disabled={avatarUploading || saving}>
                             Kaldır
                           </Button>
                         )}
@@ -278,22 +274,10 @@ export default function ProfileForm() {
                 </Col>
 
                 <Col md={6}>
-                  <TextFormInput
-                    control={control}
-                    name="firstName"
-                    label="Ad"
-                    placeholder="Adınız"
-                    containerClassName="mb-0"
-                  />
+                  <TextFormInput control={control} name="firstName" label="Ad" placeholder="Adınız" containerClassName="mb-0" />
                 </Col>
                 <Col md={6}>
-                  <TextFormInput
-                    control={control}
-                    name="lastName"
-                    label="Soyad"
-                    placeholder="Soyadınız"
-                    containerClassName="mb-0"
-                  />
+                  <TextFormInput control={control} name="lastName" label="Soyad" placeholder="Soyadınız" containerClassName="mb-0" />
                 </Col>
 
                 <Col xs={12}>
@@ -307,11 +291,7 @@ export default function ProfileForm() {
                 <Col md={6}>
                   <FormGroup>
                     <FormLabel htmlFor="profile-birthDate">Doğum tarihi</FormLabel>
-                    <FormControl
-                      id="profile-birthDate"
-                      type="date"
-                      {...register('birthDate')}
-                    />
+                    <FormControl id="profile-birthDate" type="date" {...register('birthDate')} />
                   </FormGroup>
                 </Col>
 
@@ -321,23 +301,11 @@ export default function ProfileForm() {
                   <p className="text-muted small mb-3">Değiştirmek istemiyorsanız boş bırakın.</p>
                 </Col>
                 <Col md={6}>
-                  <PasswordFormInput
-                    control={control}
-                    name="currentPassword"
-                    label="Mevcut şifre"
-                    placeholder="••••••••"
-                    containerClassName="mb-0"
-                  />
+                  <PasswordFormInput control={control} name="currentPassword" label="Mevcut şifre" placeholder="••••••••" containerClassName="mb-0" />
                 </Col>
                 <Col md={6} />
                 <Col md={6}>
-                  <PasswordFormInput
-                    control={control}
-                    name="newPassword"
-                    label="Yeni şifre"
-                    placeholder="••••••••"
-                    containerClassName="mb-0"
-                  />
+                  <PasswordFormInput control={control} name="newPassword" label="Yeni şifre" placeholder="••••••••" containerClassName="mb-0" />
                 </Col>
                 <Col md={6}>
                   <PasswordFormInput
@@ -351,7 +319,7 @@ export default function ProfileForm() {
 
                 <Col xs={12}>
                   <hr className="my-4" />
-                  <Button type="submit" variant="primary" disabled={saving}>
+                  <Button type="submit" variant="primary" disabled={saving || avatarUploading}>
                     {saving ? (
                       <>
                         <span className="spinner-border spinner-border-sm me-2" role="status" />
@@ -367,6 +335,55 @@ export default function ProfileForm() {
                 </Col>
               </Row>
             </form>
+          </CardBody>
+        </Card>
+      </Col>
+      <Col xl={4} lg={4} className="profile-preferences">
+        <Card>
+          <CardBody>
+            <h5>Görünümünü kişiselleştir</h5>
+            <p className="text-muted small">Bu tarayıcıda otomatik kaydedilir.</p>
+            <Form.Group className="mb-3" controlId="profile-theme">
+              <Form.Label>Uygulama teması</Form.Label>
+              <Form.Select value={layout.theme} onChange={(e) => layout.changeTheme(e.target.value as ThemeType)}>
+                <option value="light">Açık</option>
+                <option value="dark">Koyu</option>
+              </Form.Select>
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="profile-topbar">
+              <Form.Label>Üst menü rengi</Form.Label>
+              <Form.Select value={layout.topbarTheme} onChange={(e) => layout.changeTopbarTheme(e.target.value as ThemeType)}>
+                <option value="light">Açık</option>
+                <option value="dark">Koyu</option>
+              </Form.Select>
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="profile-menu-theme">
+              <Form.Label>Yan menü rengi</Form.Label>
+              <Form.Select value={layout.menu.theme} onChange={(e) => layout.changeMenu.theme(e.target.value as ThemeType)}>
+                <option value="light">Açık</option>
+                <option value="dark">Koyu</option>
+              </Form.Select>
+            </Form.Group>
+            <Form.Group className="mb-3" controlId="profile-menu-size">
+              <Form.Label>Yan menü düzeni</Form.Label>
+              <Form.Select value={layout.menu.size} onChange={(e) => layout.changeMenu.size(e.target.value as MenuType['size'])}>
+                <option value="default">Geniş</option>
+                <option value="condensed">Dar</option>
+                <option value="sm-hover">Üzerine gelince aç</option>
+                <option value="sm-hover-active">Üzerine gelince aç (aktif)</option>
+                <option value="hidden">Gizli</option>
+              </Form.Select>
+            </Form.Group>
+            <Button variant="outline-secondary" size="sm" onClick={layout.resetSettings}>
+              Görünümü sıfırla
+            </Button>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardBody>
+            <h5>Hesabım</h5>
+            <p className="text-break mb-1">{profile.email}</p>
+            <span className="badge bg-primary-subtle text-primary">{profile.role}</span>
           </CardBody>
         </Card>
       </Col>

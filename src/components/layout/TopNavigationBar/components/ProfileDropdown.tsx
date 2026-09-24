@@ -1,7 +1,6 @@
 'use client'
-import avatar1 from '@/assets/images/users/avatar-1.jpg'
+import AppAvatar from '@/components/ui/AppAvatar'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
-import Image from 'next/image'
 import Link from 'next/link'
 import { signOut } from 'next-auth/react'
 import { disableDeviceReminders } from '@/lib/reminder-browser'
@@ -12,19 +11,26 @@ import { useEffect, useState } from 'react'
 const ProfileDropdown = () => {
   const { data: session } = useSession()
   const displayName = session?.user?.name ?? session?.user?.email ?? 'Kullanıcı'
-  const [liveAvatar, setLiveAvatar] = useState<string | null>(null)
+  const [liveAvatar, setLiveAvatar] = useState<string | null | undefined>(undefined)
 
   useEffect(() => {
-    fetch('/api/profile', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { avatar?: string | null } | null) => {
-        if (!d?.avatar) return
-        setLiveAvatar(d.avatar.startsWith('/') ? d.avatar : `/uploads/${d.avatar}`)
-      })
-      .catch(() => undefined)
-  }, [])
+    let active = true
+    const refresh = () =>
+      fetch('/api/profile', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { avatar?: string | null } | null) => {
+          if (active && d) setLiveAvatar(d.avatar ?? null)
+        })
+        .catch(() => undefined)
+    void refresh()
+    window.addEventListener('crm:profile-updated', refresh)
+    return () => {
+      active = false
+      window.removeEventListener('crm:profile-updated', refresh)
+    }
+  }, [session?.user?.image, session?.user?.id])
 
-  const avatarSrc = liveAvatar || session?.user?.image || avatar1
+  const avatarSrc = liveAvatar === undefined ? session?.user?.image : (liveAvatar ?? undefined)
 
   return (
     <Dropdown className="topbar-item" drop="down">
@@ -37,7 +43,7 @@ const ProfileDropdown = () => {
         aria-haspopup="true"
         aria-expanded="false">
         <span className="d-flex align-items-center">
-          <Image className="rounded-circle" width={32} height={32} src={avatarSrc} alt="avatar" />
+          <AppAvatar className="rounded-circle" size={32} src={avatarSrc} alt="Profil fotoğrafınız" />
         </span>
       </DropdownToggle>
       <DropdownMenu className="dropdown-menu-end">
@@ -60,7 +66,10 @@ const ProfileDropdown = () => {
         <DropdownItem
           as="button"
           className="text-danger"
-          onClick={async () => { await disableDeviceReminders().catch(() => {}); await signOut({ callbackUrl: '/auth/sign-in' }) }}>
+          onClick={async () => {
+            await disableDeviceReminders().catch(() => {})
+            await signOut({ callbackUrl: '/auth/sign-in' })
+          }}>
           <IconifyIcon icon="solar:logout-3-broken" className="align-middle me-2 fs-18" />
           <span className="align-middle">Çıkış</span>
         </DropdownItem>

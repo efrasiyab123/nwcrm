@@ -22,14 +22,14 @@ const LeftSideBarToggle = () => {
   useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false
-    } else if (size === 'hidden') {
+    } else if (size === 'hidden' && document.documentElement.classList.contains('sidebar-enable')) {
       toggleBackdrop()
     }
   }, [pathname])
 
   return (
     <div className="topbar-item">
-      <button type="button" onClick={handleMenuSize} className="button-toggle-menu topbar-button">
+      <button type="button" aria-label="Yan menüyü aç/kapat" onClick={handleMenuSize} className="button-toggle-menu topbar-button">
         <IconifyIcon icon="ri:menu-2-line" width={24} height={24} className="fs-24" />
       </button>
     </div>

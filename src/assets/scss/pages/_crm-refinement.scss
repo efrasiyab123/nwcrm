@@ -18,6 +18,32 @@
   --crm-border: #3b424e;
   --crm-shadow: 0 4px 22px rgba(0, 0, 0, 0.12);
 }
+html[data-bs-theme][data-menu-color='light'] {
+  --bs-main-nav-bg: #fff;
+  --bs-main-nav-item-color: #606b7b;
+  --bs-main-nav-item-hover-bg: #f1f3f6;
+  --bs-main-nav-item-hover-color: #20242b;
+  --bs-main-nav-item-active-color: #007aff;
+  --bs-main-nav-border-color: #e0e5ec;
+}
+html[data-bs-theme][data-menu-color='dark'] {
+  --bs-main-nav-bg: #22262e;
+  --bs-main-nav-item-color: #b2bac8;
+  --bs-main-nav-item-hover-bg: #2b303a;
+  --bs-main-nav-item-hover-color: #edf0f5;
+  --bs-main-nav-item-active-color: #80baff;
+  --bs-main-nav-border-color: #3b424e;
+}
+html[data-bs-theme][data-topbar-color='light'] {
+  --bs-topbar-bg: #fff;
+  --bs-topbar-item-color: #606b7b;
+  --bs-topbar-search-bg: #f1f3f6;
+}
+html[data-bs-theme][data-topbar-color='dark'] {
+  --bs-topbar-bg: #22262e;
+  --bs-topbar-item-color: #b2bac8;
+  --bs-topbar-search-bg: #2b303a;
+}
 html[data-bs-theme] {
   --bs-main-nav-bg: var(--crm-surface);
   --bs-main-nav-item-color: var(--crm-muted);
@@ -283,3 +309,41 @@ html[data-bs-theme] {
 .crm-sales-workspace .btn-outline-secondary:hover { color: var(--bs-body-bg); background: var(--bs-body-color); }
 .crm-sales-workspace th, .crm-sales-workspace td { vertical-align: middle; }
 @media print { .main-nav, .leftside-menu, .topbar, .app-topbar, footer { display: none !important; } .page-content { margin: 0 !important; } }
+.crm-sales-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+.crm-sales-metric {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 1.25rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 1rem;
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+  transition: border-color .15s;
+  &:hover, &:focus-visible { border-color: var(--bs-primary); }
+  strong { font-size: 2rem; line-height: 1.5; color: var(--bs-primary); }
+  small { color: var(--bs-secondary-color); }
+}
+.crm-sales-tabs { border-bottom: 1px solid var(--bs-border-color); padding-bottom: 1rem; }
+.crm-followup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.crm-followup-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1.1rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .85rem;
+  background: var(--bs-body-bg);
+}
+.crm-followup-note { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--bs-secondary-color); }
+.crm-followup-search { max-width: 320px; margin-left: auto; }
+@media (max-width: 991.98px) { .crm-sales-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) {
+  .crm-followup-grid { grid-template-columns: minmax(0, 1fr); }
+  .crm-followup-search { max-width: none; }
+  .crm-sales-metric { padding: .85rem; }
+}

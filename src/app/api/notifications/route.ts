@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { prisma } from '@/lib/db'
+import { currentAccess, permits } from '@/lib/access-control'
+import { listCustomerFollowUps } from '@/lib/crm-customer-followups'
 import { listIncomingMessages } from '@/lib/chat-store'
 
 async function getCurrentUserId(req: NextRequest): Promise<string | null> {
@@ -81,10 +83,9 @@ export async function GET(req: NextRequest) {
     ])
     const readSet = new Set(receipts.map((r) => r.notificationId))
     const broadcastItems = broadcasts.map((b) => {
-      const from =
-        b.createdByUser
-          ? [b.createdByUser.firstName, b.createdByUser.lastName].filter(Boolean).join(' ') || b.createdByUser.email
-          : 'Yonetim'
+      const from = b.createdByUser
+        ? [b.createdByUser.firstName, b.createdByUser.lastName].filter(Boolean).join(' ') || b.createdByUser.email
+        : 'Yonetim'
       return {
         id: b.id,
         type: 'broadcast',
@@ -98,7 +99,23 @@ export async function GET(req: NextRequest) {
       }
     })
 
-    const items = [...broadcastItems, ...messageItems, ...reminderItems]
+    const actor = await currentAccess(req)
+    const followups = actor && permits(actor, 'crm.musteri.goruntule') ? await listCustomerFollowUps(actor) : []
+    const dueCount = followups.filter((item) => item.status === 'due').length
+    const followupItems = dueCount
+      ? [
+          {
+            type: 'customer-followup',
+            from: 'Müşteri takibi',
+            content: `${dueCount} müşteride son durum bekleniyor. Sonuç yazın veya takibi kapatın.`,
+            href: '/panel/crm/satis-merkezi',
+            icon: null,
+            isRead: false,
+            createdAt: new Date().toISOString(),
+          },
+        ]
+      : []
+    const items = [...followupItems, ...broadcastItems, ...messageItems, ...reminderItems]
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, 12)
 

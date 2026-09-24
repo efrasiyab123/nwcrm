@@ -1,4 +1,4 @@
- 'use client'
+'use client'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import SimplebarReactClient from '@/components/wrappers/SimplebarReactClient'
 import Link from 'next/link'
@@ -8,6 +8,7 @@ import AppAvatar from '@/components/ui/AppAvatar'
 import { toast } from 'react-toastify'
 
 type NotificationItemType = {
+  href?: string
   id?: string
   title?: string
   isRead?: boolean
@@ -17,9 +18,9 @@ type NotificationItemType = {
   icon: string | null
 }
 
-const NotificationItem = ({ from, content, icon }: NotificationItemType) => {
+const NotificationItem = ({ from, content, icon, href }: NotificationItemType) => {
   return (
-    <DropdownItem className="py-3 border-bottom text-wrap">
+    <DropdownItem as={Link} href={href || '/panel/gorevler'} className="py-3 border-bottom text-wrap">
       <div className="d-flex">
         <div className="flex-shrink-0">
           {icon ? (
@@ -65,7 +66,11 @@ const Notifications = () => {
   useEffect(() => {
     fetchNotifications()
     const timer = window.setInterval(fetchNotifications, 20000)
-    return () => window.clearInterval(timer)
+    window.addEventListener('crm:followup-updated', fetchNotifications)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('crm:followup-updated', fetchNotifications)
+    }
   }, [])
 
   const unreadCount = useMemo(() => notificationList.filter((x) => x.isRead === false).length, [notificationList])

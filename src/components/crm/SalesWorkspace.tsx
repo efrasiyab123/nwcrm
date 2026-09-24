@@ -1,11 +1,12 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Badge, Button, Card, Form, Modal, Nav, Table } from 'react-bootstrap'
+import { Alert, Badge, Button, Card, Form, Modal, Nav, Dropdown, Table } from 'react-bootstrap'
 import Link from 'next/link'
 import { DEAL_STAGES } from '@/lib/crm-workflow'
 import IntegrationsPanel from './IntegrationsPanel'
 import WorkflowSettings from './WorkflowSettings'
 import MemberPicker from './MemberPicker'
+import CustomerFollowUps from './CustomerFollowUps'
 
 type Deal = {
   id: string
@@ -53,7 +54,16 @@ type Data = {
     createdAt: string
   }[]
   customers: { id: string; adSoyad: string; kaynak: string | null; advisorId: string | null }[]
-  tasks: { id: string; title: string; dueDate?: string; status: string; customerId?: string; propertyId?: string; assigneeUserIds?: string[]; assigneeUserId?: string }[]
+  tasks: {
+    id: string
+    title: string
+    dueDate?: string
+    status: string
+    customerId?: string
+    propertyId?: string
+    assigneeUserIds?: string[]
+    assigneeUserId?: string
+  }[]
   offered: { id: string; title: string }[]
   meetings: { id: string; customerId: string; occurredAt: string }[]
   canManage: boolean
@@ -228,20 +238,44 @@ export default function SalesWorkspace({ propertyId, customerId, compact = false
           <p role="status">Yükleniyor…</p>
         ) : (
           <>
-            <Nav variant="pills" className="gap-1 mb-4" activeKey={tab} onSelect={(key) => setTab(key || 'today')}>
+            {!compact && (
+              <div className="crm-sales-overview mb-4">
+                {[
+                  ['today', 'Bekleyen iş', pending.length, 'Günlük işlerini sıraya koy'],
+                  ['pipeline', 'Açık fırsat', data.deals.filter((d) => !['WON', 'LOST'].includes(d.stage)).length, 'Görüşmeden satışa ilerle'],
+                  ['portfolio', 'Portföy', data.properties.length, 'Mülk ve sorumluları gör'],
+                  ['reports', 'Tamamlanan satış', data.deals.filter((d) => d.stage === 'WON').length, 'Sonuçlarını incele'],
+                ].map(([key, label, value, hint]) => (
+                  <button type="button" key={key} className="crm-sales-metric" onClick={() => setTab(String(key))}>
+                    <span>{label}</span>
+                    <strong>{value}</strong>
+                    <small>{hint}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            <Nav variant="pills" className="gap-1 mb-4 crm-sales-tabs" activeKey={tab} onSelect={(key) => setTab(key || 'today')}>
               {[
                 ['today', 'Bugün'],
                 ['pipeline', 'Satış panosu'],
                 ['portfolio', 'Portföy ve komisyon'],
                 ['reports', 'Raporlar'],
-                ['activity', 'Müşteri geçmişi'],
-                ['integrations', 'Bağlantılar'],
-                ...(data.canManage ? [['settings', 'Takip kuralları']] : []),
               ].map(([key, label]) => (
                 <Nav.Item key={key}>
                   <Nav.Link eventKey={key}>{label}</Nav.Link>
                 </Nav.Item>
               ))}
+              <Dropdown as={Nav.Item} className="ms-sm-auto">
+                <Dropdown.Toggle variant="outline-secondary" className={['activity', 'integrations', 'settings'].includes(tab) ? 'active' : ''}>
+                  {({ activity: 'Müşteri geçmişi', integrations: 'Bağlantılar', settings: 'Takip kuralları' } as Record<string, string>)[tab] ||
+                    'Diğer işlemler'}
+                </Dropdown.Toggle>
+                <Dropdown.Menu>
+                  <Dropdown.Item onClick={() => setTab('activity')}>Müşteri geçmişi</Dropdown.Item>
+                  <Dropdown.Item onClick={() => setTab('integrations')}>Bağlantılar</Dropdown.Item>
+                  {data.canManage && <Dropdown.Item onClick={() => setTab('settings')}>Takip kuralları</Dropdown.Item>}
+                </Dropdown.Menu>
+              </Dropdown>
             </Nav>
             {tab === 'activity' && (
               <>
@@ -254,9 +288,17 @@ export default function SalesWorkspace({ propertyId, customerId, compact = false
                         ? `Gelen mesaj (${a.payload?.source || ''}): ${a.payload?.message || ''}`
                         : a.action === 'CUSTOMER_SELECTION_RESPONSE'
                           ? `Mülk seçkisi yanıtı: ${a.payload?.note || ''}`
-                          : a.action === 'CUSTOMER_PREFERENCES_UPDATED'
-                            ? 'İletişim tercihleri ve belgeler güncellendi'
-                            : 'Müşteri kaydı güncellendi'}
+                          : a.action.startsWith('CUSTOMER_FOLLOWUP_')
+                            ? (
+                                {
+                                  CUSTOMER_FOLLOWUP_CLOSE: 'Müşteri takibi kapatıldı',
+                                  CUSTOMER_FOLLOWUP_SNOOZE: 'Sonuç ve takip tarihi güncellendi',
+                                  CUSTOMER_FOLLOWUP_REOPEN: 'Müşteri takibi yeniden açıldı',
+                                } as Record<string, string>
+                              )[a.action]
+                            : a.action === 'CUSTOMER_PREFERENCES_UPDATED'
+                              ? 'İletişim tercihleri ve belgeler güncellendi'
+                              : 'Müşteri kaydı güncellendi'}
                     </p>
                     <small className="text-muted">{localDate(a.createdAt)}</small>
                   </div>
@@ -290,6 +332,8 @@ export default function SalesWorkspace({ propertyId, customerId, compact = false
             {tab === 'settings' && <WorkflowSettings />}
             {tab === 'today' && (
               <>
+                {!propertyId && <CustomerFollowUps customerId={customerId} />}
+                <hr className="my-4" />
                 <div className="d-flex flex-wrap gap-2 mb-3">
                   <Button onClick={() => open('FOLLOW_UP')}>Takip görevi</Button>
                   <Button variant="outline-primary" onClick={() => open('SHARE')}>
@@ -353,15 +397,46 @@ export default function SalesWorkspace({ propertyId, customerId, compact = false
                       </option>
                     ))}
                   </Form.Select>
-                  <Button size="sm" variant="outline-secondary" onClick={() => {
-                    try { localStorage.setItem(`crm-sales-filter:${data.actorId}`, JSON.stringify({ query, advisor })); setSuccess('Filtre bu tarayıcıda hesabınız için kaydedildi.') }
-                    catch { setError('Tarayıcı filtreyi kaydedemedi.') }
-                  }}>Filtreyi kaydet</Button>
-                  <Button size="sm" variant="outline-secondary" onClick={() => {
-                    try { const saved = JSON.parse(localStorage.getItem(`crm-sales-filter:${data.actorId}`) || 'null'); if (!saved) { setSuccess('Henüz kaydedilmiş filtre yok.'); return }; setQuery(typeof saved.query === 'string' ? saved.query : ''); setAdvisor(data.users.some(u => u.id === saved.advisor) ? saved.advisor : '') }
-                    catch { setError('Kayıtlı filtre okunamadı.') }
-                  }}>Kayıtlı filtreyi uygula</Button>
-                  <Button size="sm" variant="outline-secondary" onClick={() => { setQuery(''); setAdvisor('') }}>Filtreyi temizle</Button>
+                  <Button
+                    size="sm"
+                    variant="outline-secondary"
+                    onClick={() => {
+                      try {
+                        localStorage.setItem(`crm-sales-filter:${data.actorId}`, JSON.stringify({ query, advisor }))
+                        setSuccess('Filtre bu tarayıcıda hesabınız için kaydedildi.')
+                      } catch {
+                        setError('Tarayıcı filtreyi kaydedemedi.')
+                      }
+                    }}>
+                    Filtreyi kaydet
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline-secondary"
+                    onClick={() => {
+                      try {
+                        const saved = JSON.parse(localStorage.getItem(`crm-sales-filter:${data.actorId}`) || 'null')
+                        if (!saved) {
+                          setSuccess('Henüz kaydedilmiş filtre yok.')
+                          return
+                        }
+                        setQuery(typeof saved.query === 'string' ? saved.query : '')
+                        setAdvisor(data.users.some((u) => u.id === saved.advisor) ? saved.advisor : '')
+                      } catch {
+                        setError('Kayıtlı filtre okunamadı.')
+                      }
+                    }}>
+                    Kayıtlı filtreyi uygula
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline-secondary"
+                    onClick={() => {
+                      setQuery('')
+                      setAdvisor('')
+                    }}>
+                    Filtreyi temizle
+                  </Button>
                 </div>
                 <div className="d-flex overflow-auto gap-3 pb-3">
                   {Object.entries(DEAL_STAGES).map(([stage, label]) => (
@@ -645,7 +720,19 @@ export default function SalesWorkspace({ propertyId, customerId, compact = false
                   {pickProperty}
                   {field('title', 'Görev başlığı')}
                   {field('dueDate', 'Tarih ve saat', 'datetime-local')}
-                  {form.dueDate && pending.some(t => t.dueDate && Math.abs(Date.parse(t.dueDate) - Date.parse(form.dueDate)) < 3600000 && (t.assigneeUserIds?.includes(form.advisorId || data?.actorId || '') || t.assigneeUserId === (form.advisorId || data?.actorId))) && <Alert variant="warning">Seçili danışmanın bu saatin bir saat öncesi veya sonrasında başka bir görevi var. Süreler belirtilmediği için takvimden kontrol edin.</Alert>}
+                  {form.dueDate &&
+                    pending.some(
+                      (t) =>
+                        t.dueDate &&
+                        Math.abs(Date.parse(t.dueDate) - Date.parse(form.dueDate)) < 3600000 &&
+                        (t.assigneeUserIds?.includes(form.advisorId || data?.actorId || '') ||
+                          t.assigneeUserId === (form.advisorId || data?.actorId)),
+                    ) && (
+                      <Alert variant="warning">
+                        Seçili danışmanın bu saatin bir saat öncesi veya sonrasında başka bir görevi var. Süreler belirtilmediği için takvimden
+                        kontrol edin.
+                      </Alert>
+                    )}
                   <MemberPicker value={form.advisorId ? [form.advisorId] : []} onChange={(ids) => setForm({ ...form, advisorId: ids[0] || '' })} />
                 </>
               )}

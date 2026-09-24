@@ -13,9 +13,9 @@
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "test:crm": "tsx --test scripts/crm-regression.test.ts",
+    "test:crm": "tsx --test scripts/crm-regression.test.ts scripts/customer-followups.test.ts",
     "test:crm:db": "node scripts/crm-test-database.mjs",
-    "test:crm:api": "node scripts/crm-workflow-api.test.mjs && node scripts/crm-api-regression.mjs"
+    "test:crm:api": "node scripts/crm-workflow-api.test.mjs && node scripts/crm-api-regression.mjs && node scripts/customer-followups-api.test.mjs"
   },
   "dependencies": {
     "@fullcalendar/bootstrap": "^6.1.15",

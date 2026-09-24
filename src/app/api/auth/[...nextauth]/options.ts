@@ -4,6 +4,7 @@ import GoogleProvider from 'next-auth/providers/google'
 import FacebookProvider from 'next-auth/providers/facebook'
 import { randomBytes } from 'crypto'
 import { compare, hash } from 'bcryptjs'
+import { avatarSource } from '@/lib/avatar'
 import { prisma } from '@/lib/db'
 
 export const options: NextAuthOptions = {
@@ -50,7 +51,7 @@ export const options: NextAuthOptions = {
           id: user.id,
           email: user.email,
           name: [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email,
-          image: user.avatar ? (user.avatar.startsWith('/') ? user.avatar : `/uploads/${user.avatar}`) : undefined,
+          image: avatarSource(user.avatar) ?? undefined,
           role: user.role,
           firstName: user.firstName ?? undefined,
           lastName: user.lastName ?? undefined,
@@ -91,7 +92,16 @@ export const options: NextAuthOptions = {
       }
       return true
     },
-    async jwt({ token, user, account }) {
+    async jwt({ token, user, account, trigger }) {
+      if (trigger === 'update' && typeof token.id === 'string') {
+        const current = await prisma.user.findFirst({ where: { id: token.id, isActive: true } })
+        if (current) {
+          token.name = [current.firstName, current.lastName].filter(Boolean).join(' ') || current.email
+          token.firstName = current.firstName ?? undefined
+          token.lastName = current.lastName ?? undefined
+          token.image = avatarSource(current.avatar) ?? undefined
+        }
+      }
       if (user && account) {
         if (account.provider === 'google' || account.provider === 'facebook') {
           const email = (user.email ?? '').toLowerCase().trim()
@@ -102,7 +112,7 @@ export const options: NextAuthOptions = {
           token.role = dbUser.role
           token.firstName = dbUser.firstName ?? undefined
           token.lastName = dbUser.lastName ?? undefined
-          token.image = dbUser.avatar ? (dbUser.avatar.startsWith('/') ? dbUser.avatar : `/uploads/${dbUser.avatar}`) : (user as { image?: string }).image
+          token.image = avatarSource(dbUser.avatar) ?? undefined
           token.email = dbUser.email
           token.name = [dbUser.firstName, dbUser.lastName].filter(Boolean).join(' ') || dbUser.email
         } else {
