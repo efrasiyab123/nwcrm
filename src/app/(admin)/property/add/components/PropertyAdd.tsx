@@ -273,6 +273,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
     defaultValues: defaultValuesFromData,
   })
 
+  const [photosUploading, setPhotosUploading] = useState(false)
   const preview = watch()
   const mapCenter = mapPosition ?? { lat: 41.015137, lng: 28.97953 }
 
@@ -524,6 +525,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
         <input type="hidden" {...register('coverPhotoName')} />
 
         <PropertyImageUpload
+          onUploadingChange={setPhotosUploading}
           title="Fotoğraf Yükle"
           imageUrls={imageUrls}
           onImageUrlsChange={setImageUrls}
@@ -1483,7 +1485,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                         )
                       }
                     }}
-                    disabled={isSubmitting}>
+                    disabled={isSubmitting || photosUploading}>
                     Ev / Saha Eksper Çekimi İste
                   </Button>
                   <Button variant="outline-warning" size="sm" type="button" disabled>
@@ -1527,8 +1529,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
         <div className="mb-3 rounded">
           <Row className="justify-content-end g-2">
             <Col lg={2}>
-              <Button variant="outline-primary" type="submit" className="w-100" disabled={isSubmitting}>
-                {isSubmitting ? 'Kaydediliyor...' : isEdit ? 'Kaydet' : 'İlan Ekle'}
+              <Button variant="outline-primary" type="submit" className="w-100" disabled={isSubmitting || photosUploading}>
+                {photosUploading ? 'Fotoğraflar yükleniyor…' : isSubmitting ? 'Kaydediliyor...' : isEdit ? 'Kaydet' : 'İlan Ekle'}
               </Button>
             </Col>
             <Col lg={2}>

@@ -6,7 +6,7 @@ import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { useState } from 'react'
 import { toast } from 'react-toastify'
 import { resolvePhotoPreview } from '@/lib/mediaRef'
-import { uploadFilesWithProgress } from '@/lib/uploadWithProgress'
+import { uploadPhotoSequence } from '@/lib/uploadWithProgress'
 
 type PropertyImageUploadProps = {
   title?: string
@@ -15,6 +15,7 @@ type PropertyImageUploadProps = {
   coverPhotoName: string | null
   onCoverSelect: (filename: string | null) => void
   disabled?: boolean
+  onUploadingChange?: (busy: boolean) => void
 }
 
 function toFilename(url: string): string {
@@ -36,9 +37,12 @@ export default function PropertyImageUpload({
   coverPhotoName,
   onCoverSelect,
   disabled,
+  onUploadingChange,
 }: PropertyImageUploadProps) {
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [currentFile, setCurrentFile] = useState('')
+  const [uploadError, setUploadError] = useState('')
   const [dragged, setDragged] = useState<number | null>(null)
   const move = (from: number, to: number) => {
     if (disabled || uploading || to < 0 || to >= imageUrls.length || from === to) return
@@ -52,28 +56,35 @@ export default function PropertyImageUpload({
   const handleDrop = async (acceptedFiles: File[]) => {
     if (!acceptedFiles.length || disabled || uploading) return
     setUploading(true)
+    onUploadingChange?.(true)
+    setUploadError('')
     setProgress(0)
     const names: string[] = []
     try {
-      for (let index = 0; index < acceptedFiles.length; index++) {
-        const data = await uploadFilesWithProgress([acceptedFiles[index]], (percent) =>
-          setProgress(Math.round(((index + percent / 100) / acceptedFiles.length) * 100)),
-        )
-        names.push(...data.files.map((f) => f.name))
-      }
+      await uploadPhotoSequence(
+        acceptedFiles,
+        (percent, index) => {
+          setProgress(Math.round(((index + percent / 100) / acceptedFiles.length) * 100))
+          setCurrentFile(`${index + 1}/${acceptedFiles.length} · ${acceptedFiles[index].name}${percent === 100 ? ' · Sunucuda işleniyor…' : ''}`)
+        },
+        (file) => {
+          names.push(file.name)
+          onImageUrlsChange([...imageUrls, ...names])
+          if (!coverPhotoName && names.length === 1) onCoverSelect(names[0])
+        },
+      )
       if (!names.length) {
         toast.error('Yükleme başarısız')
         return
       }
       toast.success(`${names.length} resim yüklendi`)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Yükleme sırasında hata oluştu')
+      const message = e instanceof Error ? e.message : 'Yükleme sırasında hata oluştu'
+      setUploadError(message)
+      toast.error(message)
     } finally {
-      if (names.length) {
-        onImageUrlsChange([...imageUrls, ...names])
-        if (!coverPhotoName) onCoverSelect(names[0])
-      }
       setUploading(false)
+      onUploadingChange?.(false)
       setProgress(0)
     }
   }
@@ -107,6 +118,11 @@ export default function PropertyImageUpload({
         <CardTitle as="h4">{title}</CardTitle>
       </CardHeader>
       <CardBody>
+        {uploadError && (
+          <div className="alert alert-danger" role="alert">
+            {uploadError}
+          </div>
+        )}
         {imageUrls.length > 0 && (
           <Row className="g-2 mb-3">
             {imageUrls.map((url, index) => {
@@ -189,7 +205,7 @@ export default function PropertyImageUpload({
         {uploading && (
           <div className="mb-3">
             <div className="d-flex justify-content-between small text-muted mb-1">
-              <span>Fotoğraflar yükleniyor…</span>
+              <span>{currentFile}</span>
               <span>{progress}%</span>
             </div>
             <div className="progress" style={{ height: 8 }}>
