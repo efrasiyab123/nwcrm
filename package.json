@@ -6,7 +6,7 @@
     "reminders:setup": "node scripts/setup-push.cjs",
     "reminders:worker": "node scripts/reminder-worker.mjs",
     "dev": "next dev --webpack",
-    "build": "tsc && next build --webpack",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint src/lib/access-control.ts src/lib/crm-*.ts src/components/crm src/app/api/crm/workspace src/app/api/crm/integrations",
     "format": "prettier --write 'src/**/*.{ts,tsx,js,jsx}'",
