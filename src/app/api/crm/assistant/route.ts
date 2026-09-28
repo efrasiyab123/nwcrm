@@ -15,6 +15,7 @@ import { Prisma } from '@prisma/client'
 import { currentAccess, allRecords, permits } from '@/lib/access-control'
 import { prisma } from '@/lib/db'
 import { applyCustomerSearch } from '@/lib/customer-search-where'
+import { customerDemandReport, demandReportQuery, formatDemandReport } from '@/lib/customer-demand-report'
 import { listTasks, type StoredTask } from '@/lib/task-store'
 import { AssistantInputError, istanbulDateTime, signDraft, verifyDraft, meetingParticipant, planningDate } from '@/lib/crm-assistant-rules'
 
@@ -74,6 +75,11 @@ async function executeAssistant(req: NextRequest) {
       const summary = body.message.includes('teklif') ? data.deals.map((d: {customer:{adSoyad:string};property:{title:string};offers:{amount:string;currency:string}[]}) => `${d.customer.adSoyad} — ${d.property.title}: ${d.offers.map(o => o.amount + ' ' + o.currency).join(', ') || 'Teklif yok'}`).join('\n') : `${data.tasks.length} açık göreviniz, ${data.matches.length} müşteri–ilan eşleşmesi, ${data.tapu.length} açık tapu dosyası var.\n` + data.tasks.slice(0,5).map((t: {title:string;dueDate?:string}) => t.title + (t.dueDate ? ' — ' + formatDate(t.dueDate) : '')).join('\n')
       return reply({ message: summary || 'Henüz kayıt yok. Ayrıntılar için Çalışma alanını açabilirsiniz.', links: [{label:'Görevler',href:'/panel/gorevler'},{label:'İlanlar',href:'/property/list'}] })
     }
+    const reportQuery = demandReportQuery(body.message)
+    if (reportQuery !== null) {
+      const report = await customerDemandReport(prisma, scope, reportQuery)
+      return reply({ message: formatDemandReport(report, reportQuery), links: [{ label: 'Müşteri listesi', href: '/customers/list-view' }] })
+    }
     const navigation = navigationCommand(body.message)
     if (navigation?.page) {
       const page = navigation.page
@@ -111,7 +117,12 @@ async function executeAssistant(req: NextRequest) {
     if (intent.action === 'search_customers') {
       const where = await applyCustomerSearch(prisma, scope, intent.query)
       const [count, customers] = await Promise.all([prisma.customer.count({ where }), prisma.customer.findMany({ where, take: 20, orderBy: { adSoyad: 'asc' }, select: { id: true, adSoyad: true } })])
-      return reply({ message: count ? `${count} müşteri bulundu${count > 20 ? '; ilk 20 kayıt aşağıda' : ''}.` : 'Bu aramaya uyan müşteri bulunamadı.', links: customers.map(c => ({ label: c.adSoyad, href: `/customers/details?id=${encodeURIComponent(c.id)}` })), searchLink: `/customers/list-view?q=${encodeURIComponent(intent.query)}` })
+      let message = count ? `${count} müşteri bulundu${count > 20 ? '; ilk 20 kayıt aşağıda' : ''}.` : 'Bu aramaya uyan müşteri bulunamadı.'
+      if (!count && /(?:isteyen|arayan|arıyan|ariyan|arıyor|ariyor|talep)/i.test(body.message)) {
+        const report = await customerDemandReport(prisma, scope)
+        message = `Kayıtlı taleplerde bu koşullara uyan müşteri bulunamadı. Erişebildiğiniz ${report.total} müşterinin ${report.withDemands} tanesinde aktif talep kayıtlı; ${report.total - report.withDemands} tanesinde aktif talep yok. Müşteri sayısı ile talep sayısı aynı değildir. Aranan bölgeyi müşteri kaydındaki Talepler bölümüne ekleyebilirsiniz.`
+      }
+      return reply({ message, links: customers.map(c => ({ label: c.adSoyad, href: `/customers/details?id=${encodeURIComponent(c.id)}` })), searchLink: `/customers/list-view?q=${encodeURIComponent(intent.query)}` })
     }
     if (intent.action === 'list_tasks') {
       if (!permits(actor, 'yonetim.gorevler.goruntule')) return reply({ error: 'Takvim görüntüleme yetkiniz yok.' }, 403)

@@ -3,7 +3,7 @@ export function normalizeCustomerSearch(value: string): string {
   return value.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i')
 }
 
-const filler = new Set(['isteyen', 'isteyenler', 'istiyor', 'istiyorum', 'arayan', 'ariyan', 'arayanlar', 'ariyor', 'ariyorum', 'almak', 'kiralamak', 'musteri', 'musteriler', 'musterileri', 'olan', 'olanlar', 'bul', 'getir', 'goster', 'bana', 'bir', 've', 'ile', 'icin', 'da', 'de'])
+const filler = new Set(['isteyen', 'isteyenler', 'istiyor', 'istiyorum', 'arayan', 'ariyan', 'arayanlar', 'ariyor', 'ariyorum', 'almak', 'kiralamak', 'musteri', 'musteriler', 'musterileri', 'olan', 'olanlar', 'bul', 'getir', 'goster', 'listele', 'lutfen', 'gosterebilir', 'gosterir', 'misin', 'misiniz', 'bana', 'bir', 've', 'ile', 'icin', 'da', 'de'])
 const aliases: Record<string, string[]> = {
   daire: ['daire', 'konut'], ev: ['ev', 'konut', 'daire'], konut: ['konut', 'daire', 'ev'],
   dukkan: ['dukkan', 'magaza'], kiralik: ['kiralik'], satilik: ['satilik'],
