@@ -5,6 +5,7 @@ export const normalizeCommand = (text: string) => text.toLocaleLowerCase('tr-TR'
 // Only whole, unambiguous commands bypass the model. Compound requests go to it.
 export function quickIntent(text: string, history: { role: string; content: string }[] = []): AssistantIntent | null {
   const clean = normalizeCommand(text).replace(/[!?.,]+$/g, '').trim()
+  if (/\b(kimsin|hangi model|modelin ne|altyapi|alt yapi|seni kim|kim gelistirdi|yapay zeka modelin)\b/.test(clean) && !/\b(musteri|ilan|kaydet)\b/.test(clean)) return parseIntent({ action: 'chat', question: 'Ben New World için özel geliştirilmiş emlak ve CRM asistanıyım. New World iş akışlarına bağlı çalışırım. Dil altyapımda sunucumuzda çalışan Qwen modelleri ve Ollama kullanılıyor; CRM entegrasyonu ve iş kuralları New World’e özel geliştirilmiştir.' })
   const direct = text.trim().match(/^([\p{L} .'-]{2,120}?)\s+(?:isimli\s+)?m[üu][şs]teriyi\s+kaydet[.!]?$/iu)
   if (direct && !/\b(yeni|bir|bu|su|lutfen|ornek)\b/.test(normalizeCommand(direct[1]))) return parseIntent({ action: 'create_customer', name: direct[1].trim() })
   const complete = text.trim().match(/^([\p{L} .'-]{2,120}?),\s*(\+?[\d ()-]{7,24}),?\s*m[üu][şs]teri(?:si|yi|sini)?(?: olarak)?\s+kaydet[.!]?$/iu)

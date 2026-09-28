@@ -67,6 +67,7 @@ model AssistantConversation {
 }
 
 model AssistantAttachment {
+  position Int @default(0)
   id             String @id @default(cuid())
   conversationId String
   conversation   AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -2972,4 +2973,10 @@ model CrmSharedSelection {
   responses Json @default("{}")
   createdById String
   createdAt DateTime @default(now())
+}
+
+model AssistantPreference {
+  userId String @id
+  data Json @default("{}")
+  updatedAt DateTime @updatedAt
 }

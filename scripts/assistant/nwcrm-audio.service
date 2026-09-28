@@ -1,0 +1,19 @@
+[Unit]
+Description=New World private audio and document extraction
+After=network.target
+
+[Service]
+User=orkun
+ExecStart=/opt/nwcrm-audio-venv/bin/python /opt/nwcrm-ai/audio-service.py
+Restart=on-failure
+MemoryMax=4G
+CPUQuota=200%
+Nice=10
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/nwcrm-audio-models
+Environment=HF_HUB_OFFLINE=1
+
+[Install]
+WantedBy=multi-user.target

@@ -17,7 +17,7 @@ export async function oneCustomer(actor: Actor, query: string) {
   if (rows.length !== 1) throw new AssistantInputError(rows.length ? 'Birden fazla müşteri eşleşti. Tam adını veya telefonunu belirtin.' : 'Erişebildiğiniz müşteri kayıtlarında eşleşme bulunamadı.')
   return rows[0]
 }
-const propertyFields = { id: true, title: true, type: true, propertyType: true, status: true, city: true, district: true, neighborhood: true, address: true, description: true, price: true, currency: true, bedrooms: true, bathrooms: true, rooms: true, sqftGross: true, latitude: true, longitude: true } as const
+const propertyFields = { mainimage: true, id: true, title: true, type: true, propertyType: true, status: true, city: true, district: true, neighborhood: true, address: true, description: true, price: true, currency: true, bedrooms: true, bathrooms: true, rooms: true, sqftGross: true, latitude: true, longitude: true } as const
 const priceLabel = (p: { price: number | null; currency: string }) => p.price == null ? 'Fiyat belirtilmemiş' : `${p.price.toLocaleString('tr-TR')} ${p.currency}`
 const propertyLabel = (p: { title: string; city: string | null; district: string | null; price: number | null; currency: string; rooms: string | null; sqftGross: number | null }) => `${p.title} — ${[p.city, p.district, p.rooms, p.sqftGross ? `${p.sqftGross} m²` : ''].filter(Boolean).join(', ')} — ${priceLabel(p)}`
 
@@ -49,7 +49,7 @@ export async function readAssistantData(actor: Actor, intent: AssistantIntent) {
       }
       cursor = rows.length === 500 ? rows.at(-1)!.id : undefined
     } while (cursor)
-    return count ? { message: `${customer ? `${customer.adSoyad} için talep eşleşmesi olan` : 'Aramaya uyan'} ${count} aktif ilan bulundu${count > 20 ? '; ilk 20 ilan gösteriliyor' : ''}.${customer ? ' Eşleşme puanı bir öneridir; detayları kontrol edin.' : ''}`, links: matches.map(({ row, score }) => ({ label: `${propertyLabel(row)}${customer ? ` — %${Math.round(score)} eşleşme` : ''}`, href: `/property/details/${encodeURIComponent(row.id)}` })), ...(count === 1 && matches[0].row.description ? { message: `${propertyLabel(matches[0].row)}\n\n${matches[0].row.description.slice(0, 2500)}` } : {}) } : { message: 'Erişebildiğiniz aktif ilanlarda bu ölçütlere uyan kayıt bulunamadı.' }
+    return count ? { cards: matches.map(({row,score}) => ({title: row.title, href: '/property/details/' + encodeURIComponent(row.id), image: row.mainimage, summary: propertyLabel(row), score: customer ? Math.round(score) : undefined})), message: `${customer ? `${customer.adSoyad} için talep eşleşmesi olan` : 'Aramaya uyan'} ${count} aktif ilan bulundu${count > 20 ? '; ilk 20 ilan gösteriliyor' : ''}.${customer ? ' Eşleşme puanı bir öneridir; detayları kontrol edin.' : ''}`, links: matches.map(({ row, score }) => ({ label: `${propertyLabel(row)}${customer ? ` — %${Math.round(score)} eşleşme` : ''}`, href: `/property/details/${encodeURIComponent(row.id)}` })), ...(count === 1 && matches[0].row.description ? { message: `${propertyLabel(matches[0].row)}\n\n${matches[0].row.description.slice(0, 2500)}` } : {}) } : { message: 'Erişebildiğiniz aktif ilanlarda bu ölçütlere uyan kayıt bulunamadı.' }
   }
   if (intent.action === 'read_tapu') {
     if (!permits(actor, 'tapu.transactions.goruntule')) throw new AssistantInputError('Tapu işlemlerini görüntüleme yetkiniz yok.', 403)

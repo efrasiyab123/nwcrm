@@ -26,6 +26,7 @@ export type StoredTask = {
   labels?: TaskLabel[]
   checklist?: ChecklistItem[]
   comments?: TaskComment[]
+  durationMinutes?: number
   dueDate?: string
   location?: string
   createdByUserId: string
@@ -82,6 +83,7 @@ export async function createTask(input: {
   labels?: TaskLabel[]
   checklist?: ChecklistItem[]
   comments?: TaskComment[]
+  durationMinutes?: number
   dueDate?: string
   location?: string
   createdByUserId: string
@@ -110,6 +112,7 @@ export async function createTask(input: {
       checklist: Array.isArray(input.checklist) ? input.checklist : [],
       comments: Array.isArray(input.comments) ? input.comments : [],
       dueDate: input.dueDate,
+      durationMinutes: input.durationMinutes,
       location: input.location,
       createdByUserId: input.createdByUserId,
       createdAt: now,

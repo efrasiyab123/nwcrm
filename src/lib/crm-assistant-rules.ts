@@ -24,11 +24,17 @@ export type AssistantIntent = {
   transaction: string
   price: string
   currency: string
+  rooms: string
+  area: string
+  netArea: string
+  neighborhood: string
+  address: string
 }
 export const intentSchema = {
   type: 'object', additionalProperties: false,
   properties: {
     action: { type: 'string', enum: ['search_customers', 'plan_task', 'list_tasks', 'clarify', 'chat', 'create_customer', 'search_properties', 'read_tapu', 'customer_details', 'update_customer', 'add_request', 'create_property', 'match_properties'] },
+    rooms: { type: 'string' }, area: { type: 'string' }, netArea: { type: 'string' }, neighborhood: { type: 'string' }, address: { type: 'string' },
     city: { type: 'string' }, district: { type: 'string' }, category: { type: 'string' }, transaction: { type: 'string', enum: ['Sale', 'Rent', ''] }, price: { type: 'string' }, currency: { type: 'string' },
     name: { type: 'string' }, phone: { type: 'string' }, email: { type: 'string' }, note: { type: 'string' },
     query: { type: 'string' }, title: { type: 'string' }, date: { type: 'string' }, time: { type: 'string' },
@@ -45,7 +51,7 @@ const operationFields: Record<AssistantIntent['action'], string[]> = {
   customer_details: ['customerQuery'], update_customer: ['customerQuery', 'name', 'phone', 'email', 'note'],
   add_request: ['customerQuery', 'city', 'district', 'category', 'transaction', 'price', 'currency', 'note'],
   search_properties: ['query', 'price', 'currency'], match_properties: ['customerQuery'],
-  create_property: ['title', 'city', 'district', 'category', 'transaction', 'price', 'currency', 'note'],
+  create_property: ['title', 'city', 'district', 'category', 'transaction', 'price', 'currency', 'note', 'rooms', 'area', 'netArea', 'neighborhood', 'address'],
   read_tapu: ['query'],
 }
 export const modelIntentSchema = {
@@ -57,7 +63,7 @@ export const modelIntentSchema = {
 }
 export function parseIntent(value: unknown): AssistantIntent {
   if (!value || typeof value !== 'object') throw new AssistantInputError('Asistan yanıtı okunamadı. İsteğinizi tekrar yazın.')
-  const b = { query: '', title: '', date: '', time: '', customerQuery: '', participantName: '', kind: 'meeting', question: '', name: '', phone: '', email: '', note: '', city: '', district: '', category: '', transaction: '', price: '', currency: '', ...value } as Record<string, unknown>
+  const b = { query: '', title: '', date: '', time: '', customerQuery: '', participantName: '', kind: 'meeting', question: '', name: '', phone: '', email: '', note: '', city: '', district: '', category: '', transaction: '', price: '', currency: '', rooms: '', area: '', netArea: '', neighborhood: '', address: '', ...value } as Record<string, unknown>
   for (const key of Object.keys(intentSchema.properties)) if (typeof b[key] !== 'string' || (b[key] as string).length > 1000) throw new AssistantInputError('Asistan yanıtı geçersiz.')
   if (!intentSchema.properties.action.enum.includes(b.action as string) || !['meeting', 'reminder'].includes(b.kind as string)) throw new AssistantInputError('Desteklenmeyen asistan işlemi.')
   const transaction = String(b.transaction).toLocaleLowerCase('tr-TR')
@@ -97,7 +103,7 @@ export function planningDate(message: string, modelDate: string, now = new Date(
   day.setUTCDate(day.getUTCDate() + offset)
   return day.toISOString().slice(0, 10)
 }
-export type AssistantDraft = { id: string; actorId: string; title: string; dueDate: string; kind: 'meeting' | 'reminder'; customerId?: string; customerName?: string; participantName?: string; expires: number }
+export type AssistantDraft = { durationMinutes?: number; id: string; actorId: string; title: string; dueDate: string; kind: 'meeting' | 'reminder'; customerId?: string; customerName?: string; participantName?: string; expires: number }
 export function signDraft(input: Omit<AssistantDraft, 'id' | 'expires'>, secret: string, now = Date.now()) {
   if (!secret) throw new AssistantInputError('Asistan sunucu ayarı eksik.')
   const draft: AssistantDraft = { ...input, id: randomUUID(), expires: now + 15 * 60000 }

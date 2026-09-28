@@ -48,3 +48,7 @@
   .launcher { right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); }
   .window { right: 16px; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 66px); height: min(600px, calc(100dvh - 104px)); }
 }
+
+.expanded { width: min(1120px, calc(100vw - 48px)); height: calc(100dvh - 120px); }
+
+.photo .photoOrder { position: static; border-radius: 4px; width: 25px; height: 22px; padding: 0; }

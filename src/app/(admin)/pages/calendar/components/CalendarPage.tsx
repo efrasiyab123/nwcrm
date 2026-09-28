@@ -232,6 +232,7 @@ export default function CalendarPage() {
                   id: t.id,
                   title: `${t.status === 'DONE' ? '✓ ' : ''}${t.title}`,
                   start: t.dueDate,
+                  end: t.dueDate && t.durationMinutes ? new Date(Date.parse(t.dueDate) + t.durationMinutes * 60000).toISOString() : undefined,
                   allDay: t.dueDate?.length === 10,
                   backgroundColor: t.status === 'DONE' ? '#23865c' : overdue(t) ? '#c33b46' : t.status === 'IN_PROGRESS' ? '#956518' : '#007aff',
                   borderColor: 'transparent',

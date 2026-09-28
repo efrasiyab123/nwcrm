@@ -2,8 +2,8 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { prisma } from './db'
 import { permits, type currentAccess } from './access-control'
-import { oneCustomer, customerScope } from './crm-assistant-data'
-import { AssistantInputError, type AssistantIntent } from './crm-assistant-rules'
+import { oneCustomer, customerScope, propertyScope } from './crm-assistant-data'
+import { AssistantInputError, type AssistantIntent, parseIntent } from './crm-assistant-rules'
 import { normalizedPhone } from './crm-workflow'
 
 type Actor = NonNullable<Awaited<ReturnType<typeof currentAccess>>>
@@ -31,10 +31,12 @@ export async function prepareChange(actor: Actor, intent: AssistantIntent, conve
     if (!permits(actor, 'ilan.ekle')) throw new AssistantInputError('İlan ekleme yetkiniz yok.', 403)
     if (!intent.title || !intent.city || !['Sale', 'Rent'].includes(intent.transaction) || !intent.category) throw new AssistantInputError('İlanın başlığını, şehrini, türünü (daire/arsa vb.) ve satılık mı kiralık mı olduğunu belirtin.')
     if (!intent.price || !Number.isFinite(Number(intent.price)) || Number(intent.price) <= 0 || !['TRY', 'USD', 'EUR', 'GBP'].includes(intent.currency)) throw new AssistantInputError('İlanın fiyatını ve para birimini de belirtin.')
-    Object.assign(fields, { title: intent.title, city: intent.city, district: intent.district, propertyType: intent.category, type: intent.transaction, price: intent.price, currency: intent.currency, description: intent.note })
+    Object.assign(fields, { title: intent.title, city: intent.city, district: intent.district, propertyType: intent.category, type: intent.transaction, price: intent.price, currency: intent.currency, description: intent.note, rooms: intent.rooms, sqftGross: intent.area, sqftNet: intent.netArea, neighborhood: intent.neighborhood, address: intent.address })
+    for (const key of ['sqftGross', 'sqftNet']) if (fields[key] && (!Number.isFinite(Number(fields[key])) || Number(fields[key]) <= 0 || Number(fields[key]) > 10000000)) throw new AssistantInputError('Metrekare bilgisi geçerli bir sayı olmalı.')
+    if (fields.sqftGross && fields.sqftNet && Number(fields.sqftNet) > Number(fields.sqftGross)) throw new AssistantInputError('Net metrekare brüt metrekareden büyük olamaz.')
     change.title = `Yeni ilan: ${intent.title}`
     if (typeof conversationId === 'string') {
-      const photos = await prisma.assistantAttachment.findMany({ where: { conversationId, conversation: { userId: actor.id }, propertyId: null, removed: false }, orderBy: { createdAt: 'asc' }, select: { id: true } })
+      const photos = await prisma.assistantAttachment.findMany({ where: { conversationId, conversation: { userId: actor.id }, propertyId: null, removed: false }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }], select: { id: true } })
       change.photoIds = photos.map(photo => photo.id)
     }
   } else {
@@ -64,9 +66,10 @@ export async function prepareChange(actor: Actor, intent: AssistantIntent, conve
       change.title = `${customer.adSoyad}: bilgileri güncelle`
     }
   }
-  const labels: Record<string, string> = { adSoyad: 'Ad soyad', telefon: 'Telefon', email: 'E-posta', note: 'Eklenecek not', title: 'Başlık', city: 'Şehir', district: 'İlçe', propertyType: 'Tür', type: 'İşlem', price: 'Fiyat', currency: 'Para birimi', description: 'Açıklama', sehir: 'Şehir', ilce: 'İlçe', kategori: 'Kategori', islemTipi: 'İşlem', aciklama: 'Açıklama', butceMax: 'En yüksek bütçe', paraBirimi: 'Para birimi' }
+  const labels: Record<string, string> = { rooms: 'Oda', sqftGross: 'Brüt m²', sqftNet: 'Net m²', neighborhood: 'Mahalle', address: 'Adres', adSoyad: 'Ad soyad', telefon: 'Telefon', email: 'E-posta', note: 'Eklenecek not', title: 'Başlık', city: 'Şehir', district: 'İlçe', propertyType: 'Tür', type: 'İşlem', price: 'Fiyat', currency: 'Para birimi', description: 'Açıklama', sehir: 'Şehir', ilce: 'İlçe', kategori: 'Kategori', islemTipi: 'İşlem', aciklama: 'Açıklama', butceMax: 'En yüksek bütçe', paraBirimi: 'Para birimi' }
   const summary = Object.entries(fields).filter(([,v]) => v).map(([k,v]) => `${labels[k] || k}: ${v === 'Sale' ? 'Satılık' : v === 'Rent' ? 'Kiralık' : v}`).join('\n') + (change.photoIds?.length ? `\nEklenecek fotoğraf: ${change.photoIds.length} (ilk fotoğraf kapak)` : '')
-  return { message: 'Bu bilgileri kontrol edip kaydedebilirsiniz.', draft: { title: change.title, when: summary, token: encode(change), saveLabel: 'Değişiklikleri kaydet', hint: action === 'create_property' ? 'İlan CRM içinde oluşturulur; web sitesinde yayımlanmaz.' : 'Mevcut kayıt korunur; not ve talepler eklenir.' } }
+  const similar = action === 'create_property' ? await prisma.property.findMany({ where: { AND: [propertyScope(actor), { title: fields.title, city: fields.city, price: Number(fields.price) }] }, take: 3, select: { id: true, title: true } }) : []
+  return { links: similar.map(p => ({ label: 'Benzer mevcut ilan: ' + p.title, href: '/property/details/' + encodeURIComponent(p.id) })), message: similar.length ? 'Benzer bir ilan zaten var. Yeni kayıt oluşturmadan önce mevcut ilanı kontrol edin.' : 'Bu bilgileri kontrol edip kaydedebilirsiniz.', draft: { fields: action === 'create_property' ? fields : undefined, title: change.title, when: summary, token: encode(change), saveLabel: 'Değişiklikleri kaydet', hint: action === 'create_property' ? 'İlan CRM içinde oluşturulur; web sitesinde yayımlanmaz.' : 'Mevcut kayıt korunur; not ve talepler eklenir.' } }
 }
 export async function applyChange(actor: Actor, token: string) {
   const change = decode(token, actor.id)
@@ -84,7 +87,7 @@ export async function applyChange(actor: Actor, token: string) {
       const photos = await tx.assistantAttachment.findMany({ where: { id: { in: photoIds }, conversation: { userId: actor.id }, propertyId: null, removed: false } })
       if (photos.length !== photoIds.length) throw new AssistantInputError('Fotoğraflar değişti. İlan taslağını yeniden hazırlayın.')
       const ordered = photoIds.map(id => photos.find(p => p.id === id)!)
-      const row = await tx.property.create({ data: { id: `ai-${change.id}`, title: f.title, type: f.type, propertyType: f.propertyType, status: 'Active', publishOnWebsite: false, price: Number(f.price), currency: f.currency, city: f.city, district: f.district || null, description: f.description || null, uploadedById: actor.id, portfolioAdvisorId: actor.id, mainimage: ordered[0]?.mediaKey, images: { create: ordered.map(p => ({ url: p.mediaKey })) } } })
+      const row = await tx.property.create({ data: { id: `ai-${change.id}`, title: f.title, type: f.type, propertyType: f.propertyType, status: 'Active', publishOnWebsite: false, price: Number(f.price), currency: f.currency, city: f.city, district: f.district || null, description: f.description || null, rooms: f.rooms || null, sqftGross: f.sqftGross ? Number(f.sqftGross) : null, sqftNet: f.sqftNet ? Number(f.sqftNet) : null, neighborhood: f.neighborhood || null, address: f.address || null, uploadedById: actor.id, portfolioAdvisorId: actor.id, mainimage: ordered[0]?.mediaKey, images: { create: ordered.map(p => ({ url: p.mediaKey })) } } })
       await tx.assistantAttachment.updateMany({ where: { id: { in: photoIds } }, data: { propertyId: row.id } })
       href = `/property/details/${encodeURIComponent(row.id)}`
     } else {
@@ -114,4 +117,15 @@ export async function applyChange(actor: Actor, token: string) {
     return response
   }, { timeout: 30000 })
   return result
+}
+
+export async function revisePropertyDraft(actor: Actor, token: string, patch: unknown, conversationId?: string) {
+  const old = decode(token, actor.id)
+  if (old.action !== 'create_property' || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw new AssistantInputError('Geçersiz ilan taslağı.')
+  const f = { ...old.fields }
+  for (const [k, v] of Object.entries(patch)) {
+    if (!['title','city','district','propertyType','type','price','currency','description','rooms','sqftGross','sqftNet','neighborhood','address'].includes(k) || typeof v !== 'string' || v.length > 1000) throw new AssistantInputError('Geçersiz ilan alanı.')
+    f[k] = v.trim()
+  }
+  return prepareChange(actor, parseIntent({ action: 'create_property', title: f.title, city: f.city, district: f.district, category: f.propertyType, transaction: f.type, price: f.price, currency: f.currency, note: f.description, rooms: f.rooms || '', area: f.sqftGross || '', netArea: f.sqftNet || '', neighborhood: f.neighborhood || '', address: f.address || '' }), conversationId)
 }

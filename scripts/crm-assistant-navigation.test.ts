@@ -18,3 +18,6 @@ test('navigation rejects external and executable destinations', () => {
   for (const value of ['javascript:alert(1)', '//evil.com', 'https://evil.com', '/api/customers', '/customers/details?id=x&redirect=evil']) assert.equal(safeAssistantDestination(value), false)
   assert.equal(safeAssistantDestination('/customers/details?id=one'), true)
 })
+
+import { orderTour } from '../src/lib/assistant-tour'
+test('tour starts at the selected first coordinate and keeps missing coordinates last',()=>{const rows=[{id:'first',latitude:38,longitude:32},{id:'far',latitude:41,longitude:29},{id:'near',latitude:38.01,longitude:32.01},{id:'unknown',latitude:null,longitude:null}];assert.deepEqual(orderTour(rows).map(p=>p.id),['first','near','far','unknown']);assert.equal(rows[1].id,'far')})
