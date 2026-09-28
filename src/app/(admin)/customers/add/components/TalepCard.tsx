@@ -1,6 +1,6 @@
 'use client'
 
-import { Card, CardBody, CardHeader, CardTitle, Col, Row, Button, Form } from 'react-bootstrap'
+import { Card, CardBody, CardHeader, CardTitle, Col, Row, Button, Form, InputGroup } from 'react-bootstrap'
 import { useMemo, useState, useRef, useEffect } from 'react'
 import type { TalepItem, TalepOzellik } from '../types/talep'
 import { TURKEY_CITIES, CITY_DISTRICTS } from '../data/cities'
@@ -49,6 +49,8 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
     return () => { clearTimeout(timer); controller.abort() }
   }, [talep.lat, talep.lng, talep.radiusKm])
   const [addressQuery, setAddressQuery] = useState(talep.adresAra)
+  const [radiusInput, setRadiusInput] = useState(String(talep.radiusKm))
+  useEffect(() => setRadiusInput(String(talep.radiusKm)), [talep.radiusKm])
 
   const ilceSecenekleri = useMemo(() => CITY_DISTRICTS[talep.sehir] ?? [], [talep.sehir])
 
@@ -391,42 +393,46 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
         <div className="mb-3">
           <h6 className="mb-2">Talep Lokasyonu (Harita)</h6>
           <p className="text-muted small mb-2">Haritaya tıklayıp merkez seçin. Seçtiğiniz yarıçap haritada mavi alan olarak görünür.</p>
-          <Row className="g-2 mb-2">
-            <Col md={5}>
-              <Form.Control
-                placeholder="Adres / yer ara (örn: Novaland AVM, Selçuklu) – Enter"
-                value={addressQuery}
-                onChange={(e) => setAddressQuery(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddressSearch())}
-              />
-            </Col>
-            <Col md={1}>
-              <Button variant="outline-primary" size="sm" onClick={handleAddressSearch} className="w-100">Ara</Button>
-            </Col>
-            <Col md={1}>
-              <Form.Group>
-                <Form.Label className="small mb-0">Yarıçap (km)</Form.Label>
-                <Form.Control aria-label="Yarıçap (km)" type="number" min={0.1} max={100} step={0.5} value={talep.radiusKm} onChange={(e) => update({ radiusKm: Math.min(100, Math.max(0.1, Number(e.target.value) || 5)) })} />
+          <Row className="g-3 mb-2 align-items-end">
+            <Col xs={12} md={8}>
+              <Form.Group controlId={`${talep.id}-address-search`}>
+                <Form.Label>Adres / yer ara</Form.Label>
+                <InputGroup>
+                  <Form.Control
+                    placeholder="Örn: Novaland AVM, Selçuklu"
+                    value={addressQuery}
+                    onChange={(e) => setAddressQuery(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (!e.nativeEvent.isComposing) void handleAddressSearch() } }}
+                  />
+                  <Button type="button" variant="primary" onClick={handleAddressSearch} disabled={mapLoading || !addressQuery.trim()}>{mapLoading ? 'Aranıyor…' : 'Ara'}</Button>
+                </InputGroup>
               </Form.Group>
             </Col>
-            <Col md={2}>
-              <Form.Control placeholder="Lat" value={talep.lat ?? ''} readOnly className="bg-light" />
-            </Col>
-            <Col md={2}>
-              <Form.Control placeholder="Lng" value={talep.lng ?? ''} readOnly className="bg-light" />
-            </Col>
-            <Col md={2} className="d-flex gap-1 align-items-end">
-              <Button variant="outline-primary" size="sm" onClick={handleMyLocation} title="Bulunduğum konum">
-                <IconifyIcon icon="solar:map-point-wave-bold-duotone" />
-              </Button>
-              <Button variant="outline-secondary" size="sm" onClick={() => { ++requestId.current; setMapLoading(false); setAddressQuery(''); update({ lat: null, lng: null, adresAra: '' }); setMapCenter({ lat: 37.8714, lng: 32.4846 }) }} title="Temizle">
-                <IconifyIcon icon="solar:eraser-bold-duotone" />
-              </Button>
+            <Col xs={12} md={4}>
+              <Form.Group controlId={`${talep.id}-radius`}>
+                <Form.Label>Yarıçap</Form.Label>
+                <InputGroup>
+                  <Form.Control aria-label="Yarıçap (km)" type="number" min={0.1} max={100} step={0.1} value={radiusInput}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
+                    onChange={(e) => { const value = e.target.value; setRadiusInput(value); const radius = Number(value); if (value && Number.isFinite(radius) && radius >= 0.1 && radius <= 100) update({ radiusKm: radius }) }}
+                    onBlur={() => { const radius = Number(radiusInput); const valid = radiusInput && Number.isFinite(radius) ? Math.min(100, Math.max(0.1, radius)) : talep.radiusKm; setRadiusInput(String(valid)); update({ radiusKm: valid }) }} />
+                  <InputGroup.Text>km</InputGroup.Text>
+                </InputGroup>
+              </Form.Group>
             </Col>
           </Row>
+          <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <Button type="button" variant="outline-primary" size="sm" onClick={handleMyLocation} disabled={mapLoading}>
+              <IconifyIcon icon="solar:map-point-wave-bold-duotone" /> Konumumu kullan
+            </Button>
+            <Button type="button" variant="outline-secondary" size="sm" onClick={() => { ++requestId.current; setMapLoading(false); setAddressQuery(''); update({ lat: null, lng: null, adresAra: '' }); setMapCenter({ lat: 37.8714, lng: 32.4846 }) }}>
+              <IconifyIcon icon="solar:eraser-bold-duotone" /> Haritayı temizle
+            </Button>
+            {markerPosition && <small className="text-muted ms-md-auto">Konum: {markerPosition.lat.toFixed(5)}, {markerPosition.lng.toFixed(5)}</small>}
+          </div>
           <p className="text-muted small mb-2">{markerPosition ? `${talep.radiusKm} km yarıçap seçildi. Bölge müşteri talebiyle birlikte kaydedilir.` : 'Arama bölgesini belirlemek için haritadan bir merkez seçin.'}</p>
           <div className="border rounded overflow-hidden">
-            <PropertyMapOSM center={mapCenter} markerPosition={markerPosition} radiusKm={talep.radiusKm} properties={nearby.properties} onMapClick={handleMapClick} height={260} />
+            <PropertyMapOSM center={mapCenter} markerPosition={markerPosition} radiusKm={talep.radiusKm} properties={nearby.properties} onMapClick={handleMapClick} height={340} />
             {mapLoading && <div className="small text-muted p-1 bg-light">Aranıyor...</div>}
           </div>
         </div>

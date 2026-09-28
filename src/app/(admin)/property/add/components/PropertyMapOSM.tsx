@@ -9,7 +9,8 @@ function Recenter({ lat, lng, radiusKm }: { lat: number; lng: number; radiusKm?:
   const map = useMap()
   useEffect(() => {
     map.invalidateSize()
-    if (radiusKm && radiusKm > 0) map.fitBounds(L.circle([lat, lng], { radius: radiusKm * 1000 }).getBounds(), { padding: [20, 20] })
+    // Circle.getBounds requires a mounted layer. Calculate bounds from the coordinate instead.
+    if (radiusKm && radiusKm > 0) map.fitBounds(L.latLng(lat, lng).toBounds(radiusKm * 2000), { padding: [20, 20] })
     else map.setView([lat, lng], map.getZoom())
   }, [lat, lng, radiusKm, map])
   return null
