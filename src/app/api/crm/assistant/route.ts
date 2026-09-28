@@ -1,3 +1,4 @@
+import { navigationCommand, customerNavigation } from '@/lib/crm-assistant-navigation'
 import { resolveModelIntent } from '@/lib/crm-assistant-models'
 import { resolveMeetingTime } from '@/lib/crm-assistant-time'
 import { readAssistantData } from '@/lib/crm-assistant-data'
@@ -51,6 +52,17 @@ async function executeAssistant(req: NextRequest) {
     if (active.has(actor.id) || active.size >= 4) return reply({ error: 'Asistan şu anda başka bir isteği işliyor. Birazdan tekrar deneyin.' }, 429)
     const history = Array.isArray(body.history) ? body.history.slice(-8).filter((m: { role?: string; content?: unknown }) => ['user', 'assistant'].includes(m?.role || '') && typeof m.content === 'string' && m.content.length <= 1500) : []
     active.add(actor.id); locked = true
+    const navigation = navigationCommand(body.message)
+    if (navigation?.page) {
+      const page = navigation.page
+      if (!permits(actor, page.permission)) return reply({ error: 'Bu sayfayı görüntüleme yetkiniz yok.' }, 403)
+      return reply({ message: `${page.label} açılıyor.`, navigateTo: page.href, links: [{ label: page.label, href: page.href }] })
+    }
+    if (navigation?.customerQuery) {
+      const where = await applyCustomerSearch(prisma, scope, navigation.customerQuery)
+      const [count, rows] = await Promise.all([prisma.customer.count({ where }), prisma.customer.findMany({ where, take: 20, orderBy: { adSoyad: 'asc' }, select: { id: true, adSoyad: true } })])
+      return reply(customerNavigation(rows, count))
+    }
     let intent = quickIntent(body.message, history)
     if (!intent) {
     const endpoint = process.env.CRM_AI_URL

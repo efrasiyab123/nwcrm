@@ -46,7 +46,7 @@ export async function persistedAssistant(req: NextRequest, execute: (request: Ne
     const saved = messages.map(e => body.confirmToken && response.ok && e.draft?.token === body.confirmToken ? { ...e, saved: true } : e)
     saved.push({ ...answer, role: 'assistant', content: answer.message || answer.error || 'İstek tamamlanamadı.' })
     const result = await prisma.assistantConversation.update({ where: { id: chat.id }, data: { messages: chatJson(saved), status: 'idle', startedAt: null } })
-    return chatReply({ conversation: result })
+    return chatReply({ conversation: result, ...(response.ok && answer.navigateTo ? { navigateTo: answer.navigateTo } : {}) })
   } catch {
     messages.push({ role: 'assistant', content: 'İşlemin sonucu doğrulanamadı. Bir kayıt istediyseniz yeniden göndermeden önce CRM listesini kontrol edin.', error: 'İşlem kesildi.' })
     await prisma.assistantConversation.update({ where: { id: chat.id }, data: { messages: chatJson(messages), status: 'idle', startedAt: null } })

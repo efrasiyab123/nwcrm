@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Form, Spinner, Alert } from 'react-bootstrap'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { safeAssistantDestination } from '@/lib/crm-assistant-navigation'
 import Image from 'next/image'
 import type { ChatEntry } from '@/lib/crm-assistant-conversations'
 import styles from './AssistantPanel.module.css'
@@ -23,6 +25,7 @@ async function api(path: string, init?: RequestInit) {
 }
 
 export default function AssistantPanel() {
+  const router = useRouter()
   const [show, setShow] = useState(false)
   const [message, setMessage] = useState('')
   const [chat, setChat] = useState<Chat | null>(null)
@@ -120,6 +123,7 @@ export default function AssistantPanel() {
       const data = await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: id, requestId, ...(token ? { confirmToken: token } : { message: text }) }), signal: AbortSignal.timeout(185000) })
       if (selected.current === id) setChat(data.conversation)
       await loadChat(id); await refreshList()
+      if (selected.current === id && safeAssistantDestination(data.navigateTo)) router.push(data.navigateTo)
     } catch (e) {
       if (selected.current === id) {
         setError(e instanceof Error && e.name === 'TimeoutError' ? 'Yanıt bekleniyor. Sonucu geçmişten kontrol ediyoruz; işlem yeniden gönderilmiyor.' : (e as Error).message)
