@@ -51,7 +51,7 @@ export function apiPermission(path: string, method: string): string {
   if (path.startsWith('/api/customers')) return `crm.musteri.${action}`
   if (path.startsWith('/api/properties') || path.startsWith('/api/property-applications')) return `ilan.${action}`
   if (/^\/api\/crm\/(portal-memberships|portal-packages|customer-property-access)(\/|$)/.test(path)) return 'personel.yetki-yonetimi.duzenle'
-  if (path === '/api/crm/workspace') return 'crm.musteri.goruntule'
+  if (path === '/api/crm/workspace' || path === '/api/crm/assistant' || path.startsWith('/api/crm/assistant/')) return 'crm.musteri.goruntule'
   if (path.startsWith('/api/crm/')) return `crm.musteri.${action}`
   if (path.startsWith('/api/whatsapp/settings')) return 'ayar.site.duzenle'
   if (path.startsWith('/api/whatsapp/')) return `crm.musteri.${action}`

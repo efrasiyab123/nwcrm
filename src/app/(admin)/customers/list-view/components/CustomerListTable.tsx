@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useRouter } from 'next/navigation'
@@ -146,7 +146,8 @@ export default function CustomerListTable({
   const [exporting, setExporting] = useState<'xlsx' | 'vcf' | number | null>(null)
   const [detailCustomer, setDetailCustomer] = useState<CustomerRow | null>(null)
   const [showModal, setShowModal] = useState(false)
-  const [quickSearch, setQuickSearch] = useState('')
+  const [searchPending, startSearchTransition] = useTransition()
+  const activeQuery = searchParams.get('q') ?? ''
   const vcfInputRef = useRef<HTMLInputElement>(null)
   const [importModalOpen, setImportModalOpen] = useState(false)
   const [importFileName, setImportFileName] = useState('')
@@ -170,17 +171,16 @@ export default function CustomerListTable({
   const rangeEnd = Math.min(page * pageSize, totalCount)
   const pageItems = visiblePageNumbers(page, totalPages)
 
-  const filteredCustomerData = useMemo(() => {
-    const query = quickSearch.trim().toLocaleLowerCase('tr-TR')
-    if (!query) return customerData
-
-    return customerData.filter((item) => {
-      const name = (item.adSoyad ?? '').toLocaleLowerCase('tr-TR')
-      const phone = (item.telefon ?? '').toLocaleLowerCase('tr-TR')
-      const phone2 = (item.telefon2 ?? '').toLocaleLowerCase('tr-TR')
-      return name.includes(query) || phone.includes(query) || phone2.includes(query)
-    })
-  }, [customerData, quickSearch])
+  const filteredCustomerData = customerData
+  const submitSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const query = String(new FormData(event.currentTarget).get('q') ?? '').trim()
+    const next = new URLSearchParams(searchParams.toString())
+    if (query) next.set('q', query)
+    else next.delete('q')
+    next.delete('page')
+    startSearchTransition(() => router.push(`/customers/list-view?${next.toString()}`, { scroll: false }))
+  }
 
   const openDetail = (c: CustomerRow) => {
     setDetailCustomer(c)
@@ -389,30 +389,34 @@ export default function CustomerListTable({
               <div>
                 <CardTitle as="h4">Tüm Müşteriler</CardTitle>
                 <div className="small text-muted mt-1">
-                  {quickSearch.trim()
-                    ? `${filteredCustomerData.length} sonuç (bu sayfada)`
-                    : totalCount === 0
-                      ? '0 kayıt'
-                      : `${rangeStart}–${rangeEnd} / ${totalCount.toLocaleString('tr-TR')} kayıt · Sayfa ${page}/${totalPages}`}
+                  {totalCount === 0
+                    ? '0 kayıt'
+                    : `${rangeStart}–${rangeEnd} / ${totalCount.toLocaleString('tr-TR')} kayıt · Sayfa ${page}/${totalPages}`}
                 </div>
               </div>
               <div className="d-flex gap-2 align-items-center flex-wrap justify-content-end">
-                <div style={{ minWidth: 280, maxWidth: 360, width: '100%' }}>
-                  <div className="position-relative">
-                    <IconifyIcon
-                      icon="ri:search-line"
-                      className="position-absolute text-muted"
-                      style={{ left: 10, top: '50%', transform: 'translateY(-50%)' }}
-                    />
-                    <input
-                      type="text"
-                      className="form-control form-control-sm ps-4"
-                      placeholder="İsim veya telefon ile hızlı ara..."
-                      value={quickSearch}
-                      onChange={(e) => setQuickSearch(e.target.value)}
-                    />
+                <form key={activeQuery} onSubmit={submitSearch} style={{ minWidth: 280, maxWidth: 460, width: '100%' }}>
+                  <div className="d-flex gap-1">
+                    <div className="position-relative flex-grow-1">
+                      <IconifyIcon
+                        icon="ri:search-line"
+                        className="position-absolute text-muted"
+                        style={{ left: 10, top: '50%', transform: 'translateY(-50%)' }}
+                      />
+                      <input
+                        type="text"
+                        className="form-control form-control-sm ps-4"
+                        name="q"
+                        aria-label="Müşteri ve talep ara"
+                        placeholder="Örn. Hocacihan daire isteyen"
+                        defaultValue={activeQuery}
+                        maxLength={300}
+                      />
+                    </div>
+                    <Button type="submit" size="sm" disabled={searchPending}>{searchPending ? 'Aranıyor…' : 'Ara'}</Button>
                   </div>
-                </div>
+                  <div className="small text-muted mt-1">İsim, telefon veya talep yazıp Enter’a basın. Daire/ev, Konut taleplerinde aranır.</div>
+                </form>
                 <Link className="btn btn-primary btn-sm" href="/customers/add">
                   Yeni Müşteri
                 </Link>
@@ -505,7 +509,7 @@ export default function CustomerListTable({
                     {filteredCustomerData.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="text-center text-muted py-5">
-                          {customerData.length === 0 ? (
+                          {!searchParams.toString() && customerData.length === 0 ? (
                             <>
                               Henüz müşteri yok. <Link href="/customers/add">Yeni müşteri ekleyin</Link>.
                             </>

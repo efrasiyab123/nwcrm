@@ -5,12 +5,14 @@ import TopSearchForm from './components/TopSearchForm'
 import ThemeCustomizerToggle from './components/ThemeCustomizerToggle'
 import Notifications from './components/Notifications'
 import ReminderCenter from '@/components/crm/ReminderCenter'
+import AssistantPanel from '@/components/crm/AssistantPanel'
 import ThemeModeToggle from './components/ThemeModeToggle'
 import MaximizeScreen from './components/MaximizeScreen'
 import { Container } from 'react-bootstrap'
 
 const page = () => {
   return (
+    <>
     <header>
       <div className="topbar">
         <Container fluid>
@@ -35,6 +37,8 @@ const page = () => {
         </Container>
       </div>
     </header>
+    <AssistantPanel />
+    </>
   )
 }
 

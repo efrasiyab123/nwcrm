@@ -24,7 +24,7 @@ function createPrismaClient() {
 }
 
 const stale =
-  globalForPrisma.crmSchemaVersion !== 5 ||
+  globalForPrisma.crmSchemaVersion !== 6 ||
   !globalForPrisma.prisma ||
   !(globalForPrisma.prisma as unknown as Record<string, unknown>).crmMeeting ||
   !(globalForPrisma.prisma as unknown as Record<string, unknown>).leaseContract ||
@@ -41,7 +41,7 @@ const prismaClient = stale ? createPrismaClient() : (globalForPrisma.prisma as P
 if (process.env.NODE_ENV !== 'production') {
   if (stale && globalForPrisma.prisma) void globalForPrisma.prisma.$disconnect().catch(console.error)
   globalForPrisma.prisma = prismaClient
-  globalForPrisma.crmSchemaVersion = 5
+  globalForPrisma.crmSchemaVersion = 6
 }
 
 export const prisma = prismaClient

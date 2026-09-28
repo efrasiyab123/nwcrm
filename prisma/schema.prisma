@@ -10,6 +10,7 @@ datasource db {
 }
 
 model User {
+  assistantConversations AssistantConversation[]
   uploadedProperties Property[] @relation("PropertyUploader")
   portfolioProperties Property[] @relation("PortfolioAdvisor")
   id           String    @id @default(cuid())
@@ -48,6 +49,34 @@ model User {
   whatsappCarousels                WhatsappCarousel[]        @relation("WhatsappCarouselCreatedBy")
   whatsappMessageLogs              WhatsappMessageLog[]      @relation("WhatsappLogCreatedBy")
   whatsappCampaigns               WhatsappCampaign[]        @relation("WhatsappCampaignCreatedBy")
+}
+
+model AssistantConversation {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String   @default("Yeni sohbet")
+  messages  Json     @default("[]")
+  status    String   @default("idle")
+  startedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  attachments AssistantAttachment[]
+
+  @@index([userId, updatedAt])
+}
+
+model AssistantAttachment {
+  id             String @id @default(cuid())
+  conversationId String
+  conversation   AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  mediaKey       String @unique
+  originalName   String
+  propertyId     String?
+  removed        Boolean @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId])
 }
 
 model PersonnelActionLog {

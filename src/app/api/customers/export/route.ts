@@ -1,3 +1,5 @@
+import { currentAccess, allRecords } from '@/lib/access-control'
+import { applyCustomerSearch } from '@/lib/customer-search-where'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { buildCustomerListWhere } from '@/lib/customer-list-where'
@@ -40,6 +42,8 @@ function parseBatchSize(raw: string | null): number | null {
 /** Aktif filtrelerle müşteri dışa aktar (xlsx | vcf). Talepler dahil değil. */
 export async function GET(req: NextRequest) {
   try {
+    const member = await currentAccess(req)
+    if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const { searchParams } = new URL(req.url)
     const format = normalizeFormat(searchParams.get('format'))
     if (!format) {
@@ -57,7 +61,7 @@ export async function GET(req: NextRequest) {
       params[key] = value
     })
 
-    const where = buildCustomerListWhere(params)
+    const where = await applyCustomerSearch(prisma, { ...buildCustomerListWhere(params), ...(!allRecords(member.role) ? { advisorId: member.id } : {}) }, params.q)
     const rows = await prisma.customer.findMany({
       where,
       select: EXPORT_SELECT,
