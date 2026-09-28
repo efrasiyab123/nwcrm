@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import CustomerAdvisor from '@/components/crm/CustomerAdvisor'
 import CustomerPropertyOffers from '@/components/crm/CustomerPropertyOffers'
 import RequestLocation from '@/components/crm/RequestLocation'
@@ -86,7 +87,7 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
 function TalepCard({ t, index }: { t: TalepLike; index: number }) {
   const butce = [t.butceMin, t.butceMax].filter(Boolean).join(' - ')
   const m2 = [t.minM2, t.maxM2].filter(Boolean).join(' - ')
-  const oda = [t.odaMin, t.odaMax].filter(Boolean).join('+')
+  const oda = [t.odaMin, t.odaMax].filter(Boolean).join(' - ')
   const kat = [t.katMin, t.katMax].filter(Boolean).join('-')
   const konum = [t.sehir, t.ilce, t.mahalle].filter(Boolean).join(', ')
 
@@ -163,6 +164,12 @@ function TalepCard({ t, index }: { t: TalepLike; index: number }) {
               <span className="text-muted">Açıklama:</span> {t.aciklama}
             </Col>
           )}
+          {[
+            ['Semt / bölge', t.semtBolge], ['Bölge fiyatı', t.bolgeFiyati],
+            ['Manzara', t.manzara], ['Cephe', t.ekCephe], ['Isıtma', t.isitma],
+          ].filter(([, value]) => typeof value === 'string' && value && value !== 'yok').map(([label, value]) => (
+            <Col xs={12} md={6} key={String(label)}><span className="text-muted">{String(label)}:</span> {String(value)}</Col>
+          ))}
           {t.ozelKriterler && (
             <Col xs={12}>
               <span className="text-muted">Özel kriterler:</span> {t.ozelKriterler}
@@ -175,7 +182,7 @@ function TalepCard({ t, index }: { t: TalepLike; index: number }) {
   )
 }
 
-export default function CustomerDetailContent({ customer }: { customer: Customer }) {
+export default function CustomerDetailContent({ customer, section = 'profile', editor }: { customer: Customer; section?: string; editor?: ReactNode }) {
   const taleplerList = Array.isArray(customer.talepler) ? (customer.talepler as TalepLike[]) : []
   const timelineList = Array.isArray(customer.timeline) ? (customer.timeline as TimelineEntryLike[]) : []
 
@@ -215,10 +222,10 @@ export default function CustomerDetailContent({ customer }: { customer: Customer
               </div>
             </div>
             <div className="d-flex gap-2">
-              <Link href={`/customers/add?edit=${customer.id}`} className="btn btn-outline-primary btn-sm">
+              {section !== 'edit' && <Link href={`/customers/details?id=${customer.id}&section=edit`} className="btn btn-outline-primary btn-sm">
                   <IconifyIcon icon="solar:pen-2-broken" className="me-1" />
                   Düzenle
-                </Link>
+                </Link>}
               <Link href="/customers/list-view" className="btn btn-outline-secondary btn-sm">
                   <IconifyIcon icon="solar:arrow-left-outline" className="me-1" />
                   Listeye dön
@@ -228,9 +235,22 @@ export default function CustomerDetailContent({ customer }: { customer: Customer
         </CardBody>
       </Card>
 
-      <CustomerAdvisor customerId={customer.id} />
-      <CustomerPropertyOffers customerId={customer.id} customerName={customer.adSoyad} />
-      <CustomerPreferences customerId={customer.id} /><SalesWorkspace customerId={customer.id} compact /><MeetingTimeline customerId={customer.id} customerName={customer.adSoyad} />
+      <nav className="d-flex flex-wrap gap-2 mb-3" aria-label="Müşteri profil bölümleri">
+        {[
+          ['profile', 'Müşteri bilgileri'], ['edit', 'Düzenle / Talep ekle'],
+          ['offers', 'Sunulan mülkler'], ['tracking', 'Görüşmeler ve satış'],
+          ['preferences', 'Danışman, izinler ve belgeler'],
+        ].map(([key, label]) => (
+          <Link key={key} href={`/customers/details?id=${customer.id}&section=${key}`}
+            className={`btn btn-sm ${section === key ? 'btn-primary' : 'btn-outline-secondary'}`}
+            aria-current={section === key ? 'page' : undefined}>{label}</Link>
+        ))}
+      </nav>
+      {section === 'edit' && editor}
+      {section === 'offers' && <CustomerPropertyOffers customerId={customer.id} customerName={customer.adSoyad} />}
+      {section === 'tracking' && <><SalesWorkspace customerId={customer.id} compact /><MeetingTimeline customerId={customer.id} customerName={customer.adSoyad} /></>}
+      {section === 'preferences' && <><CustomerAdvisor customerId={customer.id} /><CustomerPreferences customerId={customer.id} /></>}
+      {section === 'profile' && <>
       <Row>
         <Col xl={8} lg={12}>
           {/* İletişim */}
@@ -366,12 +386,12 @@ export default function CustomerDetailContent({ customer }: { customer: Customer
           </Card>
 
           {/* Firma bilgileri */}
-          {customer.tip === 'Firma' && (customer.tcNo || customer.vergiNo || customer.vergiDairesi) && (
+          {(customer.tcNo || customer.vergiNo || customer.vergiDairesi) && (
             <Card className="border-0 shadow-sm mb-3">
               <CardHeader className="bg-transparent border-bottom py-2">
                 <CardTitle as="h6" className="mb-0 fw-semibold">
                   <IconifyIcon icon="solar:building-bold" className="me-2 text-primary" />
-                  Firma bilgileri
+                  Kimlik ve vergi bilgileri
                 </CardTitle>
               </CardHeader>
               <CardBody className="py-3">
@@ -383,6 +403,7 @@ export default function CustomerDetailContent({ customer }: { customer: Customer
           )}
         </Col>
       </Row>
+      </>}
     </>
   )
 }

@@ -22,7 +22,6 @@ import {
 } from 'react-bootstrap'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { parseVcfContent, type ParsedVcfEntry, type VcfImportPreview } from '@/lib/vcard-import'
-import CustomerDetailModal from './CustomerDetailModal'
 import VcfImportModal from './VcfImportModal'
 import PageTitle from '@/components/PageTitle'
 
@@ -144,8 +143,6 @@ export default function CustomerListTable({
   const xlsxExportHref = `/api/customers/export?format=xlsx${exportQuery ? `&${exportQuery}` : ''}`
   const vcfExportHref = `/api/customers/export?format=vcf${exportQuery ? `&${exportQuery}` : ''}`
   const [exporting, setExporting] = useState<'xlsx' | 'vcf' | number | null>(null)
-  const [detailCustomer, setDetailCustomer] = useState<CustomerRow | null>(null)
-  const [showModal, setShowModal] = useState(false)
   const [searchPending, startSearchTransition] = useTransition()
   const activeQuery = searchParams.get('q') ?? ''
   const vcfInputRef = useRef<HTMLInputElement>(null)
@@ -183,8 +180,7 @@ export default function CustomerListTable({
   }
 
   const openDetail = (c: CustomerRow) => {
-    setDetailCustomer(c)
-    setShowModal(true)
+    router.push(`/customers/details?id=${c.id}`)
   }
 
   const resetImportState = () => {
@@ -562,7 +558,7 @@ export default function CustomerListTable({
                               <Link className="btn btn-light btn-sm" href={`/customers/details?id=${item.id}`} title="Detay sayfası">
                                 <IconifyIcon icon="solar:eye-broken" className="align-middle fs-18" />
                               </Link>
-                              <Link className="btn btn-soft-primary btn-sm" href={`/customers/add?edit=${item.id}`}>
+                              <Link className="btn btn-soft-primary btn-sm" href={`/customers/details?id=${item.id}&section=edit`}>
                                 <IconifyIcon icon="solar:pen-2-broken" className="align-middle fs-18" />
                               </Link>
                               <Button variant="soft-danger" size="sm" onClick={() => handleDelete(item.id, item.adSoyad)}>
@@ -627,11 +623,7 @@ export default function CustomerListTable({
         </Col>
       </Row>
 
-      <CustomerDetailModal
-        customer={detailCustomer}
-        show={showModal}
-        onHide={() => setShowModal(false)}
-      />
+
 
       <VcfImportModal
         show={importModalOpen}

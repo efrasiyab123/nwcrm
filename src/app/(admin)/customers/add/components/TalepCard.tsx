@@ -91,9 +91,9 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
   const fillAddressFromParsed = (parsed: { address: string; city?: string; district?: string; neighborhood?: string }, adresAraText?: string) => {
     const semtBolge = [parsed.district, parsed.neighborhood].filter(Boolean).join(' / ')
     update({
-      ...(parsed.city && { sehir: parsed.city }),
-      ...(parsed.district && { ilce: parsed.district }),
-      ...(parsed.neighborhood && { mahalle: parsed.neighborhood }),
+      sehir: parsed.city ?? '',
+      ilce: parsed.district ?? '',
+      mahalle: parsed.neighborhood ?? '',
       semtBolge: semtBolge || '',
       ...(adresAraText != null && { adresAra: adresAraText }),
     })
@@ -102,7 +102,7 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
   const handleMapClick = async (lat: number, lng: number) => {
     const request = ++requestId.current
     setMapCenter({ lat, lng })
-    update({ lat, lng })
+    update({ lat, lng, sehir: '', ilce: '', mahalle: '', semtBolge: '', adresAra: '' })
     setMapLoading(true)
     try {
       const result = await nominatimReverse(lat, lng)
@@ -123,7 +123,7 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
     const request = ++requestId.current
     setMapLoading(true)
     try {
-      const results = await nominatimSearch(addressQuery)
+      const results = await nominatimSearch(addressQuery, !talep.ulke || /^(türkiye|turkiye|turkey)$/i.test(talep.ulke) ? 'tr' : undefined)
       if (request !== requestId.current) return
       if (!results?.length) {
         toast.error('Adres bulunamadı.')
@@ -139,10 +139,10 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
         lat,
         lng,
         adresAra: addressQuery,
-        sehir: parsed.city ?? talep.sehir,
-        ilce: parsed.district ?? talep.ilce,
-        mahalle: parsed.neighborhood ?? talep.mahalle,
-        semtBolge: semtBolge || talep.semtBolge,
+        sehir: parsed.city ?? '',
+        ilce: parsed.district ?? '',
+        mahalle: parsed.neighborhood ?? '',
+        semtBolge: semtBolge || '',
       })
     } catch {
       toast.error('Arama sırasında hata oluştu.')
@@ -164,7 +164,7 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
         const lat = p.coords.latitude
         const lng = p.coords.longitude
         setMapCenter({ lat, lng })
-        update({ lat, lng })
+        update({ lat, lng, sehir: '', ilce: '', mahalle: '', semtBolge: '', adresAra: '' })
         try {
           const result = await nominatimReverse(lat, lng)
           if (result && request === requestId.current) {
