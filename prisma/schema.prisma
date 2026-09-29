@@ -2249,6 +2249,17 @@ model HakedisApproval {
 }
 
 // --- Sözleşmeler modülü ---
+model SaleAgreement {
+  id        String   @id @default(cuid())
+  ownerId   String
+  title     String
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, updatedAt])
+}
+
 model Contract {
   id                  String    @id @default(cuid())
   contractNo          String    @unique // otomatik seri (SZL-2026-001)

@@ -6,11 +6,12 @@ import SozlesmeListView from './SozlesmeListView'
 import SozlesmeNewView from './SozlesmeNewView'
 import SozlesmeRemindersView from './SozlesmeRemindersView'
 import AddCariModal from '../../components/AddCariModal'
+import SaleAgreementView from './SaleAgreementView'
 
-type TabKey = 'liste' | 'yeni' | 'hatirlatmalar'
+type TabKey = 'pdf' | 'liste' | 'yeni' | 'hatirlatmalar'
 
 export default function SozlesmelerView() {
-  const [activeKey, setActiveKey] = useState<TabKey>('liste')
+  const [activeKey, setActiveKey] = useState<TabKey>('pdf')
   const [detailId, setDetailId] = useState<string | null>(null)
   const [showAddCari, setShowAddCari] = useState(false)
   const [cariRefreshKey, setCariRefreshKey] = useState(0)
@@ -21,6 +22,7 @@ export default function SozlesmelerView() {
         <Tab.Container activeKey={activeKey} onSelect={(k) => k && setActiveKey(k as TabKey)}>
           <div className="d-flex justify-content-between align-items-center px-3 pt-3">
             <Nav variant="tabs" className="nav-tabs-custom nav-primary">
+              <Nav.Item><Nav.Link eventKey="pdf">Satış / Takas PDF</Nav.Link></Nav.Item>
               <Nav.Item><Nav.Link eventKey="liste">Sözleşme Listesi</Nav.Link></Nav.Item>
               <Nav.Item><Nav.Link eventKey="yeni">Yeni Sözleşme</Nav.Link></Nav.Item>
               <Nav.Item><Nav.Link eventKey="hatirlatmalar">Takvim / Hatırlatmalar</Nav.Link></Nav.Item>
@@ -28,6 +30,7 @@ export default function SozlesmelerView() {
             <Button variant="outline-primary" size="sm" onClick={() => setShowAddCari(true)}>Cari Ekle</Button>
           </div>
           <Tab.Content className="p-3">
+            <Tab.Pane eventKey="pdf"><SaleAgreementView /></Tab.Pane>
             <Tab.Pane eventKey="liste">
               <SozlesmeListView
                 onOpenDetail={(id) => setDetailId(id)}
