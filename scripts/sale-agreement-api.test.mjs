@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { encode } from 'next-auth/jwt'
 import pg from 'pg'
-const base = 'http://localhost:3004'
+const base = 'http://localhost:3005'
 const db = new pg.Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:55432/postgres' })
 await db.connect()
 const key = `contract-api-${Date.now()}`
@@ -32,6 +32,17 @@ try {
   assert.equal(pdf.headers.get('content-type'), 'application/pdf')
   assert.match(pdf.headers.get('cache-control'), /no-store/)
   assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-')
+  const catalog = {documentType:'catalog',templateId:'anahtar_teslim',title:key+' keys',date:'2026-09-29',property:'Example property',parties:[{name:'Example Sender',tc:'10000000001',address:'Example address'},{name:'Example Recipient',tc:'10000000002',address:'Example address'}],answers:{keys:'2 keys',meters:'Electricity 123',condition:'Delivered in good condition'},body:''}
+  const createdCatalog = await request('',actors[0],'POST',catalog)
+  assert.equal(createdCatalog.status,201)
+  const catalogId = (await createdCatalog.json()).id
+  assert.equal((await request(`/${catalogId}?format=pdf`,actors[0])).status,200)
+  assert.equal((await request(`/${catalogId}`,actors[1])).status,404)
+  assert.equal((await (await request(`/${catalogId}`,actors[0])).json()).data.templateId,'anahtar_teslim')
+  const listed = await (await request('',actors[0])).json()
+  assert.equal(listed.find(x=>x.id===catalogId).templateId,'anahtar_teslim')
+  assert.ok(!('data' in listed[0]))
+  assert.equal((await request(`/${catalogId}`,actors[0],'PUT',{...catalog,body:'Updated agreement text.'})).status,200)
   console.log('PASS: session, permissions, owner isolation, draft validation, update and PDF download')
 } finally {
   await db.query('DELETE FROM "SaleAgreement" WHERE "ownerId" = ANY($1)', [actors])

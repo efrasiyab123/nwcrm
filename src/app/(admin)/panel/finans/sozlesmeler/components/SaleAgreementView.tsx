@@ -5,10 +5,10 @@ import { Alert, Button, Card, Col, Form, Row, Table } from 'react-bootstrap'
 import { emptySaleAgreement, parseAgreement, agreementSections, agreementTotals, money, type SaleAgreementData } from '@/lib/sale-agreement'
 
 const api = '/api/finans/contracts/sale-agreements'
-type Saved = { id: string; title: string; updatedAt: string }
-export default function SaleAgreementView() {
-  const [data, setData] = useState(emptySaleAgreement)
-  const [id, setId] = useState<string | null>(null)
+type Saved = { id: string; title: string; updatedAt: string; templateId?: string }
+export default function SaleAgreementView({initialKind = 'SWAP', initialRecord}: {initialKind?: 'SALE' | 'SWAP'; initialRecord?: {id: string; data: SaleAgreementData}}) {
+  const [data, setData] = useState(() => initialRecord?.data || {...emptySaleAgreement(), kind: initialKind})
+  const [id, setId] = useState<string | null>(initialRecord?.id || null)
   const [items, setItems] = useState<Saved[]>([])
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
@@ -20,7 +20,7 @@ export default function SaleAgreementView() {
   async function refresh() {
     const r = await fetch(api)
     if (!r.ok) throw new Error('Kayıt listesi alınamadı.')
-    setItems(await r.json())
+    setItems((await r.json()).filter((item: Saved) => ['alim_satim','satis_takas'].includes(item.templateId || 'satis_takas')))
   }
   useEffect(() => { refresh().catch(e => setError(e.message)) }, [])
   useEffect(() => {
