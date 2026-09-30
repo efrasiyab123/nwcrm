@@ -10,6 +10,7 @@ datasource db {
 }
 
 model User {
+  assistantConversations AssistantConversation[]
   uploadedProperties Property[] @relation("PropertyUploader")
   portfolioProperties Property[] @relation("PortfolioAdvisor")
   id           String    @id @default(cuid())
@@ -48,6 +49,35 @@ model User {
   whatsappCarousels                WhatsappCarousel[]        @relation("WhatsappCarouselCreatedBy")
   whatsappMessageLogs              WhatsappMessageLog[]      @relation("WhatsappLogCreatedBy")
   whatsappCampaigns               WhatsappCampaign[]        @relation("WhatsappCampaignCreatedBy")
+}
+
+model AssistantConversation {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String   @default("Yeni sohbet")
+  messages  Json     @default("[]")
+  status    String   @default("idle")
+  startedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  attachments AssistantAttachment[]
+
+  @@index([userId, updatedAt])
+}
+
+model AssistantAttachment {
+  position Int @default(0)
+  id             String @id @default(cuid())
+  conversationId String
+  conversation   AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  mediaKey       String @unique
+  originalName   String
+  propertyId     String?
+  removed        Boolean @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId])
 }
 
 model PersonnelActionLog {
@@ -2219,6 +2249,17 @@ model HakedisApproval {
 }
 
 // --- Sözleşmeler modülü ---
+model SaleAgreement {
+  id        String   @id @default(cuid())
+  ownerId   String
+  title     String
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, updatedAt])
+}
+
 model Contract {
   id                  String    @id @default(cuid())
   contractNo          String    @unique // otomatik seri (SZL-2026-001)
@@ -2943,4 +2984,10 @@ model CrmSharedSelection {
   responses Json @default("{}")
   createdById String
   createdAt DateTime @default(now())
+}
+
+model AssistantPreference {
+  userId String @id
+  data Json @default("{}")
+  updatedAt DateTime @updatedAt
 }

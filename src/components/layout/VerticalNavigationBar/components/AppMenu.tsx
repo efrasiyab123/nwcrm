@@ -15,7 +15,7 @@ const MenuItemWithChildren = ({ item, className, linkClassName, subMenuClassName
     setOpen(activeMenuItems!.includes(item.key))
   }, [activeMenuItems, item])
 
-  const toggleMenuItem = (e: MouseEvent<HTMLParagraphElement>) => {
+  const toggleMenuItem = (e: MouseEvent<HTMLButtonElement>) => {
     e.preventDefault()
     const status = !open
     setOpen(status)
@@ -32,7 +32,7 @@ const MenuItemWithChildren = ({ item, className, linkClassName, subMenuClassName
 
   return (
     <li className={className}>
-      <div onClick={toggleMenuItem} aria-expanded={open} role="button" className={clsx(linkClassName)}>
+      <button type="button" onClick={toggleMenuItem} aria-expanded={open} className={clsx(linkClassName)}>
         {item.icon && (
           <span className="nav-icon">
             {' '}
@@ -45,7 +45,7 @@ const MenuItemWithChildren = ({ item, className, linkClassName, subMenuClassName
         ) : (
           <span className={`badge badge-pill text-end bg-${item.badge.variant}`}>{item.badge.text}</span>
         )}
-      </div>
+      </button>
       <Collapse in={open}>
         <div>
           <ul className={clsx(subMenuClassName)}>

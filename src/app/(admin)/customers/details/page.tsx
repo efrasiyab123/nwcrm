@@ -1,3 +1,6 @@
+import { serverRecordScope } from '@/lib/server-record-scope'
+import AddCustomer from '../add/components/AddCustomer'
+import { CustomerAddPreviewProvider } from '../add/context/CustomerAddPreviewContext'
 import PageTitle from '@/components/PageTitle'
 import { prisma } from '@/lib/db'
 import Link from 'next/link'
@@ -30,7 +33,8 @@ export default async function CustomerDetailsPage({ searchParams }: Props) {
     )
   }
 
-  const customer = await prisma.customer.findUnique({ where: { id } })
+  const scope = await serverRecordScope()
+  const customer = await prisma.customer.findFirst({ where: { id, ...(!scope.all ? { advisorId: scope.id } : {}) } })
 
   if (!customer) {
     return (
@@ -48,12 +52,17 @@ export default async function CustomerDetailsPage({ searchParams }: Props) {
     )
   }
 
+  const section = typeof params.section === 'string' && ['edit', 'offers', 'tracking', 'preferences'].includes(params.section) ? params.section : 'profile'
   return (
     <>
-      <PageTitle subName="Müşteriler" title={customer.adSoyad} />
+      <PageTitle subName="Müşteriler" title="Müşteri profili" />
       <Row>
         <Col xs={12}>
-          <CustomerDetailContent customer={customer} />
+          <CustomerDetailContent customer={customer} section={section} editor={section === 'edit' ? (
+            <CustomerAddPreviewProvider>
+              <AddCustomer key={customer.id} editId={customer.id} initialData={customer} returnUrl={`/customers/details?id=${customer.id}`} />
+            </CustomerAddPreviewProvider>
+          ) : undefined} />
         </Col>
       </Row>
     </>

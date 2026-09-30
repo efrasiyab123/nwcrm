@@ -5,7 +5,8 @@ export async function GET(req: NextRequest) {
   const member = await currentAccess(req)
   if (!member || !isAdmin(member.role)) return NextResponse.json({ error: 'Yönetici yetkisi gerekli' }, { status: 403 })
   const row = await prisma.crmAccessPolicy.findUnique({ where: { id: 'office' } })
-  return NextResponse.json(row || { data: { roleTemplates: defaults, perUser: {} }, updatedAt: null })
+  const saved = (row?.data || {}) as { roleTemplates?: Record<string, string[]>; perUser?: Record<string, string[]> }
+  return NextResponse.json({ ...row, data: { roleTemplates: { ...defaults, ...saved.roleTemplates }, perUser: saved.perUser || {} }, updatedAt: row?.updatedAt || null })
 }
 export async function PUT(req: NextRequest) {
   const member = await currentAccess(req)

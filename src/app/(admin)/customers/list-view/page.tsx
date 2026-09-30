@@ -1,5 +1,6 @@
 import { serverRecordScope } from '@/lib/server-record-scope'
 import { prisma } from '@/lib/db'
+import { applyCustomerSearch } from '@/lib/customer-search-where'
 import { Suspense } from 'react'
 import CustomerListFilters from './components/CustomerListFilters'
 import CustomerListTable from './components/CustomerListTable'
@@ -22,7 +23,7 @@ function parsePositiveInt(value: string | string[] | undefined, fallback: number
 const CustomersListPage = async ({ searchParams }: { searchParams: SearchParams }) => {
   const params = await searchParams
   const scope = await serverRecordScope()
-  const where = { ...buildWhere(params ?? {}), ...(!scope.all ? { advisorId: scope.id } : {}) }
+  const where = await applyCustomerSearch(prisma, { ...buildWhere(params ?? {}), ...(!scope.all ? { advisorId: scope.id } : {}) }, params.q)
 
   const pageSize = Math.min(parsePositiveInt(params?.pageSize, DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE)
   const requestedPage = parsePositiveInt(params?.page, 1)

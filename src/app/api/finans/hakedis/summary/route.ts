@@ -1,9 +1,13 @@
+import { earningBalance } from '@/lib/earning-balance'
+import { currentAccess, isAdmin } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 
 /** Hakediş dashboard: dönem bazında toplam hakediş, kesinti, ödenecek net, ödenen, kalan, onay bekleyen, ödeme bekleyen sayı */
 export async function GET(req: NextRequest) {
   try {
+    const actor = await currentAccess(req)
+    if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const { searchParams } = new URL(req.url)
     const periodId = searchParams.get('periodId')
     if (!periodId) return NextResponse.json({ error: 'periodId zorunlu' }, { status: 400 })
@@ -13,8 +17,8 @@ export async function GET(req: NextRequest) {
 
     const year = period.year
     const month = period.month
-    const startDate = new Date(year, month - 1, 1)
-    const endDate = new Date(year, month, 0, 23, 59, 59)
+    const startDate = new Date(Date.UTC(year, month - 1, 1) - 3 * 3600000)
+    const endDate = new Date(Date.UTC(year, month, 1) - 3 * 3600000 - 1)
 
     const payrolls = await prisma.payrollSummary.findMany({ where: { periodId } })
     const commissionSums = await prisma.commissionItem.groupBy({
@@ -54,14 +58,16 @@ export async function GET(req: NextRequest) {
     let odemeBekleyen = 0
 
     for (const uid of userIds) {
+      if (!isAdmin(actor.role) && uid !== actor.id) continue
+      const balance = await earningBalance(prisma, uid, periodId)
       const payroll = payrolls.find((p) => p.userId === uid)
       const prim = commissionSums.find((c) => c.userId === uid)?._sum?.amount ?? 0
       const masraf = expenseByUser[uid] ?? 0
-      const maasNet = payroll ? Number(payroll.payableNet) : 0
-      const hakedis = maasNet + Number(prim) + masraf
+      const maasNet = 0 // PayrollSummary contains the same commission items, not a separate salary.
+      const hakedis = Number(prim) + masraf
       const kesinti = payroll ? Number(payroll.totalDeductions) : 0
-      const net = hakedis - kesinti
-      const paid = paidByUser[uid] ?? 0
+      const net = balance.net
+      const paid = balance.paid
       const kalan = Math.max(0, net - paid)
       toplamHakedis += hakedis
       toplamKesinti += kesinti

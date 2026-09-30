@@ -1,3 +1,5 @@
+import { serverRecordScope } from '@/lib/server-record-scope'
+import { applyCustomerSearch } from '@/lib/customer-search-where'
 import { prisma } from '@/lib/db'
 import { buildWhere } from '../lib/buildWhere'
 import PrintTrigger from './components/PrintTrigger'
@@ -49,7 +51,8 @@ export default async function CustomerListPrintPage({
   searchParams: SearchParams
 }) {
   const params = await searchParams
-  const where = buildWhere(params ?? {})
+  const scope = await serverRecordScope()
+  const where = await applyCustomerSearch(prisma, { ...buildWhere(params ?? {}), ...(!scope.all ? { advisorId: scope.id } : {}) }, params.q)
 
   const customers = await prisma.customer.findMany({
     where,
@@ -66,6 +69,7 @@ export default async function CustomerListPrintPage({
   })
 
   const filtreMetni = [
+    typeof params.q === 'string' && `Arama: ${params.q}`,
     params.adSoyad && `Ad: ${params.adSoyad}`,
     params.tip && `Tip: ${params.tip}`,
     params.durum && `Durum: ${params.durum}`,

@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react'
 import { Alert, Badge, Button, Card, Form, Modal } from 'react-bootstrap'
 import Link from 'next/link'
+import MemberPicker from '@/components/crm/MemberPicker'
+import { useSession } from 'next-auth/react'
 import { MEETING_KINDS, PROPERTY_OUTCOMES, type MeetingInput } from '@/lib/crm-meetings'
 
 type Option = { id: string; title?: string; adSoyad?: string }
@@ -28,6 +30,10 @@ async function jsonFetch(url: string, init?: RequestInit) {
 }
 function SearchOptions({ type, onSelect, selected = [] }: { type: 'customer' | 'property'; onSelect: (option: Option) => void; selected?: string[] }) {
   const [q, setQ] = useState('')
+  const { data: session } = useSession()
+  const [followupDate, setFollowupDate] = useState('')
+  const [followupTitle, setFollowupTitle] = useState('Takip görüşmesi')
+  const [followupUsers, setFollowupUsers] = useState<string[]>([])
   const [items, setItems] = useState<Option[]>([])
   const [error, setError] = useState('')
   useEffect(() => {
@@ -80,6 +86,10 @@ export default function MeetingTimeline({
   propertyId?: string
   propertyTitle?: string
 }) {
+  const { data: session } = useSession()
+  const [followupDate, setFollowupDate] = useState('')
+  const [followupTitle, setFollowupTitle] = useState('Takip görüşmesi')
+  const [followupUsers, setFollowupUsers] = useState<string[]>([])
   const [items, setItems] = useState<Meeting[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -118,6 +128,7 @@ export default function MeetingTimeline({
   }, [customerId, propertyId, revision])
   const start = () => {
     setEditing(null)
+    setFollowupDate(''); setFollowupTitle('Takip görüşmesi'); setFollowupUsers(session?.user?.id ? [session.user.id] : [])
     setCustomer(customerId ? { id: customerId, adSoyad: customerName } : null)
     setProperties(propertyId ? [{ propertyId, title: propertyTitle || 'Bu mülk', outcome: 'UNDECIDED', notes: '' }] : [])
     setNotes('')
@@ -149,6 +160,7 @@ export default function MeetingTimeline({
         body: JSON.stringify({
           customerId: customer.id,
           ...(editing ? { updatedAt: editing.updatedAt } : {}),
+          ...(!editing && followupDate ? { followup: { dueDate: new Date(followupDate).toISOString(), title: followupTitle, assigneeId: followupUsers[0] || session?.user?.id || '' } } : {}),
           kind,
           occurredAt: new Date(date).toISOString(),
           notes,
@@ -256,6 +268,7 @@ export default function MeetingTimeline({
           <Form id="meeting-form" onSubmit={save}>
             <fieldset disabled={saving}>
               {formError && <Alert variant="danger">{formError}</Alert>}
+              {!editing && <div className="border rounded p-3 mb-3"><h6>Sonraki adım</h6><Form.Label htmlFor="meeting-followup">Tekrar arama / takip tarihi (isteğe bağlı)</Form.Label><Form.Control id="meeting-followup" type="datetime-local" value={followupDate} onChange={e => setFollowupDate(e.target.value)} />{followupDate && <><Form.Control className="my-2" aria-label="Takip başlığı" value={followupTitle} onChange={e=>setFollowupTitle(e.target.value)} /><MemberPicker label="Takip sorumlusu" value={followupUsers} onChange={setFollowupUsers} /></>}<small className="text-muted">Tarih seçilirse görüşmeyle birlikte ajandaya ve görev listesine kaydedilir. Personel kendi adına, yönetici ekip adına takip oluşturabilir.</small></div>}
               <Form.Label>Müşteri</Form.Label>
               {customer ? (
                 <div className="d-flex justify-content-between border rounded p-3 mb-3">

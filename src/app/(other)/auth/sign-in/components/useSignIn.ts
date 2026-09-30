@@ -1,8 +1,8 @@
 'use client'
 
 import { signIn } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { loginDestination } from '@/lib/login-destination'
 import { useForm } from 'react-hook-form'
 import * as yup from 'yup'
 import { yupResolver } from '@hookform/resolvers/yup'
@@ -19,7 +19,7 @@ type LoginFormFields = yup.InferType<typeof loginFormSchema>
 
 export default function useSignIn() {
   const [loading, setLoading] = useState(false)
-  const { push } = useRouter()
+  const submitting = useRef(false)
   const { showNotification } = useNotificationContext()
   const queryParams = useQueryParams()
 
@@ -32,6 +32,9 @@ export default function useSignIn() {
   })
 
   const login = handleSubmit(async (values: LoginFormFields) => {
+    if (submitting.current) return
+    submitting.current = true
+    let navigating = false
     setLoading(true)
     try {
       const res = await signIn('credentials', {
@@ -39,14 +42,18 @@ export default function useSignIn() {
         email: values?.email,
         password: values?.password,
       })
-      if (res?.ok) {
-        push(queryParams['redirectTo'] ?? '/dashboards/analytics')
+      if (res?.ok && !res.error) {
+        // A document navigation discards pre-login router/session cache and sends the new cookie.
+        window.location.replace(loginDestination(queryParams['redirectTo']))
+        navigating = true
         showNotification({ message: 'Giriş başarılı. Yönlendiriliyorsunuz...', variant: 'success' })
       } else {
         showNotification({ message: res?.error ?? 'E-posta veya şifre hatalı', variant: 'danger' })
       }
+    } catch {
+      showNotification({ message: 'Giriş tamamlanamadı. Bağlantınızı kontrol edip tekrar deneyin.', variant: 'danger' })
     } finally {
-      setLoading(false)
+      if (!navigating) { submitting.current = false; setLoading(false) }
     }
   })
 
@@ -62,7 +69,7 @@ export default function useSignIn() {
   const signInWithGoogle = () =>
     runWithLoading(() =>
       signIn('google', {
-        callbackUrl: queryParams['redirectTo'] ?? '/dashboards/analytics',
+        callbackUrl: loginDestination(queryParams['redirectTo']),
         redirect: true,
       })
     )
@@ -70,7 +77,7 @@ export default function useSignIn() {
   const signInWithFacebook = () =>
     runWithLoading(() =>
       signIn('facebook', {
-        callbackUrl: queryParams['redirectTo'] ?? '/dashboards/analytics',
+        callbackUrl: loginDestination(queryParams['redirectTo']),
         redirect: true,
       })
     )

@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { serverAccess } from '@/lib/server-record-scope'
+import { permits } from '@/lib/access-control'
 import PageTitle from '@/components/PageTitle'
 import { prisma } from '@/lib/db'
 import { isPrismaTimeoutError } from '@/lib/prisma-timeout'
@@ -23,6 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PropertyDetailPage({ params, searchParams }: Props) {
+  const member = await serverAccess()
   const { id } = await params
   const presentation = (await searchParams).view !== 'internal'
   let property: any = null
@@ -103,6 +106,8 @@ export default async function PropertyDetailPage({ params, searchParams }: Props
           {presentation ? 'Tüm bilgileri göster' : 'Sunum moduna geç'}
         </Link>
       </div>
+      {!presentation && member && permits(member, 'finans.sozlesmeler.goruntule') && <Link className="btn btn-primary mb-3 me-2" href={`/panel/finans/sozlesmeler?propertyId=${encodeURIComponent(id)}`}>Sözleşme Hazırla</Link>}
+      {!presentation && member && permits(member, 'ilan.ekle') && <Link className="btn btn-outline-primary mb-3" href={`/property/add?copyFrom=${encodeURIComponent(id)}`}>Benzer İlan Oluştur</Link>}
       <div className="row">
         <PropertyDetailView
           property={property}

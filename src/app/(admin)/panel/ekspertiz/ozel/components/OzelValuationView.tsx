@@ -1,5 +1,7 @@
 'use client'
 
+import { useSession } from 'next-auth/react'
+
 import { useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Card, Col, Dropdown, Form, Row, Table } from 'react-bootstrap'
 import { toast } from 'react-toastify'
@@ -46,6 +48,8 @@ function statusBadgeBg(status: string): string {
 }
 
 export default function OzelValuationView() {
+  const { data: session } = useSession()
+  const canManageOffice = ['admin', 'superadmin', 'broker'].includes((session?.user?.role || '').toLowerCase())
   const [list, setList] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQ, setSearchQ] = useState('')
@@ -55,7 +59,15 @@ export default function OzelValuationView() {
   const [showCustomerPicker, setShowCustomerPicker] = useState(false)
   const [tab, setTab] = useState<ListTab>('all')
   const [users, setUsers] = useState<{ id: string; firstName: string | null; lastName: string | null; email: string }[]>([])
-  const [editorId, setEditorId] = useState<string | null | 'new'>(null)
+  const [editorId, updateEditorId] = useState<string | null | 'new'>(null)
+  const setEditorId = (id: string | null) => {
+    updateEditorId(id)
+    const url = new URL(window.location.href)
+    if (id && id !== 'new') url.searchParams.set('requestId', id)
+    else url.searchParams.delete('requestId')
+    window.history.replaceState(null, '', url.pathname + url.search)
+  }
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get('requestId'); if (id) setEditorId(id) }, [])
   const [actionId, setActionId] = useState<string | null>(null)
 
   const [sortKey, setSortKey] = useState<'property' | 'customer' | 'unit' | 'request' | null>(null)
@@ -386,7 +398,7 @@ export default function OzelValuationView() {
               <Button
                 variant="outline-info"
                 size="sm"
-                disabled={selectedIdList.length === 0}
+                disabled={!canManageOffice || selectedIdList.length === 0}
                 onClick={() => setShowSummary(true)}
               >
                 Özet
@@ -397,7 +409,7 @@ export default function OzelValuationView() {
               <Button
                 variant="outline-success"
                 size="sm"
-                disabled={loading || bulkRequestIds.length === 0}
+                disabled={!canManageOffice || loading || bulkRequestIds.length === 0}
                 onClick={() => setShowBulkDownload(true)}
               >
                 Toplu PDF İndir

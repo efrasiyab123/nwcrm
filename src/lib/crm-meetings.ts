@@ -11,6 +11,7 @@ export type MeetingInput = {
   kind: keyof typeof MEETING_KINDS
   occurredAt: string
   notes: string
+  followup?: { dueDate: string; title: string; assigneeId: string }
   properties: { propertyId: string; outcome: keyof typeof PROPERTY_OUTCOMES; notes: string }[]
 }
 export function validateMeeting(value: unknown): MeetingInput {
@@ -29,7 +30,14 @@ export function validateMeeting(value: unknown): MeetingInput {
     seen.add(p.propertyId)
     return { propertyId: p.propertyId, outcome: p.outcome as keyof typeof PROPERTY_OUTCOMES, notes: p.notes.trim() }
   })
+  let followup: MeetingInput['followup']
+  if (b.followup != null) {
+    const f = b.followup as Record<string, unknown>
+    if (typeof f.dueDate !== 'string' || !Number.isFinite(Date.parse(f.dueDate)) || Date.parse(f.dueDate) < Date.parse(b.occurredAt as string) || typeof f.title !== 'string' || !f.title.trim() || f.title.length > 200 || typeof f.assigneeId !== 'string') throw new Error('Takip için geçerli tarih, başlık ve sorumlu seçin.')
+    followup = { dueDate: new Date(f.dueDate).toISOString(), title: f.title.trim(), assigneeId: f.assigneeId }
+  }
   return {
+    ...(followup ? { followup } : {}),
     customerId: b.customerId,
     kind: b.kind as MeetingInput['kind'],
     occurredAt: new Date(b.occurredAt).toISOString(),

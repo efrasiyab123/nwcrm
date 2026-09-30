@@ -23,12 +23,13 @@ const LayoutProvider = ({ children }: ChildrenType) => {
   const queryParams = useQueryParams()
 
   const override = !!(queryParams.layout_theme || queryParams.topbar_theme || queryParams.menu_theme || queryParams.menu_size)
+  const initialTheme = queryParams['layout_theme'] ? (queryParams['layout_theme'] as ThemeType) : getPreferredTheme()
 
   const INIT_STATE: LayoutState = {
-    theme: queryParams['layout_theme'] ? (queryParams['layout_theme'] as ThemeType) : getPreferredTheme(),
-    topbarTheme: queryParams['topbar_theme'] ? (queryParams['topbar_theme'] as ThemeType) : 'light',
+    theme: initialTheme,
+    topbarTheme: queryParams['topbar_theme'] ? (queryParams['topbar_theme'] as ThemeType) : initialTheme,
     menu: {
-      theme: queryParams['menu_theme'] ? (queryParams['menu_theme'] as MenuType['theme']) : 'light',
+      theme: queryParams['menu_theme'] ? (queryParams['menu_theme'] as MenuType['theme']) : initialTheme,
       size: queryParams['menu_size'] ? (queryParams['menu_size'] as MenuType['size']) : 'default',
     },
   }
@@ -45,7 +46,7 @@ const LayoutProvider = ({ children }: ChildrenType) => {
 
   // update theme mode
   const changeTheme = (newTheme: ThemeType) => {
-    updateSettings({ theme: newTheme })
+    updateSettings({ theme: newTheme, topbarTheme: newTheme, menu: { ...settings.menu, theme: newTheme } })
   }
 
   // change topbar theme

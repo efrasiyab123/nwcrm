@@ -1,3 +1,5 @@
+import { createTask, inTaskTransaction } from '@/lib/task-store'
+import { currentAccess, allRecords } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { prisma } from '@/lib/db'
@@ -45,7 +47,11 @@ export async function POST(req: NextRequest) {
     if (!actor) return NextResponse.json({ error: 'Aktif kullanıcı gerekli' }, { status: 403 })
     if (!customer || count !== input.properties.length)
       return NextResponse.json({ error: 'Müşteri veya mülklerden biri artık mevcut değil.' }, { status: 400 })
-    const result = await prisma.crmMeeting.create({
+    const member = await currentAccess(req)
+    const assigneeId = input.followup?.assigneeId || actorId
+    if (input.followup && (!member || (!allRecords(member.role) && assigneeId !== actorId) || !await prisma.user.count({ where: { id: assigneeId, isActive: true } }))) return NextResponse.json({ error: 'Takip sorumlusu için yetkiniz yok.' }, { status: 403 })
+    const result = await prisma.$transaction(async tx => {
+    const meeting = await tx.crmMeeting.create({
       data: {
         customerId: input.customerId,
         actorId,
@@ -54,6 +60,9 @@ export async function POST(req: NextRequest) {
         notes: input.notes,
         properties: { create: input.properties },
       },
+    })
+    if (input.followup) await inTaskTransaction(tx, () => createTask({ title: input.followup!.title, taskType: 'Müşteri takibi', dueDate: input.followup!.dueDate, assigneeUserIds: [assigneeId], createdByUserId: actorId, customerId: input.customerId, meetingId: meeting.id, automationKey: `meeting:${meeting.id}`, propertyId: input.properties.find(p => ['INTERESTED','UNDECIDED','OFFER'].includes(p.outcome))?.propertyId }))
+    return meeting
     })
     return NextResponse.json(result, { status: 201 })
   } catch (error) {

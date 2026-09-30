@@ -39,6 +39,7 @@ function formatMoney(n: number) {
 }
 
 type Props = {
+  canManage?: boolean
   periodId: string
   setPeriodId: (id: string) => void
   onOpenDetail: (userId: string, periodId: string) => void
@@ -47,7 +48,7 @@ type Props = {
   onCloseDetail: () => void
 }
 
-export default function HakedisListView({ periodId, setPeriodId, onOpenDetail, detailUserId, detailPeriodId, onCloseDetail }: Props) {
+export default function HakedisListView({ canManage = false, periodId, setPeriodId, onOpenDetail, detailUserId, detailPeriodId, onCloseDetail }: Props) {
   const [periods, setPeriods] = useState<{ id: string; year: number; month: number }[]>([])
   const [list, setList] = useState<Row[]>([])
   const [loading, setLoading] = useState(false)
@@ -165,7 +166,7 @@ export default function HakedisListView({ periodId, setPeriodId, onOpenDetail, d
         <Modal.Header closeButton><Modal.Title>Hakediş detayı</Modal.Title></Modal.Header>
         <Modal.Body>
           {detailUserId && detailPeriodId && (
-            <HakedisDetayView userId={detailUserId} periodId={detailPeriodId} onClose={onCloseDetail} onRefresh={() => { onCloseDetail(); refetch() }} />
+            <HakedisDetayView canManage={canManage} userId={detailUserId} periodId={detailPeriodId} onClose={onCloseDetail} onRefresh={() => { onCloseDetail(); refetch() }} />
           )}
         </Modal.Body>
       </Modal>

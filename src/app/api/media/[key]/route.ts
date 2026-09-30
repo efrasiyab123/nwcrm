@@ -10,6 +10,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
     const mediaKey = decodeURIComponent(key)
 
     const actor = await currentAccess(req)
+    const attachment = await prisma.assistantAttachment.findUnique({ where: { mediaKey }, select: { propertyId: true, conversation: { select: { userId: true } } } })
+    if (attachment && !attachment.propertyId && actor?.id !== attachment.conversation.userId) return NextResponse.json({ error: 'Dosya erişimi yok' }, { status: 403 })
     if (!actor) {
       const token = req.nextUrl.searchParams.get('selection') || ''
       const shared = /^[A-Za-z0-9_-]{43}$/.test(token)

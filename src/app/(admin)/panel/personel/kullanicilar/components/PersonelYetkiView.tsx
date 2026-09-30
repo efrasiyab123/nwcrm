@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Form, Modal, Table } from 'react-bootstrap'
+import { OFFICE_DEFAULTS, roleLabel } from '@/lib/office-roles'
 import { toast } from 'react-toastify'
 
 type UserItem = {
@@ -87,7 +88,7 @@ const permissionGroups: Record<string, string[]> = {
     'vergi.belediye-fatura.goruntule',
     'vergi.belediye-fatura.duzenle',
   ],
-  Ekspertiz: ['ekspertiz.banka.goruntule', 'ekspertiz.ozel.goruntule', 'ekspertiz.rapor.duzenle'],
+  Ekspertiz: ['ekspertiz.banka.goruntule', 'ekspertiz.ozel.goruntule', 'ekspertiz.ozel.ekle', 'ekspertiz.ozel.duzenle', 'ekspertiz.ozel.sil'],
   'Tapu Takip': [
     'tapu.alis-satis.goruntule',
     'tapu.alis-satis.duzenle',
@@ -119,6 +120,7 @@ const permissionGroups: Record<string, string[]> = {
 const basePermissions = Object.values(permissionGroups).flat()
 
 const defaultRoleTemplates: Record<string, string[]> = {
+  ...OFFICE_DEFAULTS,
   Admin: [...basePermissions],
   User: ['ilan.goruntule', 'crm.musteri.goruntule'],
   Satici: ['ilan.goruntule', 'ilan.ekle', 'crm.musteri.goruntule'],
@@ -343,7 +345,7 @@ export default function PersonelYetkiView() {
   const effectivePermissions = (user: UserItem) => {
     const rolePerms = roleTemplates[user.role] || []
     const userPerms = perUserPermissions[user.id] || []
-    return Array.from(new Set([...rolePerms, ...userPerms]))
+    return perUserPermissions[user.id] ?? rolePerms
   }
 
   const grantAllVisibleToUser = (userId: string) => {
@@ -383,7 +385,7 @@ export default function PersonelYetkiView() {
             {roleNames.map((role) => (
               <div key={role} className="border rounded p-3 bg-light-subtle">
                 <div className="d-flex justify-content-between align-items-center mb-2">
-                  <div className="fw-semibold">{role}</div>
+                  <div className="fw-semibold">{roleLabel(role)}</div>
                   <Badge bg="primary-subtle" text="dark">
                     {(roleTemplates[role] || []).length} yetki
                   </Badge>
@@ -441,7 +443,7 @@ export default function PersonelYetkiView() {
                     <Form.Select value={u.role} onChange={(e) => handleRoleChange(u, e.target.value)}>
                       {roleNames.map((role) => (
                         <option key={role} value={role}>
-                          {role}
+                          {roleLabel(role)}
                         </option>
                       ))}
                     </Form.Select>
@@ -500,7 +502,7 @@ export default function PersonelYetkiView() {
                     <Form.Select value={u.role} onChange={(e) => handleRoleChange(u, e.target.value)}>
                       {roleNames.map((role) => (
                         <option key={role} value={role}>
-                          {role}
+                          {roleLabel(role)}
                         </option>
                       ))}
                     </Form.Select>

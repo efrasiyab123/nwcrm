@@ -14,7 +14,7 @@ import { TURKEY_CITIES, CITY_DISTRICTS } from '../data/cities'
 import TaleplerSection from './TaleplerSection'
 import CustomerTimeline from './CustomerTimeline'
 import { useCustomerAddPreview } from '../context/CustomerAddPreviewContext'
-import type { TalepItem } from '../types/talep'
+import { normalizeTalep, type TalepItem } from '../types/talep'
 import type { TimelineEntry } from '../types/talep'
 
 export type CustomerInitialData = {
@@ -122,9 +122,11 @@ const AddCustomer = ({
   editId = null,
   initialData = null,
   loadError = false,
+  returnUrl = '/customers/list-view',
 }: {
   editId?: string | null
   initialData?: CustomerInitialData | null
+  returnUrl?: string
   loadError?: boolean
 }) => {
   const router = useRouter()
@@ -141,7 +143,7 @@ const AddCustomer = ({
     }
   }, [editId, initialData, loadError, router])
   const [talepler, setTalepler] = useState<TalepItem[]>(() =>
-    Array.isArray(initialData?.talepler) ? (initialData!.talepler as TalepItem[]) : []
+    Array.isArray(initialData?.talepler) ? initialData.talepler.filter((t): t is Record<string, unknown> => !!t && typeof t === 'object' && !Array.isArray(t)).map((t, i) => normalizeTalep(t, `existing-${i}`)) : []
   )
   const [timelineEntries, setTimelineEntries] = useState<TimelineEntry[]>(() =>
     Array.isArray(initialData?.timeline) ? (initialData!.timeline as TimelineEntry[]) : []
@@ -233,7 +235,7 @@ const AddCustomer = ({
         return
       }
       toast.success(isEdit ? 'Müşteri güncellendi.' : 'Müşteri kaydedildi.')
-      router.push('/customers/list-view')
+      router.push(returnUrl)
       router.refresh()
     } catch {
       toast.error('Kaydetme sırasında hata oluştu.')
@@ -494,7 +496,7 @@ const AddCustomer = ({
             </Button>
           </Col>
           <Col lg={2}>
-            <a href="/customers/list-view" className="btn btn-outline-secondary w-100">İptal</a>
+            <a href={returnUrl} className="btn btn-outline-secondary w-100">İptal</a>
           </Col>
         </Row>
       </div>

@@ -48,6 +48,11 @@ export function scoreTalepWithProperty(talep: TalepLike, property: PropertyLike)
     reason: typeMatch ? 'İşlem tipi uyumlu' : 'İşlem tipi farklı',
   })
 
+  if (!typeMatch) return { score: 0, parts }
+  if ((talep.butceMin || talep.butceMax) && (talep.paraBirimi || 'TRY') !== property.currency) {
+    parts.push({ key: 'currency', label: 'Para birimi', score: 0, matched: false, reason: 'Bütçe ve ilan farklı para biriminde; doğrudan karşılaştırılamaz.' })
+    return { score: 0, parts }
+  }
   const kategoriMatch = eqIgnoreCase(talep.kategori, property.propertyType)
   parts.push({
     key: 'kategori',

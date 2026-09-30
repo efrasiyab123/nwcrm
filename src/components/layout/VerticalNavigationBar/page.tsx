@@ -18,7 +18,7 @@ const page = async () => {
   const menuItems = filter(getMenuItems())
   return (
     <div className="main-nav" id="leftside-menu-container">
-      <LogoBox />
+      <div className="crm-brand"><LogoBox /><div className="crm-brand-copy" aria-hidden="true"><strong>New World</strong><span>Ofis çalışma alanı</span></div></div>
       <HoverMenuToggle />
       <SimplebarReactClient className="scrollbar" data-simplebar>
         <AppMenu menuItems={menuItems} />

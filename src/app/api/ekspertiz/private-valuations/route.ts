@@ -1,3 +1,4 @@
+import { currentAccess, isAdmin } from '@/lib/access-control'
 import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
@@ -18,7 +19,9 @@ export async function GET(req: NextRequest) {
     const archiveOnly = searchParams.get('archiveOnly') === 'true'
     const includeArchived = searchParams.get('includeArchived') === 'true'
 
-    const where: Record<string, unknown> = {}
+    const actor = await currentAccess(req)
+    if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
+    const where: Record<string, unknown> = isAdmin(actor.role) ? {} : { assignedUserId: actor.id }
     if (archiveOnly) where.status = 'ARCHIVED'
     else if (!includeArchived) where.status = { not: 'ARCHIVED' }
     if (propertyId) where.propertyId = propertyId
@@ -156,6 +159,8 @@ export async function POST(req: NextRequest) {
 
     const st = status && isSpkValuationStatus(String(status)) ? status : 'DRAFT'
 
+    const actor = await currentAccess(req)
+    if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const req_ = await prisma.privateValuationRequest.create({
       data: {
         propertyId: propertyId ? String(propertyId) : null,
@@ -170,7 +175,7 @@ export async function POST(req: NextRequest) {
         priority: priority === 'acil' ? 'acil' : 'normal',
         deadline: deadline ? new Date(String(deadline)) : null,
         notes: notes ? String(notes) : null,
-        assignedUserId: assignedUserId ? String(assignedUserId) : null,
+        assignedUserId: isAdmin(actor.role) ? (assignedUserId ? String(assignedUserId) : null) : actor.id,
         status: String(st),
         paymentStatus: paymentStatus ? String(paymentStatus) : 'PAYMENT_PENDING',
         checklistTapu: !!checklistTapu,

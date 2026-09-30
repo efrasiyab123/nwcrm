@@ -1,9 +1,13 @@
+import { earningBalance } from '@/lib/earning-balance'
+import { currentAccess, isAdmin } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 
 /** Hakediş listesi: personel + dönem bazında aggregate (maaş, prim, masraf, kesinti, ödenen, kalan, durum) */
 export async function GET(req: NextRequest) {
   try {
+    const actor = await currentAccess(req)
+    if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const { searchParams } = new URL(req.url)
     const periodId = searchParams.get('periodId')
     const statusFilter = searchParams.get('status')
@@ -17,8 +21,8 @@ export async function GET(req: NextRequest) {
 
     const year = period.year
     const month = period.month
-    const startDate = new Date(year, month - 1, 1)
-    const endDate = new Date(year, month, 0, 23, 59, 59)
+    const startDate = new Date(Date.UTC(year, month - 1, 1) - 3 * 3600000)
+    const endDate = new Date(Date.UTC(year, month, 1) - 3 * 3600000 - 1)
 
     const payrolls = await prisma.payrollSummary.findMany({
       where: { periodId },
@@ -87,18 +91,20 @@ export async function GET(req: NextRequest) {
 
     const rows: Row[] = []
     for (const uid of userIds) {
+      if (!isAdmin(actor.role) && uid !== actor.id) continue
+      const balance = await earningBalance(prisma, uid, periodId)
       const payroll = payrolls.find((p) => p.userId === uid)
       const prim = commissionByUser.find((c) => c.userId === uid)?._sum?.amount ?? 0
       const masraf = expenseSum[uid] ?? 0
-      const maasNet = payroll ? Number(payroll.payableNet) : 0
+      const maasNet = 0 // PayrollSummary contains the same commission items, not a separate salary.
       const primNet = Number(prim)
       const digerHakedis = 0
       const toplamHakedis = maasNet + primNet + masraf + digerHakedis
       const avansMahsubu = payroll?.deductions.filter((d) => d.type === 'AVANS').reduce((s, d) => s + Number(d.amount), 0) ?? 0
       const digerKesinti = payroll?.deductions.filter((d) => d.type !== 'AVANS').reduce((s, d) => s + Number(d.amount), 0) ?? 0
       const toplamKesinti = (payroll ? Number(payroll.totalDeductions) : 0)
-      const odenecekNet = toplamHakedis - toplamKesinti
-      const odenen = paidByUser[uid] ?? 0
+      const odenecekNet = balance.net
+      const odenen = balance.paid
       const kalan = Math.max(0, odenecekNet - odenen)
       const approval = approvalMap[uid]
       let status = approval?.status ?? 'DRAFT'
@@ -110,7 +116,7 @@ export async function GET(req: NextRequest) {
       const userName = u ? [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email : uid
       if (search && !userName.toLowerCase().includes(search.toLowerCase())) continue
       if (statusFilter && status !== statusFilter) continue
-      if (paymentPending && (status !== 'APPROVED' || kalan <= 0)) continue
+      if (paymentPending && (!['APPROVED', 'PARTIALLY_PAID'].includes(status) || kalan <= 0)) continue
 
       rows.push({
         userId: uid,

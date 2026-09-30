@@ -1,597 +1,68 @@
-import { MenuItemType } from '@/types/menu'
+import type { MenuItemType } from '@/types/menu'
 
+// The office's active modules. Hidden modules keep their pages and stored data.
+// Profile and the CRM assistant remain available from the top bar.
 export const MENU_ITEMS: MenuItemType[] = [
-  { key: 'crm-sales-workspace', label: 'Satış merkezi', icon: 'ri:briefcase-line', url: '/panel/crm/satis-merkezi' },
-  // =========================================================
-  // ÜST KISAYOLLAR
-  // =========================================================
+  { key: 'daily-work-title', label: 'GÜNLÜK İŞLER', isTitle: true },
+  { key: 'dashboard', label: 'Ana Sayfa', icon: 'ri:dashboard-line', url: '/dashboards/analytics' },
+  { key: 'agenda', label: 'Ajanda / Takvim', icon: 'ri:calendar-check-line', url: '/pages/calendar' },
+  { key: 'tasks', label: 'Görevler / İş Takibi', icon: 'ri:task-line', url: '/panel/gorevler' },
+  { key: 'office-chat', label: 'Ofis İçi Chat', icon: 'ri:chat-3-line', url: '/messages' },
+  { key: 'office-modules-title', label: 'İŞLEMLER', isTitle: true },
   {
-    key: 'shortcuts-title',
-    label: 'KISAYOLLAR',
-    isTitle: true,
-  },
-  {
-    key: 'shortcut-profile',
-    label: 'Profil',
-    icon: 'ri:user-line',
-    url: '/profile',
-  },
-  {
-    key: 'shortcut-messages',
-    label: 'Mesajlar',
-    icon: 'ri:message-3-line',
-    url: '/messages', // mesajlar.php
-  },
-  {
-    key: 'shortcut-settings',
-    label: 'Ayarlar',
-    icon: 'ri:settings-3-line',
-    url: '/panel/ayarlar', // site_tasarim.php
-  },
-  {
-    key: 'shortcut-logout',
-    label: 'Çıkış',
-    icon: 'ri:logout-box-r-line',
-    url: '/panel/cikis', // logout.php
-  },
-
-  // =========================================================
-  // GENEL YÖNETİM
-  // =========================================================
-  {
-    key: 'general-admin-title',
-    label: 'GENEL YÖNETİM',
-    isTitle: true,
-  },
-  {
-    key: 'general-admin',
-    label: 'Yönetim',
-    icon: 'ri:dashboard-2-line',
+    key: 'listing-ops', label: 'İlanlar', icon: 'ri:home-4-line',
     children: [
-      {
-        key: 'dashboard',
-        label: 'Dashboard',
-        url: '/dashboards/analytics', // admin.php
-        parentKey: 'general-admin',
-      },
-      {
-        key: 'agenda',
-        label: 'Ajanda & Takvim',
-        url: '/pages/calendar', // ajanda.php
-        parentKey: 'general-admin',
-      },
-      {
-        key: 'tasks',
-        label: 'Görevler / İş Takibi',
-        url: '/panel/gorevler', // gorevler.php
-        parentKey: 'general-admin',
-      },
-      {
-        key: 'office-chat',
-        label: 'Ofis İçi Chat',
-        url: '/messages', // chat.php
-        parentKey: 'general-admin',
-      },
-      {
-        key: 'boss-call',
-        label: 'Patron Çağrısı',
-        url: '/panel/hizli-mesajlar', // hizli_mesajlar.php
-        parentKey: 'general-admin',
-      },
-      {
-        key: 'whatsapp-module',
-        label: 'WhatsApp Modülü',
-        url: '/panel/whatsapp',
-        parentKey: 'general-admin',
-      },
+      { key: 'listing-add', label: 'Yeni İlan Ekle', url: '/property/add', parentKey: 'listing-ops' },
+      { key: 'listing-list', label: 'Tüm İlanlar', url: '/property/list', parentKey: 'listing-ops' },
+      { key: 'listing-grid', label: 'Fotoğraflı İlanlar', url: '/property/grid', parentKey: 'listing-ops' },
+      { key: 'listing-applications', label: 'İlan Başvuruları', url: '/property/applications', parentKey: 'listing-ops' },
     ],
   },
-
-  // =========================================================
-  // GAYRİMENKUL & HİZMETLER
-  // =========================================================
+  { key: 'contracts', label: 'Sözleşmeler ve Belgeler', icon: 'ri:file-text-line', url: '/panel/finans/sozlesmeler' },
   {
-    key: 'realestate-title',
-    label: 'GAYRİMENKUL & HİZMETLER',
-    isTitle: true,
-  },
-
-  // İlan İşlemleri
-  {
-    key: 'listing-ops',
-    label: 'İlan İşlemleri',
-    icon: 'ri:community-line',
+    key: 'crm-customers', label: 'Müşteriler ve Talepler', icon: 'ri:contacts-line',
     children: [
-      {
-        key: 'listing-new',
-        label: 'Yeni İlan Ekle',
-        url: '/property/add', // yeni_ilan.php
-        parentKey: 'listing-ops',
-      },
-      {
-        key: 'listing-archive',
-        label: 'Tüm İlanlar',
-        url: '/property/grid', // arsiv.php
-        parentKey: 'listing-ops',
-      },
-      {
-        key: 'listing-all',
-        label: 'Tüm İlanlar Liste',
-        url: '/property/list', // liste.php
-        parentKey: 'listing-ops',
-      },
-      {
-        key: 'listing-applications',
-        label: 'Talepler / Başvurular',
-        url: '/property/applications', // basvurular.php
-        parentKey: 'listing-ops',
-      },
-      
+      { key: 'customer-list', label: 'Müşteriler', url: '/customers/list-view', parentKey: 'crm-customers' },
+      { key: 'customer-add', label: 'Yeni Müşteri Ekle', url: '/customers/add', parentKey: 'crm-customers' },
+      { key: 'smart-match', label: 'Akıllı Eşleşme', url: '/panel/crm/akilli-eslesme', parentKey: 'crm-customers' },
+      { key: 'customer-properties', label: 'Müşterinin Sunduğu Mülkler', url: '/panel/crm/sunulan-mulkler', parentKey: 'crm-customers' },
     ],
   },
-
-  // CRM & Müşteri
   {
-    key: 'crm-customer',
-    label: 'CRM & Müşteri',
-    icon: 'ri:contacts-book-3-line',
+    key: 'crm-owners', label: 'Malikler ve Mülkleri', icon: 'ri:key-2-line',
     children: [
-      {
-        key: 'customers-buyers',
-        label: 'Müşteriler (Alıcı)',
-        url: '/customers/list-view', // musteriler.php
-        parentKey: 'crm-customer',
-      },
-      {
-        key: 'owners-sellers',
-        label: 'Malikler (Satıcı)',
-        url: '/owners/list-view',
-        parentKey: 'crm-customer',
-      },
-      {
-        key: 'smart-match',
-        label: 'Akıllı Eşleşme',
-        url: '/panel/crm/akilli-eslesme', // akilli_eslesme.php
-        parentKey: 'crm-customer',
-      },
-      {
-        key: 'customer-property-offers',
-        label: 'Müşterinin sunduğu mülkler',
-        url: '/panel/crm/sunulan-mulkler',
-        parentKey: 'crm-customer',
-      },
-      {
-        key: 'after-sales',
-        label: 'Satış Sonrası Destek',
-        url: '/panel/crm/satis-destek', // satis_destek.php
-        parentKey: 'crm-customer',
-      },
-      {
-        key: 'membership-approval',
-        label: 'Üyelik & Yetki Onay',
-        url: '/panel/crm/uyelik-onay', // uyelik_onay.php
-        parentKey: 'crm-customer',
-      },
-      {
-        key: 'customer-panel-settings',
-        label: 'Müşteri Panel Ayarları',
-        url: '/panel/crm/musteri-panel-ayar', // musteri_panel_ayar.php
-        parentKey: 'crm-customer',
-      },
-      {
-        key: 'crm-job-applications',
-        label: 'İş Başvuruları',
-        url: '/panel/personel/is-basvurulari',
-        parentKey: 'crm-customer',
-      },
+      { key: 'owner-list', label: 'Malikler', url: '/owners/list-view', parentKey: 'crm-owners' },
+      { key: 'owner-add', label: 'Yeni Malik Ekle', url: '/owners/add', parentKey: 'crm-owners' },
     ],
   },
-
-  // Saha & Operasyon
   {
-    key: 'field-ops',
-    label: 'Saha & Operasyon',
-    icon: 'ri:road-map-line',
+    key: 'sales-tracking', label: 'Satış ve İşlem Takibi', icon: 'ri:briefcase-line',
     children: [
-      {
-        key: 'field-checklist',
-        label: 'Saha Kontrol Listesi',
-        url: '/panel/saha/kontrol', // saha_kontrol.php
-        parentKey: 'field-ops',
-      },
-      {
-        key: 'staff-location',
-        label: 'Personel Konum',
-        url: '/panel/saha/personel-konum', // personel_konum.php
-        parentKey: 'field-ops',
-      },
-      {
-        key: 'vehicle-list',
-        label: 'Araç Listesi',
-        url: '/panel/saha/arac-listesi', // arac_listesi.php
-        parentKey: 'field-ops',
-      },
-      {
-        key: 'vehicle-ops',
-        label: 'Araç Al / Teslim Et',
-        url: '/panel/saha/arac-islem', // arac_islem.php
-        parentKey: 'field-ops',
-      },
-      {
-        key: 'expense-entry',
-        label: 'Personel Masraf Girişi',
-        url: '/panel/saha/masraf-giris', // masraf_giris.php
-        parentKey: 'field-ops',
-      },
+      { key: 'crm-sales-workspace', label: 'Satış Merkezi', url: '/panel/crm/satis-merkezi', parentKey: 'sales-tracking' },
+      { key: 'deed-sales', label: 'Tapu Alış / Satış Takibi', url: '/panel/tapu/alis-satis', parentKey: 'sales-tracking' },
     ],
   },
-
-  // Proje & İnşaat
   {
-    key: 'project-construction',
-    label: 'Proje & İnşaat',
-    icon: 'ri:building-4-line',
+    key: 'valuations', label: 'Ekspertiz', icon: 'ri:survey-line',
     children: [
-      {
-        key: 'projects-active',
-        label: 'Devam Eden Projeler',
-        url: '/panel/proje/devam-eden', // projeler.php
-        parentKey: 'project-construction',
-      },
-      {
-        key: 'project-progress',
-        label: 'İlerleme & Şantiye',
-        url: '/panel/proje/ilerleme', // proje_ilerleme.php
-        parentKey: 'project-construction',
-      },
-      {
-        key: 'project-permits',
-        label: 'Ruhsat & İskan Takibi',
-        url: '/panel/proje/ruhsat', // proje_ruhsat.php
-        parentKey: 'project-construction',
-      },
-      {
-        key: 'project-registration',
-        label: 'Kat İrtifakı & Tescil',
-        url: '/panel/proje/tescil', // proje_tescil.php
-        parentKey: 'project-construction',
-      },
+      { key: 'private-valuation', label: 'Özel Ekspertiz ve Raporlar', url: '/panel/ekspertiz/ozel', parentKey: 'valuations' },
+      { key: 'bank-valuation', label: 'Banka Değerleme', url: '/panel/ekspertiz/banka', parentKey: 'valuations' },
     ],
   },
-
-  // Finans & Muhasebe
+  { key: 'field-checklist', label: 'Saha Kontrolü', icon: 'ri:checkbox-multiple-line', url: '/panel/saha/kontrol' },
   {
-    key: 'finance-accounting',
-    label: 'Finans & Muhasebe',
-    icon: 'ri:money-dollar-circle-line',
+    key: 'staff-earnings', label: 'Kazançlar ve Primler', icon: 'ri:wallet-3-line',
     children: [
-      {
-        key: 'cashbox',
-        label: 'Gelir / Gider (Kasa)',
-        url: '/panel/finans/kasa', // kasa.php
-        parentKey: 'finance-accounting',
-      },
-      {
-        key: 'closing-commission',
-        label: 'Closing & Prim',
-        url: '/panel/finans/satis-kapama', // satis_kapama.php
-        parentKey: 'finance-accounting',
-      },
-      {
-        key: 'payroll',
-        label: 'Bordro',
-        url: '/panel/finans/bordro',
-        parentKey: 'finance-accounting',
-      },
-      {
-        key: 'invoices-receipts',
-        label: 'Fatura & Makbuz',
-        url: '/panel/finans/faturalar', // faturalar.php
-        parentKey: 'finance-accounting',
-      },
-      {
-        key: 'cari-hesaplar',
-        label: 'Cari Hesaplar',
-        url: '/panel/finans/cari-hesaplar',
-        parentKey: 'finance-accounting',
-      },
-      {
-        key: 'staff-progress-pay',
-        label: 'Personel Hakedişleri',
-        url: '/panel/finans/hakedis', // hakedisler.php
-        parentKey: 'finance-accounting',
-      },
-      {
-        key: 'reports-center',
-        label: 'Raporlar',
-        url: '/panel/finans/raporlar',
-        parentKey: 'finance-accounting',
-      },
-      {
-        key: 'contracts',
-        label: 'Sözleşmeler',
-        url: '/panel/finans/sozlesmeler', // sozlesmeler.php
-        parentKey: 'finance-accounting',
-      },
+      { key: 'closing-commission', label: 'Prim Hesaplama', url: '/panel/finans/satis-kapama', parentKey: 'staff-earnings' },
+      { key: 'staff-entitlements', label: 'Personel Kazançları', url: '/panel/finans/hakedis', parentKey: 'staff-earnings' },
     ],
   },
-
-  // Belediye & Vergi
   {
-    key: 'municipality-tax',
-    label: 'Belediye & Vergi',
-    icon: 'ri:bank-line',
+    key: 'administration', label: 'Yönetim ve Ayarlar', icon: 'ri:settings-3-line',
     children: [
-      {
-        key: 'declaration-status',
-        label: 'Beyan Durumu',
-        url: '/panel/vergi/beyan', // belediye_beyan.php
-        parentKey: 'municipality-tax',
-      },
-      {
-        key: 'rent-income-declaration',
-        label: 'Kira Geliri Beyanı',
-        url: '/panel/vergi/kira-beyan', // kira_beyan.php
-        parentKey: 'municipality-tax',
-      },
-      {
-        key: 'value-increase',
-        label: 'Değer Artış Kazancı',
-        url: '/panel/vergi/deger-artis', // deger_artis.php
-        parentKey: 'municipality-tax',
-      },
-      {
-        key: 'municipal-invoice',
-        label: 'Fatura İşlemleri',
-        url: '/panel/vergi/belediye-fatura', // belediye_fatura.php
-        parentKey: 'municipality-tax',
-      },
+      { key: 'staff-permissions', label: 'Personel ve Yetkiler', url: '/panel/personel/kullanicilar', parentKey: 'administration' },
+      { key: 'site-settings', label: 'Site Ayarları', url: '/panel/ayarlar', parentKey: 'administration' },
+      { key: 'activity-log', label: 'İşlem Geçmişi', url: '/panel/personel/logs', parentKey: 'administration' },
     ],
   },
-
-  // Ekspertiz
-  {
-    key: 'appraisal',
-    label: 'Ekspertiz',
-    icon: 'ri:search-eye-line',
-    children: [
-      {
-        key: 'appraisal-bank',
-        label: 'Banka Değerleme',
-        url: '/panel/ekspertiz/banka', // ekspertiz_banka.php
-        parentKey: 'appraisal',
-      },
-      {
-        key: 'appraisal-private',
-        label: 'Özel Değerleme',
-        url: '/panel/ekspertiz/ozel', // ekspertiz_ozel.php
-        parentKey: 'appraisal',
-      },
-    ],
-  },
-
-  // Tapu Takip
-  {
-    key: 'deed-tracking',
-    label: 'Tapu Takip',
-    icon: 'ri:file-text-line',
-    children: [
-      {
-        key: 'deed-buy-sell',
-        label: 'Alış / Satış Takibi',
-        url: '/panel/tapu/alis-satis', // tapu_alis_satis.php
-        parentKey: 'deed-tracking',
-      },
-      {
-        key: 'deed-attribute-change',
-        label: 'Nitelik Değişikliği',
-        url: '/panel/tapu/nitelik', // tapu_nitelik.php
-        parentKey: 'deed-tracking',
-      },
-      {
-        key: 'inheritance-transfer',
-        label: 'İntikal İşlemleri',
-        url: '/panel/tapu/miras-intikal', // miras_intikal.php
-        parentKey: 'deed-tracking',
-      },
-      {
-        key: 'cadastre',
-        label: 'Kadastro İşlemleri',
-        url: '/panel/tapu/kadastro', // tapu_kadastro.php
-        parentKey: 'deed-tracking',
-      },
-    ],
-  },
-
-  // Kiralamalar
-  {
-    key: 'rentals',
-    label: 'Kiralamalar',
-    icon: 'ri:home-4-line',
-    children: [
-      {
-        key: 'active-contracts',
-        label: 'Kontratlar & Sözleşmeler',
-        url: '/panel/kira/kontratlar', // kira_kontratlar.php
-        parentKey: 'rentals',
-      },
-      
-      {
-        key: 'rental-tracking',
-        label: 'Kiralama Takip',
-        url: '/panel/kira/takip', // kira_takip.php
-        parentKey: 'rentals',
-      },
-     
-      {
-        key: 'notary',
-        label: 'Noter İşlemleri',
-        url: '/panel/kira/noter', // noter_islemleri.php
-        parentKey: 'rentals',
-      },
-      {
-        key: 'rental-lawsuits',
-        label: 'Kira Dava İşlemleri',
-        url: '/panel/kira/davalar', // kira_davalar.php
-        parentKey: 'rentals',
-      },
-    ],
-  },
-
-  // Uyap & Hukuk
-  {
-    key: 'uyap-law',
-    label: 'Uyap & Hukuk',
-    icon: 'ri:scales-3-line',
-    children: [
-      {
-        key: 'enforcement',
-        label: 'İcra İşlemleri',
-        url: '/panel/uyap/icra', // uyap_icra.php
-        parentKey: 'uyap-law',
-      },
-      {
-        key: 'lawsuits',
-        label: 'Hukuk İşlemleri',
-        url: '/panel/uyap/dava', // hukuk_dava.php
-        parentKey: 'uyap-law',
-      },
-      {
-        key: 'admin-judiciary',
-        label: 'İdari Yargı',
-        url: '/panel/uyap/idari', // uyap_idari.php
-        parentKey: 'uyap-law',
-      },
-      {
-        key: 'uyap-sales',
-        label: 'Uyap Satış İşlemleri',
-        url: '/panel/uyap/satis', // uyap_satis.php
-        parentKey: 'uyap-law',
-      },
-    ],
-  },
-
-  // Ruhsat İşlemleri
-  {
-    key: 'permits',
-    label: 'Ruhsat İşlemleri',
-    icon: 'ri:clipboard-line',
-    children: [
-      {
-        key: 'contractor',
-        label: 'Müteahhit İşlemleri',
-        url: '/panel/ruhsat/proje', // ruhsat_proje.php
-        parentKey: 'permits',
-      },
-      {
-        key: 'building-permit',
-        label: 'Yapı Ruhsatı',
-        url: '/panel/ruhsat/yapi', // ruhsat_yapi.php
-        parentKey: 'permits',
-      },
-      {
-        key: 'occupancy',
-        label: 'İskan (Yapı Kul.)',
-        url: '/panel/ruhsat/iskan', // ruhsat_iskan.php
-        parentKey: 'permits',
-      },
-      {
-        key: 'energy-certificate',
-        label: 'Enerji Kimlik',
-        url: '/panel/ruhsat/enerji-kimlik', // enerji_kimlik.php
-        parentKey: 'permits',
-      },
-      {
-        key: 'floor-easement',
-        label: 'Kat İrtifak & Tescil',
-        url: '/panel/ruhsat/kat-irtifak', // kat_irtifak.php
-        parentKey: 'permits',
-      },
-    ],
-  },
-
-  // Blog Yönetimi
-  {
-    key: 'blog-management',
-    label: 'Blog Yönetimi',
-    icon: 'ri:news-line',
-    children: [
-      {
-        key: 'blog-new',
-        label: 'Yeni Blog Ekle',
-        url: '/post/create', // blog_ekle.php
-        parentKey: 'blog-management',
-      },
-      {
-        key: 'blog-list',
-        label: 'Blog Listele',
-        url: '/post', // blog_liste.php
-        parentKey: 'blog-management',
-      },
-      {
-        key: 'blog-approval',
-        label: 'Onay Bekleyen Yazılar',
-        url: '/post', // blog_onay.php
-        parentKey: 'blog-management',
-      },
-      {
-        key: 'blog-settings',
-        label: 'Blog Sayfa Ayarları',
-        url: '/post', // blog_ayar.php
-        parentKey: 'blog-management',
-      },
-    ],
-  },
-
-  // Müşteri & Personel
-  {
-    key: 'staff-customer',
-    label: 'Müşteri & Personel',
-    icon: 'ri:group-line',
-    children: [
-      {
-        key: 'suppliers',
-        label: 'Tedarikçi / Usta Havuzu',
-        url: '/panel/personel/tedarikciler', // tedarikciler.php
-        parentKey: 'staff-customer',
-      },
-      {
-        key: 'logs',
-        label: 'İşlem Geçmişi (Log)',
-        url: '/panel/personel/logs', // logs.php
-        parentKey: 'staff-customer',
-      },
-      {
-        key: 'user-permissions',
-        label: 'Personel Yetki',
-        url: '/panel/personel/kullanicilar', // kullanicilar.php
-        parentKey: 'staff-customer',
-      },
-      {
-        key: 'staff-job-applications',
-        label: 'İş Başvuruları',
-        url: '/panel/personel/is-basvurulari',
-        parentKey: 'staff-customer',
-      },
-      {
-        key: 'site-settings-2',
-        label: 'Site Ayarı',
-        url: '/panel/ayarlar', // site_tasarim.php
-        parentKey: 'staff-customer',
-      },
-      {
-        key: 'profile-settings-2',
-        label: 'Profil Ayarı',
-        url: '/panel/profil', // profil.php
-        parentKey: 'staff-customer',
-      },
-      {
-        key: 'go-to-site',
-        label: 'Siteye Git',
-        url: '/', // index.php
-        parentKey: 'staff-customer',
-      },
-    ],
-  },
-
 ]

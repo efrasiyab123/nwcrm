@@ -1,7 +1,8 @@
+import { OFFICE_DEFAULTS } from './office-roles'
 import { NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { prisma } from './db'
-export const isAdmin = (role: string) => ['admin', 'superadmin'].includes(role.toLowerCase())
+export const isAdmin = (role: string) => ['admin', 'superadmin', 'broker'].includes(role.toLowerCase())
 export const allRecords = (role: string) => isAdmin(role) || ['Manager', 'Muhasebe'].includes(role)
 export const defaults: Record<string, string[]> = {
   User: ['crm.*', 'ilan.*', 'yonetim.*'],
@@ -9,6 +10,7 @@ export const defaults: Record<string, string[]> = {
   Danisman: ['crm.*', 'ilan.*', 'yonetim.*'],
   Muhasebe: ['finans.*', 'yonetim.*', 'crm.musteri.goruntule', 'ilan.goruntule'],
   Manager: ['crm.*', 'ilan.*', 'yonetim.*', 'saha.*'],
+  ...OFFICE_DEFAULTS,
 }
 export async function currentAccess(req: NextRequest) {
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
@@ -29,6 +31,8 @@ export function permits(member: { role: string; permissions: string[] }, permiss
 export function apiPermission(path: string, method: string): string {
   const action = ['GET', 'HEAD', 'OPTIONS'].includes(method) ? 'goruntule' : method === 'DELETE' ? 'sil' : method === 'POST' ? 'ekle' : 'duzenle'
   if (/^\/api\/users\/[^/]+/.test(path) || path.startsWith('/api/access-policy')) return 'personel.yetki-yonetimi.duzenle'
+  if (path.startsWith('/api/ekspertiz/private-valuations')) return `ekspertiz.ozel.${action}`
+  if (path.startsWith('/api/ekspertiz/valuations')) return `ekspertiz.banka.${action}`
   if (path.startsWith('/api/finans/')) {
     const area =
       (
@@ -51,7 +55,7 @@ export function apiPermission(path: string, method: string): string {
   if (path.startsWith('/api/customers')) return `crm.musteri.${action}`
   if (path.startsWith('/api/properties') || path.startsWith('/api/property-applications')) return `ilan.${action}`
   if (/^\/api\/crm\/(portal-memberships|portal-packages|customer-property-access)(\/|$)/.test(path)) return 'personel.yetki-yonetimi.duzenle'
-  if (path === '/api/crm/workspace') return 'crm.musteri.goruntule'
+  if (path === '/api/crm/workspace' || path === '/api/crm/assistant' || path.startsWith('/api/crm/assistant/')) return 'crm.musteri.goruntule'
   if (path.startsWith('/api/crm/')) return `crm.musteri.${action}`
   if (path.startsWith('/api/whatsapp/settings')) return 'ayar.site.duzenle'
   if (path.startsWith('/api/whatsapp/')) return `crm.musteri.${action}`

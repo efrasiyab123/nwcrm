@@ -60,7 +60,7 @@ export async function runCrmAutomation() {
       taskType: 'Müşteri takibi',
       customerId: m.customerId,
       meetingId: m.id,
-      propertyId: m.properties[0]?.propertyId,
+      propertyId: m.properties.find(p => ['INTERESTED', 'UNDECIDED', 'OFFER'].includes(p.outcome))?.propertyId,
       automationKey: `meeting:${m.id}`,
       assigneeUserIds: [advisor],
       createdByUserId: m.actorId,
@@ -80,7 +80,7 @@ export async function runCrmAutomation() {
       dueDate: new Date(c.createdAt.getTime() + settings.leadHours * 3600000).toISOString(),
     })
   }
-  const admins = members.filter((m) => ['admin', 'manager'].includes(m.role.toLowerCase())).map((m) => m.id)
+  const admins = members.filter((m) => ['admin', 'manager', 'broker'].includes(m.role.toLowerCase())).map((m) => m.id)
   const preferences = await prisma.crmCustomerPreference.findMany()
   for (const preference of preferences) {
     const documents = (preference.data as { documents?: { name: string; version: string; expiresAt?: string }[] }).documents || []

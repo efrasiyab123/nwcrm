@@ -10,7 +10,7 @@ import HakedisRaporlarView from './HakedisRaporlarView'
 
 type TabKey = 'dashboard' | 'liste' | 'odeme' | 'onay' | 'raporlar'
 
-export default function HakedisView() {
+export default function HakedisView({ canManage = false }: { canManage?: boolean }) {
   const [activeKey, setActiveKey] = useState<TabKey>('dashboard')
   const [detailUserId, setDetailUserId] = useState<string | null>(null)
   const [detailPeriodId, setDetailPeriodId] = useState<string | null>(null)
@@ -33,7 +33,7 @@ export default function HakedisView() {
             <Nav.Item>
               <Nav.Link eventKey="liste">Hakediş Listesi</Nav.Link>
             </Nav.Item>
-            <Nav.Item>
+            {canManage && <><Nav.Item>
               <Nav.Link eventKey="odeme">Ödeme Merkezi</Nav.Link>
             </Nav.Item>
             <Nav.Item>
@@ -41,14 +41,14 @@ export default function HakedisView() {
             </Nav.Item>
             <Nav.Item>
               <Nav.Link eventKey="raporlar">Raporlar</Nav.Link>
-            </Nav.Item>
+            </Nav.Item></>}
           </Nav>
           <Tab.Content className="p-3">
             <Tab.Pane eventKey="dashboard">
               <HakedisDashboardView periodId={periodId} setPeriodId={setPeriodId} onNavigateToListe={() => setActiveKey('liste')} />
             </Tab.Pane>
             <Tab.Pane eventKey="liste">
-              <HakedisListView
+              <HakedisListView canManage={canManage}
                 periodId={periodId}
                 setPeriodId={setPeriodId}
                 onOpenDetail={(uid, pid) => { setDetailUserId(uid); setDetailPeriodId(pid) }}
@@ -57,7 +57,7 @@ export default function HakedisView() {
                 onCloseDetail={() => { setDetailUserId(null); setDetailPeriodId(null) }}
               />
             </Tab.Pane>
-            <Tab.Pane eventKey="odeme">
+            {canManage && <><Tab.Pane eventKey="odeme">
               <HakedisOdemeView periodId={periodId} setPeriodId={setPeriodId} />
             </Tab.Pane>
             <Tab.Pane eventKey="onay">
@@ -65,7 +65,7 @@ export default function HakedisView() {
             </Tab.Pane>
             <Tab.Pane eventKey="raporlar">
               <HakedisRaporlarView periodId={periodId} setPeriodId={setPeriodId} />
-            </Tab.Pane>
+            </Tab.Pane></>}
           </Tab.Content>
         </Tab.Container>
       </Card.Body>

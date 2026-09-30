@@ -326,7 +326,7 @@ export default function SatisKapamaView() {
                 onClick={handleCalculate}
               >
                 <IconifyIcon icon="mdi:calculator" className="me-1" />
-                {calculating ? 'Hesaplanıyor…' : 'Primleri Hesapla'}
+                {calculating ? 'Hesaplanıyor…' : 'Tamamlanan İşleri Getir ve Prim Hesapla'}
               </Button>
             </Col>
           </Row>
@@ -400,7 +400,7 @@ export default function SatisKapamaView() {
                 <p className="text-muted">Yükleniyor…</p>
               ) : payroll.length === 0 ? (
                 <p className="text-muted mb-0">
-                  Bu dönemde bordro kaydı yok. Kapanış kayıtları ekleyip &quot;Primleri Hesapla&quot; ile taslak oluşturabilirsiniz.
+                  Bu dönemde bordro kaydı yok. Kapanış kayıtları ekleyip &quot;Tamamlanan İşleri Getir ve Prim Hesapla&quot; ile taslak oluşturabilirsiniz.
                 </p>
               ) : (
                 <Table responsive size="sm">
@@ -457,9 +457,9 @@ export default function SatisKapamaView() {
                                 size="sm"
                                 variant="outline-primary"
                                 disabled={!canPay}
-                                onClick={() => openPayModal(row)}
+                                onClick={() => { window.location.href = '/panel/finans/hakedis' }}
                               >
-                                Öde
+                                Ödeme Merkezi
                               </Button>
                             </div>
                           </td>
@@ -482,7 +482,7 @@ export default function SatisKapamaView() {
                 </Button>
               </div>
               {closingRecords.length === 0 ? (
-                <p className="text-muted mb-0">Bu dönemde kapanış kaydı yok. Ekleme yapıp &quot;Primleri Hesapla&quot; ile prim üretebilirsiniz.</p>
+                <p className="text-muted mb-0">Bu dönemde kapanış kaydı yok. Ekleme yapıp &quot;Tamamlanan İşleri Getir ve Prim Hesapla&quot; ile prim üretebilirsiniz.</p>
               ) : (
                 <Table size="sm">
                   <thead>
@@ -520,7 +520,7 @@ export default function SatisKapamaView() {
                 </Button>
               </div>
               {rules.length === 0 ? (
-                <p className="text-muted mb-0">Henüz kural tanımlı değil. Kural ekleyerek &quot;Primleri Hesapla&quot; ile prim üretirsiniz.</p>
+                <p className="text-muted mb-0">Henüz kural tanımlı değil. Kural ekleyerek &quot;Tamamlanan İşleri Getir ve Prim Hesapla&quot; ile prim üretirsiniz.</p>
               ) : (
                 <Table size="sm">
                   <thead>

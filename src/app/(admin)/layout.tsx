@@ -17,7 +17,7 @@ const AdminLayout = async ({ children }: ChildrenType) => {
   if (!session?.user?.id || !await prisma.user.count({ where: { id: session.user.id, isActive: true } })) redirect('/auth/sign-in')
   return (
     <AuthProtectionWrapper>
-      <div className="wrapper">
+      <div className="wrapper crm-shell">
         <Suspense>
           <TopNavigationBar />
         </Suspense>

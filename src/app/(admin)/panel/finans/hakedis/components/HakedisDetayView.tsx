@@ -19,9 +19,9 @@ function formatMoney(n: number) {
   return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' }).format(n)
 }
 
-type Props = { userId: string; periodId: string; onClose: () => void; onRefresh: () => void }
+type Props = { canManage?: boolean; userId: string; periodId: string; onClose: () => void; onRefresh: () => void }
 
-export default function HakedisDetayView({ userId, periodId, onClose, onRefresh }: Props) {
+export default function HakedisDetayView({ canManage = false, userId, periodId, onClose, onRefresh }: Props) {
   const [detail, setDetail] = useState<Detail | null>(null)
   const [loading, setLoading] = useState(true)
   const [showPay, setShowPay] = useState(false)
@@ -41,8 +41,9 @@ export default function HakedisDetayView({ userId, periodId, onClose, onRefresh 
   }, [userId, periodId])
 
   useEffect(() => {
+    if (!canManage) return
     fetch('/api/finans/accounts?activeOnly=true').then((r) => r.json()).then((d) => Array.isArray(d) && setAccounts(d.map((a: { id: string; name: string; type?: string }) => ({ id: a.id, name: a.name, type: a.type || 'KASA' }))))
-  }, [])
+  }, [canManage])
 
   const handleApprove = (action: 'submit' | 'approve' | 'reject') => {
     fetch('/api/finans/hakedis/approve', {
@@ -97,7 +98,7 @@ export default function HakedisDetayView({ userId, periodId, onClose, onRefresh 
   const selectedAccount = accounts.find((a) => a.id === payAccountId)
   const isBankPay = selectedAccount?.type === 'BANKA' || payMethod === 'HAVALE_EFT' || payMethod === 'FAST'
   const hasIban = !!detail.user.iban?.trim()
-  const showPayButton = approval?.status === 'APPROVED' && summary.kalan > 0 && detail.user.isActive
+  const showPayButton = canManage && approval?.status === 'APPROVED' && summary.kalan > 0 && detail.user.isActive
   const canSubmitPay = showPayButton && (hasIban || !isBankPay)
 
   return (
@@ -105,8 +106,8 @@ export default function HakedisDetayView({ userId, periodId, onClose, onRefresh 
       <Row className="g-2 mb-3">
         <Col><strong>{detail.user.name}</strong> — {detail.period.label}</Col>
         <Col xs="auto">
-          {approval?.status === 'DRAFT' && <Button size="sm" variant="outline-primary" onClick={() => handleApprove('submit')}>Onaya gönder</Button>}
-          {approval?.status === 'PENDING_APPROVAL' && <Button size="sm" variant="primary" onClick={() => handleApprove('approve')}>Onayla</Button>}
+          {canManage && approval?.status === 'DRAFT' && <Button size="sm" variant="outline-primary" onClick={() => handleApprove('submit')}>Onaya gönder</Button>}
+          {canManage && approval?.status === 'PENDING_APPROVAL' && <Button size="sm" variant="primary" onClick={() => handleApprove('approve')}>Onayla</Button>}
           {showPayButton && <Button size="sm" variant="success" className="ms-1" onClick={() => { setPayAmount(String(summary.kalan)); setShowPay(true) }}>Öde</Button>}
         </Col>
       </Row>

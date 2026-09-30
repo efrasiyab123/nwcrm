@@ -314,6 +314,8 @@ export async function POST(req: NextRequest) {
             await tx.crmDealEvent.create({ data: { dealId: other.id, actorId: actor.id, action: 'PROPERTY_SOLD', data: { closingDealId: deal.id } } })
           }
         } else if (action === 'PAYMENT') {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(823744)`
+          if (await tx.closingRecord.count({ where: { sourceId: `crm:${deal.id}` } })) throw new Error('Bu satış prim hesabına aktarıldı. Ödemeyi Personel Kazançları ekranından yapın.')
           if (!isAdmin(actor.role) && !permits(actor, 'finans.closing-prim.duzenle')) throw new Error('Finans yetkisi gerekli')
           if (deal.stage !== 'WON' || deal.advisorShare === null) throw new Error('Önce satışı tamamlayın')
           const amount = money(b.amount),

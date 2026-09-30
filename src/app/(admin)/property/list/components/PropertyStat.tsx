@@ -1,54 +1,31 @@
-import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import Link from 'next/link'
-import { Card, CardBody, CardTitle, Col, Row } from 'react-bootstrap'
-import { PropertyStatType, propertyStatData } from '../data'
+import { prisma } from '@/lib/db'
+import { serverRecordScope } from '@/lib/server-record-scope'
+import type { Prisma } from '@prisma/client'
+import { isPrismaTimeoutError } from '@/lib/prisma-timeout'
 
-const PropertyStatCard = ({ amount, change, icon, title, variant }: PropertyStatType) => {
-  return (
-    <Card className="h-100">
-      <CardBody className="d-flex flex-column">
-        <div className="d-flex align-items-center justify-content-between flex-grow-1">
-          <div>
-            <CardTitle as="h4" className="mb-2">
-              {title}
-            </CardTitle>
-            <p className="text-muted fw-medium fs-22 mb-0">{amount}</p>
-          </div>
-          <div>
-            <div className="avatar-md bg-primary bg-opacity-10 rounded flex-centered">
-              <IconifyIcon icon={icon} width={32} height={32} className="fs-32 text-primary" />
-            </div>
-          </div>
-        </div>
-        <div className="d-flex align-items-center justify-content-between mt-3 mt-auto">
-          <p className="mb-0">
-            <span className={`text-${variant} fw-medium mb-0`}>
-              {variant == 'success' ? <IconifyIcon icon="ri:arrow-up-line" /> : <IconifyIcon icon="ri:arrow-down-line" />}
-              {change}%
-            </span>{' '}
-            geçen aya göre
-          </p>
-          <div>
-            <Link href="/property/grid" className="link-primary fw-medium">
-              Detay <IconifyIcon icon="ri:arrow-right-line" className="align-middle" />
-            </Link>
-          </div>
-        </div>
-      </CardBody>
-    </Card>
-  )
-}
-
-const PropertyStat = () => {
-  return (
-    <Row className="g-3">
-      {propertyStatData.map((item, idx) => (
-        <Col md={6} xl={3} key={idx} className="d-flex">
-          <PropertyStatCard {...item} />
-        </Col>
-      ))}
-    </Row>
-  )
+const PropertyStat = async () => {
+  const scope = await serverRecordScope()
+  const visibility: Prisma.PropertyWhereInput = scope.all ? {} : { OR: [{ portfolioAdvisorId: scope.id }, { uploadedById: scope.id }] }
+  const metrics: { title: string; filter: string; note: string; where: Prisma.PropertyWhereInput }[] = [
+    { title: 'Toplam portföy', filter: 'all', note: 'Arşiv dışındaki ilanlar', where: { deletedAt: null } },
+    { title: 'Satılık ilanlar', filter: 'sale', note: 'Satılık portföyün', where: { deletedAt: null, type: { in: ['Sale', 'Satilik'] } } },
+    { title: 'Kiralık ilanlar', filter: 'rent', note: 'Kiralık portföyün', where: { deletedAt: null, type: { in: ['Rent', 'Kiralik'] } } },
+    { title: 'Arşiv', filter: 'sold', note: 'Satılan ve arşivlenen ilanlar', where: { OR: [{ status: 'Sold' }, { deletedAt: { not: null } }] } },
+  ]
+  let counts: number[] | null = null
+  try {
+    counts = await Promise.all(metrics.map(metric => prisma.property.count({ where: { AND: [visibility, metric.where] } })))
+  } catch (error) {
+    if (!isPrismaTimeoutError(error)) throw error
+  }
+  return <div className="crm-portfolio-metrics">
+    {metrics.map((metric, index) => <Link className="crm-portfolio-metric" href={`/property/list?filter=${metric.filter}`} key={metric.filter}>
+      <span>{metric.title}<span aria-hidden="true">↗</span></span>
+      <strong>{counts ? counts[index].toLocaleString('tr-TR') : '—'}</strong>
+      <small>{counts ? metric.note : 'Veri şu anda alınamıyor'}</small>
+    </Link>)}
+  </div>
 }
 
 export default PropertyStat

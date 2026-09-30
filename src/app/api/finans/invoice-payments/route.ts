@@ -1,86 +1,72 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-
-/** Makbuz tutarını faturalara dağıt (mutabakat). receiptId + allocations: [{ invoiceId, amount }] */
+import { money } from '@/lib/crm-workflow'
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json().catch(() => ({}))
-    const { receiptId, allocations } = body as {
-      receiptId?: string
-      allocations?: Array<{ invoiceId: string; amount: number }>
-    }
-
-    if (!receiptId || !Array.isArray(allocations) || allocations.length === 0) {
-      return NextResponse.json({ error: 'receiptId ve allocations (dizi) zorunlu' }, { status: 400 })
-    }
-
-    const receipt = await prisma.receipt.findUnique({ where: { id: receiptId } })
-    if (!receipt) return NextResponse.json({ error: 'Makbuz bulunamadı' }, { status: 404 })
-    if (receipt.status === 'POSTED') {
-      return NextResponse.json({ error: 'Muhasebeleşmiş makbuz üzerinde dağıtım değiştirilemez' }, { status: 400 })
-    }
-
-    const totalAlloc = allocations.reduce((s, a) => s + Number(a.amount || 0), 0)
-    if (Math.abs(totalAlloc - Number(receipt.amount)) > 0.02) {
-      return NextResponse.json({ error: 'Dağıtım toplamı makbuz tutarına eşit olmalı' }, { status: 400 })
-    }
-
-    await prisma.invoicePayment.deleteMany({ where: { receiptId } })
-
-    for (const a of allocations) {
-      const amt = Number(a.amount)
-      if (amt <= 0) continue
-      const inv = await prisma.invoice.findUnique({ where: { id: a.invoiceId } })
-      if (!inv) continue
-      const remaining = Number(inv.totalAmount) - Number(inv.paidAmount)
-      if (amt > remaining) {
-        await prisma.invoicePayment.deleteMany({ where: { receiptId } })
-        return NextResponse.json({ error: `Fatura ${inv.series || ''} ${inv.number || ''} için ${amt} kalan tutarı (${remaining}) aşıyor` }, { status: 400 })
-      }
-      await prisma.invoicePayment.create({
-        data: { invoiceId: a.invoiceId, receiptId, allocatedAmount: amt },
-      })
-      const linkedSale = await prisma.propertySale.findUnique({
-        where: { invoiceId: a.invoiceId },
-        select: { id: true },
-      })
-      const docTypeLedger = receipt.type === 'TAHSILAT'
-        ? (linkedSale ? 'PROPERTY_SALE_PAYMENT' : 'RECEIPT')
-        : 'PAYMENT'
-      await prisma.cariLedger.create({
-        data: {
-          cashCariId: inv.cashCariId,
-          transactionDate: receipt.receiptDate,
-          docType: docTypeLedger,
-          docNo: receipt.receiptNo || null,
-          description: receipt.description || null,
-          debit: 0,
-          credit: amt,
-          sourceReceiptId: receiptId,
-          ...(linkedSale && { sourcePropertySaleId: linkedSale.id }),
-        },
-      })
-      const newPaid = Number(inv.paidAmount) + amt
-      const newStatus = newPaid >= Number(inv.totalAmount) ? 'PAID' : 'PARTIALLY_PAID'
-      await prisma.invoice.update({
-        where: { id: a.invoiceId },
-        data: { paidAmount: newPaid, status: newStatus },
-      })
-      // Taşınmaz satış faturası ise satış kaydı tahsilatı güncelle (faturanın güncel paidAmount'ına göre)
-      if (linkedSale) {
-        const saleNewPaid = newPaid // faturanın yeni toplam tahsilatı
-        const saleTotal = Number(inv.totalAmount)
-        const saleStatus = saleNewPaid >= saleTotal ? 'TAHSIL_EDILDI' : 'KISMI_TAHSIL_EDILDI'
-        await prisma.propertySale.update({
-          where: { id: linkedSale.id },
-          data: { paidAmount: saleNewPaid, status: saleStatus },
+    const { receiptId, allocations } = await req.json()
+    if (typeof receiptId !== 'string' || !Array.isArray(allocations) || !allocations.length || allocations.length > 500)
+      throw new Error('Makbuz ve dağıtım satırları gerekli')
+    const seen = new Set<string>()
+    const rows = allocations.map((a) => {
+      if (typeof a?.invoiceId !== 'string' || seen.has(a.invoiceId)) throw new Error('Fatura satırları benzersiz olmalı')
+      seen.add(a.invoiceId)
+      const amount = money(a.amount)
+      if (amount <= 0) throw new Error('Dağıtım tutarı pozitif olmalı')
+      return { invoiceId: a.invoiceId, amount }
+    })
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(823745)`
+      const receipt = await tx.receipt.findUnique({ where: { id: receiptId }, include: { invoicePayments: true, account: true } })
+      if (!receipt || ['POSTED', 'CANCELLED'].includes(receipt.status)) throw new Error('Makbuz bulunamadı veya muhasebeleşmiş')
+      if (rows.reduce((sum, r) => sum + Math.round(r.amount * 100), 0) !== Math.round(Number(receipt.amount) * 100))
+        throw new Error('Dağıtım toplamı makbuz tutarına eşit olmalı')
+      // Reverse the old allocation inside the same transaction before replacing it.
+      for (const old of receipt.invoicePayments)
+        await tx.invoice.update({ where: { id: old.invoiceId }, data: { paidAmount: { decrement: old.allocatedAmount } } })
+      await tx.invoicePayment.deleteMany({ where: { receiptId } })
+      await tx.cariLedger.deleteMany({ where: { sourceReceiptId: receiptId, docType: { in: ['RECEIPT', 'PAYMENT', 'PROPERTY_SALE_PAYMENT'] } } })
+      for (const row of rows) {
+        const inv = await tx.invoice.findUnique({ where: { id: row.invoiceId } })
+        if (
+          !inv ||
+          inv.cashCariId !== receipt.cashCariId ||
+          inv.currency !== receipt.account.currency ||
+          inv.type !== (receipt.type === 'TAHSILAT' ? 'SATIS' : 'ALIS') ||
+          ['CANCELLED', 'REFUNDED'].includes(inv.status)
+        )
+          throw new Error('Fatura geçersiz veya farklı cariye ait')
+        if (Math.round((Number(inv.paidAmount) + row.amount) * 100) > Math.round(Number(inv.totalAmount) * 100))
+          throw new Error('Dağıtım faturanın kalan tutarını aşıyor')
+        await tx.invoicePayment.create({ data: { receiptId, invoiceId: inv.id, allocatedAmount: row.amount } })
+        await tx.invoice.update({ where: { id: inv.id }, data: { paidAmount: { increment: row.amount } } })
+        const sale = await tx.propertySale.findUnique({ where: { invoiceId: inv.id }, select: { id: true } })
+        await tx.cariLedger.create({
+          data: {
+            cashCariId: inv.cashCariId,
+            transactionDate: receipt.receiptDate,
+            docType: receipt.type === 'TAHSILAT' ? (sale ? 'PROPERTY_SALE_PAYMENT' : 'RECEIPT') : 'PAYMENT',
+            docNo: receipt.receiptNo,
+            description: receipt.description,
+            debit: 0,
+            credit: row.amount,
+            sourceReceiptId: receiptId,
+            ...(sale ? { sourcePropertySaleId: sale.id } : {}),
+          },
         })
       }
-    }
-
+      for (const id of new Set([...receipt.invoicePayments.map((p) => p.invoiceId), ...rows.map((r) => r.invoiceId)])) {
+        const inv = await tx.invoice.findUniqueOrThrow({ where: { id } })
+        const paid = Number(inv.paidAmount),
+          total = Number(inv.totalAmount)
+        await tx.invoice.update({ where: { id }, data: { status: paid >= total ? 'PAID' : paid > 0 ? 'PARTIALLY_PAID' : 'ISSUED' } })
+        await tx.propertySale.updateMany({
+          where: { invoiceId: id },
+          data: { paidAmount: paid, status: paid >= total ? 'TAHSIL_EDILDI' : paid > 0 ? 'KISMI_TAHSIL_EDILDI' : 'FATURA_KESILDI' },
+        })
+      }
+    })
     return NextResponse.json({ ok: true })
-  } catch (error) {
-    console.error('Invoice payments allocate error:', error)
-    return NextResponse.json({ error: 'Dağıtım yapılamadı' }, { status: 500 })
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Dağıtım kaydedilemedi' }, { status: 400 })
   }
 }

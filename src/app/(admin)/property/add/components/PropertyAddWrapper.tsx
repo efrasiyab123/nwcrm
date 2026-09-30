@@ -1,8 +1,8 @@
 'use client'
 
 import { Col, Row } from 'react-bootstrap'
-import { useMemo, useState } from 'react'
-import PropertyAdd from './PropertyAdd'
+import { useEffect, useMemo, useState } from 'react'
+import PropertyAdd, { type PropertyForForm } from './PropertyAdd'
 import PropertyAddCard from './PropertyAddCard'
 
 type FormValues = {
@@ -25,6 +25,14 @@ type FormValues = {
 }
 
 const PropertyAddWrapper = () => {
+  const [copied, setCopied] = useState<PropertyForForm | null>(null)
+  const [copyLoading, setCopyLoading] = useState(true)
+  const [copyError, setCopyError] = useState('')
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('copyFrom')
+    if (!id) { setCopyLoading(false); return }
+    fetch(`/api/properties/${encodeURIComponent(id)}`).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'İlan yüklenemedi'); setCopied({...p, title: `${p.title} — Yeni ilan`, status: 'Draft', publishOnWebsite: false, mainimage: null, images: [], promoVideo: null, ownerCustomerId: null, ownerName: null, ownerPhone: null, ownerEmail: null, legalNotes: null, financialNote: null, extra: null}) }).catch(e=>setCopyError(e.message)).finally(()=>setCopyLoading(false))
+  }, [])
   const [preview, setPreview] = useState<FormValues>({})
 
   const previewAddress = useMemo(
@@ -50,7 +58,7 @@ const PropertyAddWrapper = () => {
         status={preview.status}
       />
       <Col xl={9} lg={8}>
-        <PropertyAdd onPreviewChange={setPreview} />
+        {copyError && <div className="alert alert-danger">{copyError}</div>}{copyLoading ? <p>İlan formu hazırlanıyor…</p> : <PropertyAdd initialData={copied} onPreviewChange={setPreview} />}
       </Col>
     </Row>
   )

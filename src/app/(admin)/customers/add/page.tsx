@@ -1,11 +1,10 @@
+import { redirect } from 'next/navigation'
 import PageTitle from '@/components/PageTitle'
-import CustomerAddCard from './components/CustomerAddCard'
 import AddCustomer from './components/AddCustomer'
 import { CustomerAddPreviewProvider } from './context/CustomerAddPreviewContext'
 import { Col, Row } from 'react-bootstrap'
 import Link from 'next/link'
 import { Metadata } from 'next'
-import { prisma } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Yeni Müşteri' }
@@ -15,18 +14,7 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 const CustomerAddPage = async ({ searchParams }: Props) => {
   const params = await searchParams
   const editId = typeof params?.edit === 'string' ? params.edit.trim() : null
-  let initialData = null
-  let loadError = false
-
-  if (editId) {
-    try {
-      initialData = await prisma.customer.findUnique({ where: { id: editId } })
-    } catch (error) {
-      // Prevent hard server crash on transient DB/network issues.
-      console.error('Customer edit preload failed:', error)
-      loadError = true
-    }
-  }
+  if (editId) redirect(`/customers/details?id=${encodeURIComponent(editId)}&section=edit`)
 
   return (
     <>
@@ -36,17 +24,14 @@ const CustomerAddPage = async ({ searchParams }: Props) => {
           Yeni Müşteri
         </Link>
         <Link className="btn btn-outline-secondary" href="/customers/list-view">
-          Çöp Kutusu
-        </Link>
-        <Link className="btn btn-outline-secondary" href="/customers/list-view">
           Listeye dön
         </Link>
       </div>
       <CustomerAddPreviewProvider>
         <Row>
-          <CustomerAddCard />
-          <Col xl={9} lg={12}>
-            <AddCustomer editId={editId} initialData={initialData} loadError={loadError} />
+
+          <Col xs={12}>
+            <AddCustomer  />
           </Col>
         </Row>
       </CustomerAddPreviewProvider>

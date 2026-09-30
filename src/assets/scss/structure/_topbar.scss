@@ -2,7 +2,7 @@
 // topbar.scss
 // 
 
-header {
+.crm-topbar {
      position: sticky;
      top: 0;
      background: $main-nav-bg;
@@ -148,7 +148,7 @@ html[data-menu-size="hidden"] {
           }
      }
 
-     header {
+     .crm-topbar {
           padding-top: 0;
      }
 

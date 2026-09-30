@@ -1,3 +1,4 @@
+import { currentAccess, allRecords } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { FieldInspectionStatus } from '@prisma/client'
@@ -22,12 +23,14 @@ const includeList = {
 
 export async function GET(req: NextRequest) {
   try {
+    const actor = await currentAccess(req)
+    if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const { searchParams } = new URL(req.url)
     const propertyId = searchParams.get('propertyId')
     const status = searchParams.get('status') as FieldInspectionStatus | null
     const assignedTo = searchParams.get('assignedTo')
 
-    const where: Record<string, unknown> = {}
+    const where: Record<string, unknown> = allRecords(actor.role) ? {} : { OR: [{ assignedTo: actor.id }, { requestedBy: actor.id }] }
     if (propertyId) where.propertyId = propertyId
     if (status) where.status = status
     if (assignedTo) where.assignedTo = assignedTo
@@ -47,6 +50,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const actor = await currentAccess(req)
+    if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const body = await req.json()
     const { propertyId, requestedBy } = body as { propertyId?: string; requestedBy?: string }
 
@@ -72,7 +77,7 @@ export async function POST(req: NextRequest) {
       data: {
         propertyId,
         status: 'REQUESTED',
-        requestedBy: typeof requestedBy === 'string' ? requestedBy : null,
+        requestedBy: actor.id,
       },
       include: includeList,
     })

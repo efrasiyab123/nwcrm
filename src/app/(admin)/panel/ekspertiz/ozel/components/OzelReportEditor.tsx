@@ -1,5 +1,7 @@
 'use client'
 
+import { useSession } from 'next-auth/react'
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, Col, Collapse, Dropdown, Form, ProgressBar, Row, Spinner } from 'react-bootstrap'
 import { toast } from 'react-toastify'
@@ -93,6 +95,8 @@ function computeDocumentReorder(
 }
 
 export default function OzelReportEditor({ reportId, users, onBack, onSaved, onDeleted }: Props) {
+  const { data: session } = useSession()
+  const canManageOffice = ['admin', 'superadmin', 'broker'].includes((session?.user?.role || '').toLowerCase())
   const [loading, setLoading] = useState(!!reportId)
   const [saving, setSaving] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -783,7 +787,7 @@ export default function OzelReportEditor({ reportId, users, onBack, onSaved, onD
                 </Col>
                 <Col md={3}>
                   <Form.Label className="small">Sorumlu uzman</Form.Label>
-                  <Form.Select value={meta.assignedUserId} onChange={(e) => setMeta((m) => ({ ...m, assignedUserId: e.target.value }))}>
+                  <Form.Select disabled={!canManageOffice} value={meta.assignedUserId} onChange={(e) => setMeta((m) => ({ ...m, assignedUserId: e.target.value }))}>
                     <option value="">Seçiniz</option>
                     {users.map((u) => <option key={u.id} value={u.id}>{[u.firstName, u.lastName].filter(Boolean).join(' ') || u.email}</option>)}
                   </Form.Select>

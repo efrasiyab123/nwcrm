@@ -11,6 +11,9 @@ type MenuLink = { label: string; url: string }
 function collectLinks() {
   const links: MenuLink[] = []
   for (const item of MENU_ITEMS) {
+    if (item.url && item.label) {
+      links.push({ label: item.label, url: item.url })
+    }
     if (!item.children) continue
     for (const child of item.children) {
       if (child.url && child.label) {

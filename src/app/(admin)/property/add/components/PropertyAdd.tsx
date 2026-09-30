@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import * as yup from 'yup'
 import { toast } from 'react-toastify'
+import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
@@ -175,6 +176,10 @@ type PropertyAddProps = {
 
 const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspection = null }: PropertyAddProps) => {
   const router = useRouter()
+  const { data: session } = useSession()
+  const [draftAvailable, setDraftAvailable] = useState(false)
+  const [draftRestored, setDraftRestored] = useState(false)
+  const draftKey = session?.user?.id ? `nwcrm:property-draft:${session.user.id}` : ''
   const isEdit = Boolean(propertyId && initialData)
   const toId = (value: string) => value.replace(/\s+/g, '-').replace(/[^A-Za-z0-9_-]/g, '')
   const [mapPosition, setMapPosition] = useState<{ lat: number; lng: number } | null>(null)
@@ -267,6 +272,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
     setValue,
     watch,
     register,
+    getValues,
     formState: { isSubmitting },
   } = useForm<FormValues>({
     resolver: yupResolver(messageSchema),
@@ -275,6 +281,14 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
 
   const [photosUploading, setPhotosUploading] = useState(false)
   const preview = watch()
+  useEffect(() => { if (!isEdit && draftKey) setDraftAvailable(!!sessionStorage.getItem(draftKey)) }, [draftKey, isEdit])
+  const saveDraft = () => {
+    if (!draftKey) return
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ values: getValues(), imageUrls, coverFileName, promoVideo, ownerCustomerId, mapPosition, hasLien, tenantStatus, hasEnergyCert })); setDraftAvailable(true); toast.success('Taslak bu tarayıcı sekmesinde saklandı.') } catch { toast.error('Taslak saklanamadı.') }
+  }
+  const restoreDraft = () => {
+    try { const d = JSON.parse(sessionStorage.getItem(draftKey) || '{}'); if (!d.values) return; reset(d.values); setImageUrls(d.imageUrls || []); setCoverFileName(d.coverFileName || null); setPromoVideo(d.promoVideo || null); setOwnerCustomerId(d.ownerCustomerId || null); setMapPosition(d.mapPosition || null); setHasLien(d.hasLien === 'Var' ? 'Var' : 'Yok'); setTenantStatus(d.tenantStatus === 'Kiracili' ? 'Kiracili' : 'Bos'); setHasEnergyCert(d.hasEnergyCert === 'Var' ? 'Var' : 'Yok'); setDraftRestored(true) } catch { toast.error('Taslak açılamadı.') }
+  }
   const mapCenter = mapPosition ?? { lat: 41.015137, lng: 28.97953 }
 
   // Önizleme kartı için sadece gerekli alanlar değişince parent'ı güncelle (preview objesi her render'da yeni referans olduğu için doğrudan bağımlılık kullanılmaz)
@@ -499,6 +513,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
               } else {
                 toast.success('İlan başarıyla oluşturuldu.')
               }
+              if (draftKey) sessionStorage.removeItem(draftKey)
               if (newId) {
                 router.push(requestFieldInspectionAfterSave ? '/panel/saha/kontrol' : `/property/details/${newId}?r=${Date.now()}`)
                 router.refresh()
@@ -524,6 +539,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
         <input type="hidden" {...register('longitude')} />
         <input type="hidden" {...register('coverPhotoName')} />
 
+        <div className="border rounded p-3 mb-3"><div className="d-flex flex-wrap gap-2 mb-2">{[['listing-general','1. Temel Bilgiler'],['listing-location','2. Konum'],['listing-photos','3. Fotoğraflar'],['listing-owner','4. Malik'],['listing-review','5. Yayın Kontrolü']].map(([id,label])=><a className="btn btn-sm btn-outline-primary" key={id} href={`#${id}`}>{label}</a>)}</div>{!isEdit && <div className="d-flex gap-2"><Button type="button" size="sm" variant="outline-secondary" onClick={saveDraft}>Taslağı Sakla</Button>{draftAvailable && !draftRestored && <Button type="button" size="sm" variant="outline-primary" onClick={restoreDraft}>Kayıtlı Taslağı Aç</Button>}</div>}</div>
+        <div id="listing-photos" />
         <PropertyImageUpload
           onUploadingChange={setPhotosUploading}
           title="Fotoğraf Yükle"
@@ -558,7 +575,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
 
         <Card>
           <CardHeader>
-            <CardTitle as={'h4'}>Genel Bilgiler</CardTitle>
+            <CardTitle id="listing-general" as={'h4'}>Genel Bilgiler</CardTitle>
           </CardHeader>
           <CardBody>
             <Row>
@@ -750,7 +767,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
         {/* Konum ve Adres */}
         <Card>
           <CardHeader>
-            <CardTitle as={'h4'}>Konum ve Adres</CardTitle>
+            <CardTitle id="listing-location" as={'h4'}>Konum ve Adres</CardTitle>
           </CardHeader>
           <CardBody>
             <Row className="g-3">
@@ -951,7 +968,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
         {/* Malik ve Resmi Hukuki Süreçler */}
         <Card>
           <CardHeader>
-            <CardTitle as={'h4'}>Malik ve Resmi Hukuki Süreçler</CardTitle>
+            <CardTitle id="listing-owner" as={'h4'}>Malik ve Resmi Hukuki Süreçler</CardTitle>
           </CardHeader>
           <CardBody>
             <Row className="g-3">
@@ -1526,6 +1543,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
           </CardBody>
         </Card>
 
+        <div id="listing-review" className="alert alert-info"><strong>Yayın öncesi kontrol</strong><div>{[!preview.name && 'Başlık', !preview.description && 'Açıklama', !preview.city && 'Konum', !(Number(preview.price)>0) && 'Fiyat', !imageUrls.length && 'Fotoğraflar', !ownerCustomerId && !preview.ownerName && 'Malik'].filter(Boolean).join(' · ') || 'Temel bilgiler tamam.'}</div><small>Eksik bilgileri tamamlayın; yayın seçimini kontrol ederek kaydedin.</small></div>
         <div className="mb-3 rounded">
           <Row className="justify-content-end g-2">
             <Col lg={2}>

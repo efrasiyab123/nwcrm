@@ -1,3 +1,5 @@
+import { earningBalance } from '@/lib/earning-balance'
+import { currentAccess, isAdmin } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 
@@ -9,6 +11,8 @@ export async function GET(req: NextRequest) {
     const periodId = searchParams.get('periodId')
     if (!userId || !periodId) return NextResponse.json({ error: 'userId ve periodId zorunlu' }, { status: 400 })
 
+    const actor = await currentAccess(req)
+    if (!actor || (!isAdmin(actor.role) && actor.id !== userId)) return NextResponse.json({ error: 'Kazanç erişimi yok' }, { status: 403 })
     const period = await prisma.closingPeriod.findUnique({ where: { id: periodId } })
     if (!period) return NextResponse.json({ error: 'Dönem bulunamadı' }, { status: 404 })
     const user = await prisma.user.findUnique({
@@ -19,8 +23,8 @@ export async function GET(req: NextRequest) {
 
     const year = period.year
     const month = period.month
-    const startDate = new Date(year, month - 1, 1)
-    const endDate = new Date(year, month, 0, 23, 59, 59)
+    const startDate = new Date(Date.UTC(year, month - 1, 1) - 3 * 3600000)
+    const endDate = new Date(Date.UTC(year, month, 1) - 3 * 3600000 - 1)
 
     const payroll = await prisma.payrollSummary.findUnique({
       where: { periodId_userId: { periodId, userId } },
@@ -35,7 +39,7 @@ export async function GET(req: NextRequest) {
       include: { category: true, subcategory: true },
     })
     const payments = await prisma.cashTransaction.findMany({
-      where: { hakedisUserId: userId, hakedisPeriodId: periodId, status: 'POSTED' },
+      where: { status: 'POSTED', OR: [{ hakedisUserId: userId, hakedisPeriodId: periodId }, { payrollSummary: { userId, periodId } }] },
       include: { account: true },
       orderBy: { transactionDate: 'desc' },
     })
@@ -43,13 +47,14 @@ export async function GET(req: NextRequest) {
       where: { userId_periodId: { userId, periodId } },
     })
 
-    const maasNet = payroll ? Number(payroll.payableNet) : 0
+    const maasNet = 0 // Commission payroll is already included in primToplam.
     const primToplam = commissionItems.reduce((s, c) => s + Number(c.amount), 0)
     const masrafToplam = expenses.reduce((s, e) => s + Number(e.amount), 0)
     const toplamHakedis = maasNet + primToplam + masrafToplam
     const toplamKesinti = payroll ? Number(payroll.totalDeductions) : 0
-    const net = toplamHakedis - toplamKesinti
-    const odenen = payments.reduce((s, p) => s + Number(p.netAmount), 0)
+    const balance = await earningBalance(prisma, userId, periodId)
+    const net = balance.net
+    const odenen = balance.paid
     const kalan = Math.max(0, net - odenen)
 
     return NextResponse.json({

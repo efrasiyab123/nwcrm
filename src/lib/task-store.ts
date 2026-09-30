@@ -26,6 +26,7 @@ export type StoredTask = {
   labels?: TaskLabel[]
   checklist?: ChecklistItem[]
   comments?: TaskComment[]
+  durationMinutes?: number
   dueDate?: string
   location?: string
   createdByUserId: string
@@ -45,7 +46,12 @@ async function writeTasks(tasks: StoredTask[]) {
     await tx.crmTask.upsert({ where: { id: task.id }, create: { id: task.id, data, customerId: task.customerId || null, propertyId: task.propertyId || null, meetingId: task.meetingId || null, automationKey: task.automationKey || null }, update: { data, customerId: task.customerId || null, propertyId: task.propertyId || null, meetingId: task.meetingId || null } })
   }
 }
+export async function inTaskTransaction<T>(tx: Prisma.TransactionClient, operation: () => Promise<T>): Promise<T> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(823741)`
+  return context.run(tx, operation)
+}
 async function withTaskLock<T>(operation: () => Promise<T>): Promise<T> {
+  if (context.getStore()) return operation()
   return prisma.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(823741)`
     return context.run(tx, operation)
@@ -82,6 +88,7 @@ export async function createTask(input: {
   labels?: TaskLabel[]
   checklist?: ChecklistItem[]
   comments?: TaskComment[]
+  durationMinutes?: number
   dueDate?: string
   location?: string
   createdByUserId: string
@@ -110,6 +117,7 @@ export async function createTask(input: {
       checklist: Array.isArray(input.checklist) ? input.checklist : [],
       comments: Array.isArray(input.comments) ? input.comments : [],
       dueDate: input.dueDate,
+      durationMinutes: input.durationMinutes,
       location: input.location,
       createdByUserId: input.createdByUserId,
       createdAt: now,
