@@ -80,16 +80,17 @@ try {
     [pid, uid],
   )
   await login(email)
-  assert.equal((await req('/api/customers/demo-customer')).status, 403)
-  assert.equal((await req('/api/properties/demo-property-1')).status, 403)
-  assert.equal((await req('/property/details/demo-property-1')).status, 403)
+  assert.equal((await req('/api/customers/demo-customer')).status, 200)
+  assert.equal((await req('/api/properties/demo-property-1')).status, 200)
+  assert.equal((await req('/property/details/demo-property-1')).status, 200)
   assert.equal((await req('/api/users/demo-agent', { role: 'User' }, 'PATCH')).status, 403)
   assert.equal((await req('/api/access-policy')).status, 403)
   assert.equal((await req('/api/crm/portal-memberships')).status, 403)
   assert.equal((await req('/api/finans/transactions')).status, 403)
   const workspace = await ok('/api/crm/workspace')
-  assert.ok(workspace.customers.every((c) => c.advisorId === uid))
-  assert.equal(workspace.properties.length, 1)
+  assert.ok(workspace.customers.some((c) => c.id === 'demo-customer'))
+  assert.ok(workspace.properties.some((p) => p.id === 'demo-property-1'))
+  assert.ok(workspace.deals.every((d) => d.advisorId === uid))
   const own = await ok('/api/crm/workspace', { action: 'CREATE', customerId: cid, propertyId: pid })
   assert.equal(own.advisorId, uid)
   assert.equal(
@@ -114,7 +115,7 @@ try {
     ).status,
     403,
   )
-  console.log('PASS advisor row isolation, role escalation, portal/finance restrictions and cross-site rejection')
+  console.log('PASS shared record visibility, private deal isolation, role escalation, portal/finance restrictions and cross-site rejection')
   await db.query('UPDATE "User" SET "isActive"=false WHERE id=$1', [uid])
   assert.equal((await req('/api/crm/workspace')).status, 401)
   await db.query('UPDATE "User" SET "isActive"=true WHERE id=$1', [uid])

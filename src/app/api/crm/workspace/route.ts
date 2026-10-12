@@ -37,7 +37,6 @@ export async function GET(req: NextRequest) {
     prisma.property.findMany({
       where: {
         ...(propertyId ? { id: propertyId } : {}),
-        ...(!wide(actor) ? { OR: [{ portfolioAdvisorId: actor.id }, { uploadedById: actor.id }] } : {}),
       },
       select: {
         id: true,
@@ -54,7 +53,7 @@ export async function GET(req: NextRequest) {
       take: 500,
     }),
     prisma.customer.findMany({
-      where: { ...(customerId ? { id: customerId } : {}), ...(!wide(actor) ? { advisorId: actor.id } : {}) },
+      where: { ...(customerId ? { id: customerId } : {}) },
       select: { id: true, adSoyad: true, advisorId: true, kaynak: true, createdAt: true, updatedAt: true },
       orderBy: { createdAt: 'desc' },
       take: 500,

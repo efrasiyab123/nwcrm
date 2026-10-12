@@ -1,4 +1,4 @@
-import { currentAccess, allRecords } from '@/lib/access-control'
+import { currentAccess } from '@/lib/access-control'
 import { crmCurrentMember } from '@/lib/crm-current-member'
 import { normalizedPhone } from '@/lib/crm-workflow'
 import { workflowSettings } from '@/lib/crm-automation'
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     const q = searchParams.get('q')?.trim()
     const member = await currentAccess(req)
     if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
-    const where: Record<string, unknown> = allRecords(member.role) ? {} : { advisorId: member.id }
+    const where: Record<string, unknown> = {}
     if (tip) where.tip = tip
     if (q) {
       where.OR = [

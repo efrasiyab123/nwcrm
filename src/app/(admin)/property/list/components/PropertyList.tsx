@@ -1,4 +1,5 @@
 import { serverRecordScope } from '@/lib/server-record-scope'
+import { canChangeProperty } from '@/lib/access-control'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { prisma } from '@/lib/db'
 import { isPrismaTimeoutError } from '@/lib/prisma-timeout'
@@ -62,6 +63,7 @@ function typeVariant(type: string | null) {
 const PropertyList = async ({ filter }: Props) => {
   let list: Awaited<ReturnType<typeof prisma.property.findMany>> = []
   let hasDbTimeout = false
+  let member: Awaited<ReturnType<typeof serverRecordScope>>['member'] = null
   const where: Prisma.PropertyWhereInput =
     filter === 'sold'
       ? { OR: [{ status: 'Sold' }, { deletedAt: { not: null } }] }
@@ -72,6 +74,7 @@ const PropertyList = async ({ filter }: Props) => {
           : { deletedAt: null }
   try {
     const scope = await serverRecordScope()
+    member = scope.member
     list = await prisma.property.findMany({
       where: { AND: [where, ...(scope.all ? [] : [{ OR: [{ portfolioAdvisorId: scope.id }, { uploadedById: scope.id }] }])] },
       orderBy: { createdAt: 'desc' },
@@ -216,17 +219,17 @@ const PropertyList = async ({ filter }: Props) => {
                             <Link href={`/property/details/${item.id}`} className="btn btn-light btn-sm">
                                 <IconifyIcon icon="solar:eye-broken" className="align-middle fs-18" />
                               </Link>
-                            <Link href={`/property/edit/${item.id}`} className="btn btn-soft-primary btn-sm">
+                            {canChangeProperty(member, item) && <Link href={`/property/edit/${item.id}`} className="btn btn-soft-primary btn-sm">
                                 <IconifyIcon icon="solar:pen-2-broken" className="align-middle fs-18" />
-                              </Link>
-                            {item.deletedAt ? (
-                              <PropertyArchiveActionsButton propertyId={item.id} compact />
+                              </Link>}
+                            {canChangeProperty(member, item) && (item.deletedAt ? (
+                              <PropertyArchiveActionsButton propertyId={item.id} canDelete={canChangeProperty(member, item, 'sil')} compact />
                             ) : (
                               <>
                                 <PropertySoldButton propertyId={item.id} />
-                                <PropertyDeleteButton propertyId={item.id} />
+                                {canChangeProperty(member, item, 'sil') && <PropertyDeleteButton propertyId={item.id} />}
                               </>
-                            )}
+                            ))}
                           </div>
                         </td>
                       </tr>

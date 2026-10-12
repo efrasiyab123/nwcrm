@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { currentAccess, permits, allRecords } from '@/lib/access-control'
+import { managesAllProperties } from '@/lib/shared-record-access'
 import { prisma } from '@/lib/db'
 import { customerScope, propertyScope } from '@/lib/crm-assistant-data'
 import { chatReply } from '@/lib/crm-assistant-conversations'
@@ -317,12 +318,13 @@ export async function POST(req: NextRequest) {
         })
       }
       if (!permits(actor, 'ilan.duzenle')) throw new Error('İlan düzenleme yetkisi gerekli.')
+      const editScope: Prisma.PropertyWhereInput = { deletedAt: null, ...(!managesAllProperties(actor.role) ? { uploadedById: actor.id } : {}) }
       if (b.action === 'undo') {
         const log = await tx.personnelActionLog.findFirst({ where: { id: b.logId, userId: actor.id, action: 'ASSISTANT_PROPERTY_EDIT' } })
         const p = log?.payload as { targetId: string; version: string; before: Record<string, unknown> } | null
         if (!p) throw new Error('Geri alınabilir işlem bulunamadı.')
         const changed = await tx.property.updateMany({
-          where: { AND: [propertyScope(actor), { id: p.targetId, updatedAt: new Date(p.version) }] },
+          where: { AND: [editScope, { id: p.targetId, updatedAt: new Date(p.version) }] },
           data: p.before,
         })
         if (!changed.count) throw new Error('İlan daha sonra değişmiş. Otomatik geri alma yapılmadı.')
@@ -338,7 +340,7 @@ export async function POST(req: NextRequest) {
         })
       }
       if (b.action !== 'property') throw new Error('Desteklenmeyen işlem.')
-      const row = await tx.property.findFirst({ where: { AND: [propertyScope(actor), { id: String(b.id) }] } })
+      const row = await tx.property.findFirst({ where: { AND: [editScope, { id: String(b.id) }] } })
       if (!row || row.updatedAt.toISOString() !== b.version) throw new Error('İlan değişmiş veya erişim yok. Yenileyin.')
       const fields: Prisma.PropertyUpdateManyMutationInput = {}
       if (b.fields?.price !== undefined) {

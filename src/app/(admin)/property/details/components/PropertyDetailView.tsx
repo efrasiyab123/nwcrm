@@ -29,6 +29,8 @@ type Props = {
     features: { id: string; name: string; isInternal: boolean }[]
   }
   presentation?: boolean
+  canEdit?: boolean
+  canDelete?: boolean
   latestInspection?: InspectionSummary
   lienAlert?: { activeCount: number; remainingAmount: number; blockingCount: number }
 }
@@ -50,7 +52,7 @@ function typeLabel(type: string | null) {
   }
 }
 
-export default function PropertyDetailView({ property, presentation = true, latestInspection = null, lienAlert }: Props) {
+export default function PropertyDetailView({ property, presentation = true, canEdit = false, canDelete = false, latestInspection = null, lienAlert }: Props) {
   const location = [property.address, property.neighborhood, property.district, property.city].filter(Boolean).join(', ') || 'Konum girilmedi'
   const hasCoordinates = property.latitude != null && property.longitude != null
   const priceStr = property.price != null ? `${Number(property.price).toLocaleString('tr-TR')} ${property.currency || 'TL'}` : 'Fiyat sorulur'
@@ -207,14 +209,14 @@ export default function PropertyDetailView({ property, presentation = true, late
                 {location}
               </p>
             </div>
-            {!presentation && (
+            {!presentation && canEdit && (
               <div className="d-flex gap-2">
                 <Link href={`/property/edit/${property.id}`}>
                   <Button variant="primary" size="sm">
                     <IconifyIcon icon="solar:pen-2-broken" className="me-1" /> Düzenle
                   </Button>
                 </Link>
-                <PropertyDeleteButton propertyId={property.id} variant="danger" size="sm" />
+                {canDelete && <PropertyDeleteButton propertyId={property.id} variant="danger" size="sm" />}
               </div>
             )}
           </div>

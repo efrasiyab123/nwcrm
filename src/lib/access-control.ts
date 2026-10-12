@@ -1,4 +1,5 @@
 import { OFFICE_DEFAULTS } from './office-roles'
+import { SHARED_READ_PERMISSIONS, withSharedReadPermissions, ownsPropertyChanges } from './shared-record-access'
 import { NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { prisma } from './db'
@@ -23,10 +24,13 @@ export async function currentAccess(req: NextRequest) {
   if (!user) return null
   const policy = await prisma.crmAccessPolicy.findUnique({ where: { id: 'office' } })
   const config = (policy?.data || {}) as { roleTemplates?: Record<string, string[]>; perUser?: Record<string, string[]> }
-  return { ...user, permissions: config.perUser?.[id] ?? config.roleTemplates?.[user.role] ?? defaults[user.role] ?? [] }
+  return { ...user, permissions: withSharedReadPermissions(config.perUser?.[id] ?? config.roleTemplates?.[user.role] ?? defaults[user.role] ?? []) }
 }
 export function permits(member: { role: string; permissions: string[] }, permission: string) {
-  return isAdmin(member.role) || member.permissions.some((p) => p === permission || (p.endsWith('.*') && permission.startsWith(p.slice(0, -1))))
+  return SHARED_READ_PERMISSIONS.includes(permission) || isAdmin(member.role) || member.permissions.some((p) => p === permission || (p.endsWith('.*') && permission.startsWith(p.slice(0, -1))))
+}
+export function canChangeProperty(member: { id: string; role: string; permissions: string[] } | null, property: { uploadedById: string | null }, action: 'duzenle' | 'sil' = 'duzenle') {
+  return !!member && permits(member, `ilan.${action}`) && ownsPropertyChanges(member, property)
 }
 export function apiPermission(path: string, method: string): string {
   const action = ['GET', 'HEAD', 'OPTIONS'].includes(method) ? 'goruntule' : method === 'DELETE' ? 'sil' : method === 'POST' ? 'ekle' : 'duzenle'
@@ -71,6 +75,8 @@ export function pagePermission(path: string): string | null {
   if (path === '/panel/ayarlar') return 'ayar.site.goruntule'
   if (path.startsWith('/customers')) return 'crm.musteri.goruntule'
   if (path.startsWith('/owners')) return 'crm.malik.goruntule'
+  if (path.startsWith('/property/edit/')) return 'ilan.duzenle'
+  if (path.startsWith('/property/add')) return 'ilan.ekle'
   if (path.startsWith('/property')) return 'ilan.goruntule'
   if (path.startsWith('/panel/crm/')) return 'crm.musteri.goruntule'
   const match = path.match(/^\/panel\/(finans|personel|tapu|kira|vergi|uyap|ruhsat|ekspertiz|saha)\/([^/]+)/)

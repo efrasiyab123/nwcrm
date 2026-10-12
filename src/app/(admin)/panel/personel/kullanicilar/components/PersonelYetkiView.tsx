@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Form, Modal, Table } from 'react-bootstrap'
 import { OFFICE_DEFAULTS, roleLabel } from '@/lib/office-roles'
+import { SHARED_READ_PERMISSIONS, withSharedReadPermissions } from '@/lib/shared-record-access'
 import { toast } from 'react-toastify'
 
 type UserItem = {
@@ -345,7 +346,7 @@ export default function PersonelYetkiView() {
   const effectivePermissions = (user: UserItem) => {
     const rolePerms = roleTemplates[user.role] || []
     const userPerms = perUserPermissions[user.id] || []
-    return perUserPermissions[user.id] ?? rolePerms
+    return withSharedReadPermissions(perUserPermissions[user.id] ?? rolePerms)
   }
 
   const grantAllVisibleToUser = (userId: string) => {
@@ -366,6 +367,9 @@ export default function PersonelYetkiView() {
 
   return (
     <div className="d-flex flex-column gap-3">
+      <div className="alert alert-info mb-0">
+        Tüm aktif kullanıcılar ilanları, müşterileri ve mülk sahiplerini görüntüleyebilir. İlanları yalnızca yükleyen kişi veya yönetici değiştirebilir; düzenleme ve silme izinleri ayrıca uygulanır.
+      </div>
       <Card>
         <CardHeader>
           <CardTitle as="h5" className="mb-0">
@@ -581,7 +585,8 @@ export default function PersonelYetkiView() {
                         key={`${selectedUser.id}-${perm}`}
                         type="checkbox"
                         label={formatPermissionLabel(perm)}
-                        checked={(perUserPermissions[selectedUser.id] || []).includes(perm)}
+                        checked={SHARED_READ_PERMISSIONS.includes(perm) || (perUserPermissions[selectedUser.id] || []).includes(perm)}
+                        disabled={SHARED_READ_PERMISSIONS.includes(perm)}
                         onChange={() => toggleUserPermission(selectedUser.id, perm)}
                       />
                     ))}
@@ -629,7 +634,8 @@ export default function PersonelYetkiView() {
                         key={`${selectedRoleName}-${perm}`}
                         type="checkbox"
                         label={formatPermissionLabel(perm)}
-                        checked={selectedRolePermissions.includes(perm)}
+                        checked={SHARED_READ_PERMISSIONS.includes(perm) || selectedRolePermissions.includes(perm)}
+                        disabled={SHARED_READ_PERMISSIONS.includes(perm)}
                         onChange={() => toggleRolePermission(selectedRoleName, perm)}
                       />
                     ))}

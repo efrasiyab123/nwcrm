@@ -1,4 +1,5 @@
 import { serverRecordScope } from '@/lib/server-record-scope'
+import { canChangeProperty } from '@/lib/access-control'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import { prisma } from '@/lib/db'
 import { isPrismaTimeoutError } from '@/lib/prisma-timeout'
@@ -28,6 +29,8 @@ type PropertyCardItem = {
   variant: string
   save?: boolean
   isArchived: boolean
+  canEdit: boolean
+  canDelete: boolean
 }
 
 type FilterMode = 'all' | 'sale' | 'rent' | 'sold'
@@ -55,6 +58,8 @@ const PropertiesCard = ({
   save,
   imageSrc,
   isArchived,
+  canEdit,
+  canDelete,
 }: PropertyCardItem) => {
   return (
     <Card className="overflow-hidden h-100 d-flex flex-column">
@@ -143,17 +148,17 @@ const PropertiesCard = ({
             <Link href={`/property/details/${id}`} className="btn btn-sm btn-soft-primary">
               Detay
             </Link>
-            <Link href={`/property/edit/${id}`} className="btn btn-sm btn-soft-primary" title="Düzenle">
+            {canEdit && <Link href={`/property/edit/${id}`} className="btn btn-sm btn-soft-primary" title="Düzenle">
               <IconifyIcon icon="solar:pen-2-broken" className="fs-18" />
-            </Link>
-            {isArchived ? (
-              <PropertyArchiveActionsButton propertyId={id} compact />
+            </Link>}
+            {canEdit && (isArchived ? (
+              <PropertyArchiveActionsButton propertyId={id} canDelete={canDelete} compact />
             ) : (
               <>
                 <PropertySoldButton propertyId={id} />
-                <PropertyDeleteButton propertyId={id} />
+                {canDelete && <PropertyDeleteButton propertyId={id} />}
               </>
-            )}
+            ))}
           </div>
         </div>
       </CardFooter>
@@ -235,6 +240,8 @@ const PropertiesData = async ({ filter, city, district, minPrice, maxPrice }: Pr
       variant,
       save: false,
       isArchived: p.deletedAt != null,
+      canEdit: canChangeProperty(scope.member, p),
+      canDelete: canChangeProperty(scope.member, p, 'sil'),
     }
   })
 

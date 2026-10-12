@@ -1,4 +1,4 @@
-import { currentAccess, allRecords } from '@/lib/access-control'
+import { currentAccess, canChangeProperty } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { propertyVideo } from '@/lib/property-media'
@@ -30,10 +30,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const member = await currentAccess(req)
+    if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const { id } = await params
     const body = await req.json()
     const existing = await prisma.property.findUnique({ where: { id } })
     if (!existing) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
+    if (!canChangeProperty(member, existing)) return NextResponse.json({ error: 'İlanı yalnızca yükleyen kişi veya yönetici değiştirebilir' }, { status: 403 })
 
     const {
       name,
@@ -88,7 +91,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       const member = await currentAccess(req)
       if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
       const owner = await prisma.customer.findFirst({
-        where: { id: ownerCustomerId, ...(!allRecords(member.role) ? { advisorId: member.id } : {}) },
+        where: { id: ownerCustomerId },
         select: { id: true },
       })
       if (!owner) return NextResponse.json({ error: 'Mülk sahibi bulunamadı veya erişim yetkiniz yok' }, { status: 403 })
@@ -187,7 +190,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const member = await currentAccess(req)
+    if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const { id } = await params
+    const existing = await prisma.property.findUnique({ where: { id }, select: { uploadedById: true } })
+    if (!existing) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
+    if (!canChangeProperty(member, existing, 'sil')) return NextResponse.json({ error: 'İlanı yalnızca yükleyen kişi veya yönetici silebilir' }, { status: 403 })
     const updated = await prisma.property.update({
       where: { id },
       data: {
@@ -211,6 +219,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const member = await currentAccess(req)
+    if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const { id } = await params
     const body = (await req.json().catch(() => ({}))) as {
       action?: string
@@ -221,6 +231,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       contractUrl?: string
       contractOriginalName?: string
     }
+
+    const target = await prisma.property.findUnique({ where: { id }, select: { uploadedById: true } })
+    if (!target) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
+    if (!canChangeProperty(member, target, body.action === 'hard_delete' ? 'sil' : 'duzenle'))
+      return NextResponse.json({ error: 'İlanı yalnızca yükleyen kişi veya yönetici değiştirebilir' }, { status: 403 })
 
     if (body.action === 'restore_from_archive') {
       if (await prisma.crmDeal.count({ where: { propertyId: id, stage: 'WON' } }))

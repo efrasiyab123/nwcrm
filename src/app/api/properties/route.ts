@@ -1,4 +1,4 @@
-import { currentAccess, allRecords } from '@/lib/access-control'
+import { currentAccess } from '@/lib/access-control'
 import { crmCurrentMember } from '@/lib/crm-current-member'
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
     const member = await currentAccess(req)
     if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const list = await prisma.property.findMany({
-      where: { deletedAt: null, ...(!allRecords(member.role) ? { OR: [{ portfolioAdvisorId: member.id }, { uploadedById: member.id }] } : {}) },
+      where: { deletedAt: null },
       orderBy: { createdAt: 'desc' },
       take: 100,
     })
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
       const member = await currentAccess(req)
       if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
       const owner = await prisma.customer.findFirst({
-        where: { id: ownerCustomerId, ...(!allRecords(member.role) ? { advisorId: member.id } : {}) },
+        where: { id: ownerCustomerId },
         select: { id: true },
       })
       if (!owner) return NextResponse.json({ error: 'Mülk sahibi bulunamadı veya erişim yetkiniz yok' }, { status: 403 })

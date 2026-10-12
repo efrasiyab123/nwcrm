@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { currentAccess, apiPermission, pagePermission, permits, allRecords, isAdmin } from '@/lib/access-control'
+import { currentAccess, apiPermission, pagePermission, permits, allRecords, isAdmin, canChangeProperty } from '@/lib/access-control'
 import { prisma } from '@/lib/db'
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname
@@ -20,6 +20,14 @@ export async function proxy(req: NextRequest) {
       const permission = pagePermission(path)
       if (permission && !permits(member, permission))
         return new NextResponse('Bu ekran için yetkiniz bulunmuyor.', { status: 403 })
+    }
+    const reading = ['GET', 'HEAD', 'OPTIONS'].includes(req.method)
+    const changedPropertyId = (!reading ? path.match(/^\/api\/properties\/([^/]+)/)?.[1] : null) || path.match(/^\/property\/edit\/([^/]+)/)?.[1]
+    if (changedPropertyId) {
+      const property = await prisma.property.findUnique({ where: { id: changedPropertyId }, select: { uploadedById: true } })
+      if (!property) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
+      if (!canChangeProperty(member, property, req.method === 'DELETE' ? 'sil' : 'duzenle'))
+        return NextResponse.json({ error: 'İlanı yalnızca yükleyen kişi veya yönetici değiştirebilir' }, { status: 403 })
     }
     if (!allRecords(member.role) && /^\/api\/finans\/contracts(?:\/|$)/.test(path) && !/^\/api\/finans\/contracts\/(sale-agreements|prefill)(?:\/|$)/.test(path)) return NextResponse.json({ error: 'Ofis mali sözleşmeleri için yönetici yetkisi gerekli' }, { status: 403 })
     if (!isAdmin(member.role)) {
@@ -53,8 +61,8 @@ export async function proxy(req: NextRequest) {
       const assignedInspection = inspectionId ? await prisma.fieldInspection.findFirst({ where: { id: inspectionId, OR: [{ assignedTo: member.id }, { requestedBy: member.id }] }, select: { propertyId: true } }) : null
       const customerId = path.match(/^\/api\/customers\/([^/]+)/)?.[1] || (path.startsWith('/customers/details') ? req.nextUrl.searchParams.get('id') : req.nextUrl.searchParams.get('customerId'))
       const propertyId = path.match(/^\/api\/properties\/([^/]+)/)?.[1] || path.match(/^\/property\/(?:details|edit)\/([^/]+)/)?.[1] || req.nextUrl.searchParams.get('propertyId')
-      if (customerId && !['export','import-vcf'].includes(customerId) && !await prisma.customer.count({ where: { id: customerId, advisorId: member.id } })) return NextResponse.json({ error: 'Kayıt erişimi yok' }, { status: 403 })
-      if (propertyId && propertyId !== 'nearby' && !await prisma.property.count({ where: { id: propertyId, OR: [{ portfolioAdvisorId: member.id }, { uploadedById: member.id }] } })) return NextResponse.json({ error: 'Portföy erişimi yok' }, { status: 403 })
+      if (!reading && customerId && !['export','import-vcf'].includes(customerId) && !await prisma.customer.count({ where: { id: customerId, advisorId: member.id } })) return NextResponse.json({ error: 'Kayıt erişimi yok' }, { status: 403 })
+      if (!reading && !changedPropertyId && propertyId && propertyId !== 'nearby' && !await prisma.property.count({ where: { id: propertyId, OR: [{ portfolioAdvisorId: member.id }, { uploadedById: member.id }] } })) return NextResponse.json({ error: 'Portföy erişimi yok' }, { status: 403 })
       if (/^\/api\/customers\/(export|import-vcf)/.test(path)) return NextResponse.json({ error: 'Toplu işlem için yönetici yetkisi gerekli' }, { status: 403 })
       const meetingId = path.match(/^\/api\/crm\/meetings\/([^/]+)/)?.[1]
       if (meetingId && !await prisma.crmMeeting.count({ where: { id: meetingId, customer: { advisorId: member.id } } })) return NextResponse.json({ error: 'Görüşme erişimi yok' }, { status: 403 })

@@ -1,7 +1,8 @@
 import { getServerSession } from 'next-auth'
 import { options } from '@/app/api/auth/[...nextauth]/options'
 import { prisma } from './db'
-import { allRecords, defaults } from './access-control'
+import { defaults } from './access-control'
+import { withSharedReadPermissions } from './shared-record-access'
 export async function serverAccess() {
   const session = await getServerSession(options)
   const user = session?.user?.id
@@ -10,9 +11,10 @@ export async function serverAccess() {
   if (!user) return null
   const policy = await prisma.crmAccessPolicy.findUnique({ where: { id: 'office' } })
   const config = (policy?.data || {}) as { roleTemplates?: Record<string, string[]>; perUser?: Record<string, string[]> }
-  return { ...user, permissions: config.perUser?.[user.id] ?? config.roleTemplates?.[user.role] ?? defaults[user.role] ?? [] }
+  return { ...user, permissions: withSharedReadPermissions(config.perUser?.[user.id] ?? config.roleTemplates?.[user.role] ?? defaults[user.role] ?? []) }
 }
+/** Read scope for listing/customer/owner pages only; never use for mutations. */
 export async function serverRecordScope() {
   const user = await serverAccess()
-  return { id: user?.id || '__NO_ACCESS__', all: !!user && allRecords(user.role) }
+  return { id: user?.id || '__NO_ACCESS__', all: !!user, member: user }
 }

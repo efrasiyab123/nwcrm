@@ -1,4 +1,6 @@
 import PageTitle from '@/components/PageTitle'
+import { serverAccess } from '@/lib/server-record-scope'
+import { canChangeProperty } from '@/lib/access-control'
 import { prisma } from '@/lib/db'
 import { isPrismaTimeoutError } from '@/lib/prisma-timeout'
 import { Metadata } from 'next'
@@ -64,6 +66,9 @@ export default async function PropertyEditPage({ params }: Props) {
     )
   }
   if (!property) notFound()
+  if (!canChangeProperty(await serverAccess(), property)) {
+    return <div className="alert alert-warning">İlanı yalnızca yükleyen kişi veya yönetici düzenleyebilir.</div>
+  }
 
   const latestInspection = property.fieldInspections?.[0] ?? null
 

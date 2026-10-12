@@ -9,9 +9,10 @@ import { toast } from 'react-toastify'
 type Props = {
   propertyId: string
   compact?: boolean
+  canDelete?: boolean
 }
 
-export default function PropertyArchiveActionsButton({ propertyId, compact = false }: Props) {
+export default function PropertyArchiveActionsButton({ propertyId, compact = false, canDelete = false }: Props) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
 
@@ -59,9 +60,9 @@ export default function PropertyArchiveActionsButton({ propertyId, compact = fal
         <Button variant="soft-success" size="sm" onClick={handleRestore} disabled={loading} title="Arsivden Cikar">
           <IconifyIcon icon="solar:restart-bold-duotone" className="align-middle fs-18" />
         </Button>
-        <Button variant="soft-danger" size="sm" onClick={handleHardDelete} disabled={loading} title="Komple Sil">
+        {canDelete && <Button variant="soft-danger" size="sm" onClick={handleHardDelete} disabled={loading} title="Komple Sil">
           <IconifyIcon icon="solar:trash-bin-minimalistic-2-broken" className="align-middle fs-18" />
-        </Button>
+        </Button>}
       </div>
     )
   }
@@ -72,10 +73,10 @@ export default function PropertyArchiveActionsButton({ propertyId, compact = fal
         <IconifyIcon icon="solar:restart-bold-duotone" className="me-1" />
         Arsivden Cikar
       </Button>
-      <Button variant="outline-danger" size="sm" onClick={handleHardDelete} disabled={loading}>
+      {canDelete && <Button variant="outline-danger" size="sm" onClick={handleHardDelete} disabled={loading}>
         <IconifyIcon icon="solar:trash-bin-minimalistic-2-broken" className="me-1" />
         Komple Sil
-      </Button>
+      </Button>}
     </div>
   )
 }

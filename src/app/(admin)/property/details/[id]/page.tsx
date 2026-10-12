@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { serverAccess } from '@/lib/server-record-scope'
-import { permits } from '@/lib/access-control'
+import { permits, canChangeProperty } from '@/lib/access-control'
 import PageTitle from '@/components/PageTitle'
 import { prisma } from '@/lib/db'
 import { isPrismaTimeoutError } from '@/lib/prisma-timeout'
@@ -111,6 +111,8 @@ export default async function PropertyDetailPage({ params, searchParams }: Props
       <div className="row">
         <PropertyDetailView
           property={property}
+          canEdit={canChangeProperty(member, property)}
+          canDelete={canChangeProperty(member, property, 'sil')}
           presentation={presentation}
           latestInspection={latestInspection}
           lienAlert={{
