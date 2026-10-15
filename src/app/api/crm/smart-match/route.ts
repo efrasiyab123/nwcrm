@@ -1,4 +1,5 @@
 import { currentAccess, allRecords } from '@/lib/access-control'
+import { customerOfficeWhere } from '@/lib/office-scope'
 import { NextRequest, NextResponse } from 'next/server'
 import { getSmartMatchDelegate } from '@/lib/smart-match/delegate'
 
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
     const smartMatch = getSmartMatchDelegate()
     const items = await smartMatch.findMany({
       where: {
-        ...(!allRecords(actor.role) ? { customer: { advisorId: actor.id } } : {}),
+        AND: [{ customer: customerOfficeWhere(actor) }, ...(!allRecords(actor.role) ? [{ customer: { advisorId: actor.id } }] : [])],
         property: { deletedAt: null, status: { in: ["Active", "Aktif"] } },
         score: { gte: Number.isFinite(minScore) ? minScore : 50 },
         ...(status ? { status } : {}),

@@ -1,3 +1,4 @@
+import { currentAccess } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { logPersonnelAction } from '@/lib/personnel-action-log'
@@ -22,6 +23,8 @@ function skippedSummary(items: VcfImportPreviewItem[]) {
 }
 
 export async function POST(req: NextRequest) {
+  const importer = await currentAccess(req)
+  if (!importer) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
   try {
     const body = (await req.json()) as {
       contacts?: ParsedVcfEntry[]
@@ -71,6 +74,7 @@ export async function POST(req: NextRequest) {
       try {
         const customer = await prisma.customer.create({
           data: {
+            officeId: importer.officeId,
             adSoyad: source.adSoyad.trim(),
             telefon: validated.telefon,
             telefon2: validated.telefon2 || null,

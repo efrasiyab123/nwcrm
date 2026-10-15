@@ -1,3 +1,5 @@
+import { currentAccess } from '@/lib/access-control'
+import { withCustomerOffice } from '@/lib/office-scope'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import {
@@ -18,7 +20,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'En fazla 5000 kişi içe aktarılabilir' }, { status: 400 })
     }
 
+    // Only this office's contacts are listed as existing; other offices' names stay private.
+    const viewer = await currentAccess(req)
+    if (!viewer) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const existingRows = await prisma.customer.findMany({
+      where: withCustomerOffice(viewer),
       select: { adSoyad: true, telefon: true, telefon2: true },
     })
     const existingIndex = buildExistingPhoneIndex(existingRows)

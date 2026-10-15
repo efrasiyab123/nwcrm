@@ -15,8 +15,8 @@ const OwnersListPage = async ({ searchParams }: { searchParams: SearchParams }) 
   const scope = await serverRecordScope()
   const ownerData = await prisma.customer.findMany({
     where: {
+      AND: [scope.customers],
       OR: [{ tip: 'Malik' }, { roles: { has: 'OWNER' } }],
-      ...(!scope.all ? { advisorId: scope.id } : {}),
       ...(adSoyad ? { adSoyad: { contains: adSoyad, mode: 'insensitive' } } : {}),
       ...(sehir ? { sehir: { contains: sehir, mode: 'insensitive' } } : {}),
       ...(durum ? { durum } : {}),

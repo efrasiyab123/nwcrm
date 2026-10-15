@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from './db'
 import { allRecords, permits, type currentAccess } from './access-control'
+import { withCustomerOffice } from './office-scope'
 import { applyCustomerSearch } from './customer-search-where'
 import { propertyMatches, requestAllowsProperty } from './crm-assistant-property-search'
 import { type AssistantIntent, AssistantInputError } from './crm-assistant-rules'
@@ -8,7 +9,7 @@ import { isActiveTalep, scoreTalepWithProperty } from './smart-match/scoring'
 import type { TalepLike } from './smart-match/types'
 
 type Actor = NonNullable<Awaited<ReturnType<typeof currentAccess>>>
-export const customerScope = (actor: Actor): Prisma.CustomerWhereInput => allRecords(actor.role) ? {} : { advisorId: actor.id }
+export const customerScope = (actor: Actor): Prisma.CustomerWhereInput => withCustomerOffice(actor, allRecords(actor.role) ? {} : { advisorId: actor.id })
 export const propertyScope = (actor: Actor): Prisma.PropertyWhereInput => ({ deletedAt: null, ...(!allRecords(actor.role) ? { OR: [{ portfolioAdvisorId: actor.id }, { uploadedById: actor.id }] } : {}) })
 export async function oneCustomer(actor: Actor, query: string) {
   if (!query.trim()) throw new AssistantInputError('Hangi müşteri? Adını veya telefonunu belirtin.')

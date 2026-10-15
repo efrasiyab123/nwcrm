@@ -6,6 +6,8 @@ import { prisma } from '@/lib/db'
 import Link from 'next/link'
 import { Card, CardBody, Col, Row } from 'react-bootstrap'
 import CustomerDetailContent from './components/CustomerDetailContent'
+import CustomerProfileHub, { type HubOffer, type HubTalep, type HubTask } from './components/CustomerProfileHub'
+import type { TimelineEntry } from '../add/types/talep'
 import { Metadata } from 'next'
 
 export const dynamic = 'force-dynamic'
@@ -34,7 +36,7 @@ export default async function CustomerDetailsPage({ searchParams }: Props) {
   }
 
   const scope = await serverRecordScope()
-  const customer = await prisma.customer.findFirst({ where: { id, ...(!scope.all ? { advisorId: scope.id } : {}) } })
+  const customer = await prisma.customer.findFirst({ where: { AND: [{ id }, scope.customers] } })
 
   if (!customer) {
     return (
@@ -53,12 +55,14 @@ export default async function CustomerDetailsPage({ searchParams }: Props) {
   }
 
   const section = typeof params.section === 'string' && ['edit', 'offers', 'tracking', 'preferences'].includes(params.section) ? params.section : 'profile'
+  const opening = typeof params.ac === 'string' && ['talep', 'mulk', 'takas'].includes(params.ac) ? (params.ac as 'talep' | 'mulk' | 'takas') : undefined
+  const hub = section === 'profile' ? await profileHub(customer, opening) : undefined
   return (
     <>
       <PageTitle subName="Müşteriler" title="Müşteri profili" />
       <Row>
         <Col xs={12}>
-          <CustomerDetailContent customer={customer} section={section} editor={section === 'edit' ? (
+          <CustomerDetailContent customer={customer} section={section} hub={hub} editor={section === 'edit' ? (
             <CustomerAddPreviewProvider>
               <AddCustomer key={customer.id} editId={customer.id} initialData={customer} returnUrl={`/customers/details?id=${customer.id}`} />
             </CustomerAddPreviewProvider>
@@ -66,5 +70,54 @@ export default async function CustomerDetailsPage({ searchParams }: Props) {
         </Col>
       </Row>
     </>
+  )
+}
+
+const OPEN_TASK = (status: unknown) => status !== 'DONE' && status !== 'ARCHIVED'
+
+/** Everyday summary for the profile: requests, offered properties, notes and open reminders. */
+async function profileHub(customer: { id: string; adSoyad: string; telefon: string; talepler: unknown; timeline: unknown }, opening?: 'talep' | 'mulk' | 'takas') {
+  const talepler = (Array.isArray(customer.talepler) ? customer.talepler : [])
+    .filter((t): t is HubTalep => !!t && typeof t === 'object' && typeof (t as { id?: unknown }).id === 'string')
+  const timeline = (Array.isArray(customer.timeline) ? customer.timeline : []) as TimelineEntry[]
+  const [offers, taskRows, matches, showings] = await Promise.all([
+    prisma.customerPropertyOffer.findMany({
+      where: { customerId: customer.id, status: { not: 'ARCHIVED' } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, title: true, transactionType: true, propertyType: true, city: true, district: true, price: true, currency: true, status: true, photos: true },
+    }),
+    prisma.crmTask.findMany({ where: { customerId: customer.id }, select: { id: true, data: true } }),
+    prisma.smartMatch.groupBy({
+      by: ['talepId'],
+      where: { customerId: customer.id, status: { not: 'REJECTED' }, score: { gte: 50 }, property: { deletedAt: null, status: { in: ['Active', 'Aktif'] } } },
+      _count: { _all: true },
+    }),
+    // Empty until the showing-certificate migration is applied, instead of breaking the profile.
+    prisma.showingCertificate
+      .findMany({ where: { customerId: customer.id }, orderBy: { showingAt: 'desc' }, take: 10, select: { id: true, number: true, showingAt: true } })
+      .catch(() => []),
+  ])
+  const tasks: HubTask[] = taskRows
+    .map((row) => ({ id: row.id, data: (row.data || {}) as { title?: string; dueDate?: string; status?: string; taskType?: string } }))
+    .filter((t) => OPEN_TASK(t.data.status))
+    .map((t) => ({ id: t.id, title: t.data.title || 'Görev', dueDate: t.data.dueDate || null, taskType: t.data.taskType || '' }))
+    .sort((a, b) => (a.dueDate ? Date.parse(a.dueDate) : Infinity) - (b.dueDate ? Date.parse(b.dueDate) : Infinity))
+  const hubOffers: HubOffer[] = offers.map((o) => ({
+    id: o.id, title: o.title, transactionType: o.transactionType, propertyType: o.propertyType, city: o.city, district: o.district,
+    price: o.price == null ? null : o.price.toString(), currency: o.currency, status: o.status as HubOffer['status'], photo: o.photos[0] || null,
+  }))
+  return (
+    <CustomerProfileHub
+      customerId={customer.id}
+      customerName={customer.adSoyad}
+      customerPhone={customer.telefon}
+      talepler={talepler}
+      timeline={timeline}
+      offers={hubOffers}
+      tasks={tasks}
+      opening={opening}
+      showings={showings.map((s) => ({ id: s.id, number: s.number, showingAt: s.showingAt.toISOString() }))}
+      matchCounts={Object.fromEntries(matches.map((m) => [m.talepId, m._count._all]))}
+    />
   )
 }

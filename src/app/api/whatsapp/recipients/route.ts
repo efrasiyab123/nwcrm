@@ -3,6 +3,8 @@ import { getToken } from 'next-auth/jwt'
 import { prisma } from '@/lib/db'
 import { normalizePhone } from '@/lib/whatsapp'
 import type { Prisma } from '@prisma/client'
+import { currentAccess } from '@/lib/access-control'
+import { customerOfficeWhere } from '@/lib/office-scope'
 
 async function requireUser(req: NextRequest) {
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
@@ -27,7 +29,10 @@ export async function GET(req: NextRequest) {
   const limit = Math.min(200, Math.max(1, Number(searchParams.get('limit') || 50)))
   const skip = (page - 1) * limit
 
+  const member = await currentAccess(req)
+  if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
   const where: Prisma.CustomerWhereInput = {
+    AND: [customerOfficeWhere(member)],
     ...(tip ? { tip } : {}),
     ...(durum ? { durum } : {}),
     ...(sehir ? { sehir: { contains: sehir, mode: 'insensitive' } } : {}),

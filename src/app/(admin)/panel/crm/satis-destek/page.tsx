@@ -1,5 +1,6 @@
 import PageTitle from '@/components/PageTitle'
 import { prisma } from '@/lib/db'
+import { serverRecordScope } from '@/lib/server-record-scope'
 import AfterSalesSupportView from './components/AfterSalesSupportView'
 
 export const dynamic = 'force-dynamic'
@@ -7,15 +8,16 @@ export const dynamic = 'force-dynamic'
 const SalesSupportPage = async () => {
   const afterSalesDelegate = (prisma as unknown as { afterSalesSupport?: { findMany: Function } }).afterSalesSupport
 
+  const scope = await serverRecordScope()
   const [customers, owners, properties, records] = await Promise.all([
     prisma.customer.findMany({
-      where: { tip: { not: 'Malik' } },
+      where: { AND: [scope.customers, { tip: { not: 'Malik' } }] },
       orderBy: { createdAt: 'desc' },
       take: 500,
       select: { id: true, adSoyad: true, telefon: true, email: true },
     }),
     prisma.customer.findMany({
-      where: { tip: 'Malik' },
+      where: { AND: [scope.customers, { tip: 'Malik' }] },
       orderBy: { createdAt: 'desc' },
       take: 500,
       select: { id: true, adSoyad: true, telefon: true, email: true },
@@ -36,6 +38,7 @@ const SalesSupportPage = async () => {
     }),
     afterSalesDelegate
       ? afterSalesDelegate.findMany({
+          where: { customer: scope.customers },
           orderBy: { createdAt: 'desc' },
           take: 500,
           include: {

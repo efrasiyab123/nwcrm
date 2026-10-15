@@ -1,5 +1,6 @@
 import { createTask, inTaskTransaction } from '@/lib/task-store'
 import { currentAccess, allRecords } from '@/lib/access-control'
+import { customerOfficeWhere } from '@/lib/office-scope'
 import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { prisma } from '@/lib/db'
@@ -11,9 +12,12 @@ export async function GET(req: NextRequest) {
   const customerId = req.nextUrl.searchParams.get('customerId') || undefined
   const propertyId = req.nextUrl.searchParams.get('propertyId') || undefined
   if (!customerId && !propertyId) return NextResponse.json({ error: 'Müşteri veya mülk seçin' }, { status: 400 })
+  const member = await currentAccess(req)
+  if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
   try {
+    // A listing is shared network-wide, but its showings to other offices' customers are not.
     const meetings = await prisma.crmMeeting.findMany({
-      where: { customerId, ...(propertyId ? { properties: { some: { propertyId } } } : {}) },
+      where: { customerId, customer: customerOfficeWhere(member), ...(propertyId ? { properties: { some: { propertyId } } } : {}) },
       include: {
         customer: { select: { id: true, adSoyad: true } },
         actor: { select: { firstName: true, lastName: true, email: true } },

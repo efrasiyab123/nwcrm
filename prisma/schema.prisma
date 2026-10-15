@@ -10,6 +10,11 @@ datasource db {
 }
 
 model User {
+  officeId String?
+  office   Office? @relation(fields: [officeId], references: [id], onDelete: SetNull)
+  officeShareRequests CustomerOfficeShare[] @relation("OfficeShareRequestedBy")
+  officeShareDecisions CustomerOfficeShare[] @relation("OfficeShareDecidedBy")
+  showingCertificates ShowingCertificate[]
   assistantConversations AssistantConversation[]
   uploadedProperties Property[] @relation("PropertyUploader")
   portfolioProperties Property[] @relation("PortfolioAdvisor")
@@ -133,6 +138,9 @@ model NotificationReadReceipt {
 }
 
 model Property {
+  officeId String?
+  office   Office? @relation(fields: [officeId], references: [id], onDelete: SetNull)
+  @@index([officeId])
   uploadedById String?
   uploadedBy User? @relation("PropertyUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
   portfolioAdvisorId String?
@@ -1532,6 +1540,11 @@ model PropertyFeature {
 }
 
 model Customer {
+  officeId String?
+  office   Office? @relation(fields: [officeId], references: [id], onDelete: SetNull)
+  officeShares CustomerOfficeShare[]
+  showingCertificates ShowingCertificate[]
+  @@index([officeId])
   crmDeals CrmDeal[]
   crmTasks CrmTask[]
   roles String[] @default([])
@@ -2990,4 +3003,66 @@ model AssistantPreference {
   userId String @id
   data Json @default("{}")
   updatedAt DateTime @updatedAt
+}
+
+// Franchise offices share one database. Customers belong to an office; listings are
+// visible network-wide. The headquarters office's administrators manage every office.
+model Office {
+  id             String   @id @default(cuid())
+  name           String   @unique
+  city           String   @default("")
+  isHeadquarters Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+  users          User[]
+  customers      Customer[]
+  properties     Property[]
+  customerShares CustomerOfficeShare[]
+}
+
+// Another office asks to work with a customer whose need it saw in the network.
+model CustomerOfficeShare {
+  id            String    @id @default(cuid())
+  customerId    String
+  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  officeId      String
+  office        Office    @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  talepId       String    @default("")
+  note          String    @default("")
+  status        String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  requestedById String
+  requestedBy   User      @relation("OfficeShareRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedById   String?
+  decidedBy     User?     @relation("OfficeShareDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  @@unique([customerId, officeId])
+  @@index([officeId, status])
+}
+
+// Signed property-showing record (yer gösterme belgesi). Signatures stay in this row and the
+// PDF is generated on request for signed-in staff only, never exposed through public media.
+model ShowingCertificate {
+  id                String    @id @default(cuid())
+  number            String    @unique
+  officeId          String
+  customerId        String
+  customer          Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdById       String
+  createdBy         User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  meetingId         String?
+  showingAt         DateTime
+  propertyIds       String[]
+  properties        Json
+  customerName      String
+  customerTc        String    @default("")
+  customerPhone     String    @default("")
+  serviceFee        String    @default("")
+  notes             String    @default("")
+  customerSignature Bytes
+  advisorSignature  Bytes?
+  createdAt         DateTime  @default(now())
+  @@index([customerId])
+  @@index([officeId, showingAt])
 }

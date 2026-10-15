@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { passwordProblem } from '@/lib/password-policy'
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Form, Modal, Table } from 'react-bootstrap'
 import { OFFICE_DEFAULTS, roleLabel } from '@/lib/office-roles'
 import { SHARED_READ_PERMISSIONS, withSharedReadPermissions } from '@/lib/shared-record-access'
 import { toast } from 'react-toastify'
+import NewStaffModal from './NewStaffModal'
 
 type UserItem = {
   id: string
@@ -13,6 +15,7 @@ type UserItem = {
   lastName: string | null
   role: string
   isActive: boolean
+  office?: { name: string } | null
 }
 
 
@@ -149,8 +152,11 @@ export default function PersonelYetkiView() {
   const [policyVersion, setPolicyVersion] = useState<string | null>(null)
   const [policyReady, setPolicyReady] = useState(false)
   const [policySaving, setPolicySaving] = useState(false)
+  // Role templates apply to every office; only headquarters may change them.
+  const [canEditRoles, setCanEditRoles] = useState(false)
+  const [newStaffOpen, setNewStaffOpen] = useState(false)
   useEffect(() => {
-    fetch('/api/access-policy').then(async r => { const row = await r.json(); if (!r.ok) throw new Error(row.error); setRoleTemplates(row.data.roleTemplates); setPerUserPermissions(row.data.perUser); setPolicyVersion(row.updatedAt); setPolicyReady(true) }).catch(e => toast.error(e.message))
+    fetch('/api/access-policy').then(async r => { const row = await r.json(); if (!r.ok) throw new Error(row.error); setRoleTemplates(row.data.roleTemplates); setPerUserPermissions(row.data.perUser); setPolicyVersion(row.updatedAt); setCanEditRoles(!!row.canEditRoles); setPolicyReady(true) }).catch(e => toast.error(e.message))
   }, [])
   async function savePolicy() {
     setPolicySaving(true)
@@ -271,8 +277,9 @@ export default function PersonelYetkiView() {
 
   const handleResetPassword = async () => {
     if (!passwordModalUser) return
-    if (newPassword.trim().length < 6) {
-      toast.error('Yeni sifre en az 6 karakter olmalidir.')
+    const passwordError = passwordProblem(newPassword.trim())
+    if (passwordError) {
+      toast.error(passwordError)
       return
     }
     setPasswordSaving(true)
@@ -368,9 +375,12 @@ export default function PersonelYetkiView() {
   return (
     <div className="d-flex flex-column gap-3">
       <div className="alert alert-info mb-0">
-        Tüm aktif kullanıcılar ilanları, müşterileri ve mülk sahiplerini görüntüleyebilir. İlanları yalnızca yükleyen kişi veya yönetici değiştirebilir; düzenleme ve silme izinleri ayrıca uygulanır.
+        İlanlar tüm ofislerde görünür, yalnızca sahibi olan ofis değiştirir. Müşteriler ofise özeldir; başka ofis ancak paylaşım onayıyla görür. Bu ekranda yalnızca kendi ofisinizin personelini yönetebilir ve kendinizde olan yetkileri verebilirsiniz.
       </div>
-      <Card>
+      {!canEditRoles && policyReady && (
+        <div className="alert alert-secondary mb-0">Rol şablonları tüm ofisler için ortaktır ve genel merkez tarafından düzenlenir. Personelinize özel yetkiyi aşağıdaki listeden verebilirsiniz.</div>
+      )}
+      <Card className={canEditRoles ? undefined : 'd-none'}>
         <CardHeader>
           <CardTitle as="h5" className="mb-0">
             Dinamik Yetki Rolleri
@@ -413,15 +423,21 @@ export default function PersonelYetkiView() {
           <CardTitle as="h5" className="mb-0">
             Kullanici Onay / Yetki
           </CardTitle>
-          <Button variant="outline-primary" size="sm" onClick={fetchUsers} disabled={loading}>
-            Yenile
-          </Button>
+          <div className="d-flex gap-2">
+            <Button variant="primary" size="sm" onClick={() => setNewStaffOpen(true)}>
+              Personel ekle
+            </Button>
+            <Button variant="outline-primary" size="sm" onClick={fetchUsers} disabled={loading}>
+              Yenile
+            </Button>
+          </div>
         </CardHeader>
         <CardBody>
           <Table responsive hover className="align-middle mb-0">
             <thead>
               <tr>
                 <th>Kullanici</th>
+                <th>Ofis</th>
                 <th>E-posta</th>
                 <th>Onay</th>
                 <th>Rol</th>
@@ -433,6 +449,7 @@ export default function PersonelYetkiView() {
               {activeUsers.map((u) => (
                 <tr key={u.id}>
                   <td>{[u.firstName, u.lastName].filter(Boolean).join(' ') || '—'}</td>
+                  <td className="small">{u.office?.name || 'Merkez'}</td>
                   <td>{u.email}</td>
                   <td>
                     <Form.Check
@@ -484,7 +501,7 @@ export default function PersonelYetkiView() {
               ))}
               {newUsers.length > 0 && (
                 <tr>
-                  <td colSpan={6} className="bg-light fw-semibold">
+                  <td colSpan={7} className="bg-light fw-semibold">
                     Yeni Kullanıcılar ({newUsers.length})
                   </td>
                 </tr>
@@ -492,6 +509,7 @@ export default function PersonelYetkiView() {
               {newUsers.map((u) => (
                 <tr key={u.id}>
                   <td>{[u.firstName, u.lastName].filter(Boolean).join(' ') || '—'}</td>
+                  <td className="small">{u.office?.name || 'Merkez'}</td>
                   <td>{u.email}</td>
                   <td>
                     <Form.Check
@@ -668,7 +686,7 @@ export default function PersonelYetkiView() {
             <Form.Label>Yeni Sifre</Form.Label>
             <Form.Control
               type="text"
-              placeholder="En az 6 karakter"
+              placeholder="En az 8 karakter, harf ve rakam"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               disabled={passwordSaving}
@@ -691,6 +709,7 @@ export default function PersonelYetkiView() {
           </Button>
         </Modal.Footer>
       </Modal>
+      <NewStaffModal show={newStaffOpen} roles={roleNames} onClose={() => setNewStaffOpen(false)} onCreated={() => { setNewStaffOpen(false); void fetchUsers() }} />
     </div>
   )
 }

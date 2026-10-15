@@ -2,6 +2,7 @@ import { currentAccess, allRecords } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { prisma } from '@/lib/db'
+import { userOfficeWhere } from '@/lib/office-scope'
 import { createTask, listTasks } from '@/lib/task-store'
 import type { ChecklistItem, TaskComment, TaskLabel } from '@/lib/task-store'
 
@@ -16,7 +17,9 @@ export async function GET(req: NextRequest) {
   try {
     const actor = await currentAccess(req)
     if (!actor) return NextResponse.json({ error: "Oturum gerekli" }, { status: 401 })
-    const tasks = (await listTasks()).filter(t => allRecords(actor.role) || t.createdByUserId === actor.id || t.assigneeUserIds?.includes(actor.id) || t.assigneeUserId === actor.id)
+    // Managers see their own office's tasks; headquarters administrators see all offices.
+    const officeUserIds = new Set((await prisma.user.findMany({ where: userOfficeWhere(actor), select: { id: true } })).map((u) => u.id))
+    const tasks = (await listTasks()).filter(t => (allRecords(actor.role) && (actor.networkAdmin || officeUserIds.has(t.createdByUserId))) || t.createdByUserId === actor.id || t.assigneeUserIds?.includes(actor.id) || t.assigneeUserId === actor.id)
     const userIds = Array.from(
       new Set(tasks.flatMap((t) => [...(t.assigneeUserIds || []), t.assigneeUserId, t.createdByUserId]).filter(Boolean) as string[]),
     )

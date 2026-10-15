@@ -1,3 +1,5 @@
+import { currentAccess } from '@/lib/access-control'
+import { withCustomerOffice } from '@/lib/office-scope'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 
@@ -29,8 +31,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     if (!durum) return NextResponse.json({ error: 'Durum zorunlu' }, { status: 400 })
 
-    const customer = await prisma.customer.findUnique({
-      where: { id },
+    const viewer = await currentAccess(req)
+    if (!viewer) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
+    const customer = await prisma.customer.findFirst({
+      where: withCustomerOffice(viewer, { id }),
       select: { id: true, talepler: true, ozelNot: true },
     })
     if (!customer) return NextResponse.json({ error: 'Basvuru bulunamadi' }, { status: 404 })

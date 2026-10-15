@@ -52,7 +52,7 @@ export default async function CustomerListPrintPage({
 }) {
   const params = await searchParams
   const scope = await serverRecordScope()
-  const where = await applyCustomerSearch(prisma, { ...buildWhere(params ?? {}), ...(!scope.all ? { advisorId: scope.id } : {}) }, params.q)
+  const where = await applyCustomerSearch(prisma, { AND: [buildWhere(params ?? {}), scope.customers] }, params.q)
 
   const customers = await prisma.customer.findMany({
     where,

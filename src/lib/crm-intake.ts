@@ -1,3 +1,4 @@
+import { HQ_OFFICE_ID } from './office-scope'
 import { prisma } from './db'
 import { normalizedPhone } from './crm-workflow'
 import { workflowSettings } from './crm-automation'
@@ -28,6 +29,7 @@ export async function ingestCrmLead(input: { name: string; phone: string; source
           })
         const c = await tx.customer.create({
           data: {
+            officeId: HQ_OFFICE_ID, // web leads arrive at headquarters, which can route them
             adSoyad: input.name.trim().slice(0, 200),
             telefon: phone,
             email: '',

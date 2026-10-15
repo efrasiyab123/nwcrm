@@ -2,7 +2,8 @@
 import { useEffect, useId, useState } from 'react'
 import Link from 'next/link'
 import { Alert, Badge, Button, Card, Form, Modal } from 'react-bootstrap'
-import { OFFER_STATUSES, OFFER_TYPES, type OfferInput } from '@/lib/customer-property-offers'
+import { OFFER_STATUSES, type OfferInput } from '@/lib/customer-property-offers'
+import PropertyOfferFields, { Field, OfferPhotos, emptyOfferDraft, offerPayload, type OfferDraft } from './PropertyOfferFields'
 
 type CustomerOption = { id: string; adSoyad: string }
 type Offer = OfferInput & {
@@ -12,26 +13,8 @@ type Offer = OfferInput & {
   customer: CustomerOption
   createdBy: { firstName: string | null; lastName: string | null; email: string }
 }
-type Draft = Omit<OfferInput, 'price' | 'area'> & { price: string; area: string }
-const empty = (customerId = ''): Draft => ({
-  customerId,
-  title: '',
-  transactionType: 'SALE',
-  propertyType: 'Daire',
-  city: '',
-  district: '',
-  neighborhood: '',
-  address: '',
-  price: '',
-  currency: 'TRY',
-  area: '',
-  rooms: '',
-  parcel: '',
-  description: '',
-  notes: '',
-  photos: [],
-  status: 'NEW',
-})
+type Draft = OfferDraft
+const empty = emptyOfferDraft
 async function request(url: string, init?: RequestInit) {
   const r = await fetch(url, { cache: 'no-store', ...init })
   const d = await r.json()
@@ -102,47 +85,6 @@ function CustomerSearch({ onSelect }: { onSelect: (c: CustomerOption) => void })
     </div>
   )
 }
-function Field({
-  label,
-  value,
-  onChange,
-  required = false,
-  type = 'text',
-  maxLength = 200,
-  placeholder = '',
-  wide = false,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  required?: boolean
-  type?: string
-  maxLength?: number
-  placeholder?: string
-  wide?: boolean
-}) {
-  const id = useId()
-  return (
-    <Form.Group controlId={id} className={wide ? 'col-12' : 'col-md-6'}>
-      <Form.Label>
-        {label}
-        {required ? ' *' : ''}
-      </Form.Label>
-      <Form.Control
-        as={type === 'textarea' ? 'textarea' : undefined}
-        type={type === 'textarea' ? undefined : type}
-        rows={type === 'textarea' ? 3 : undefined}
-        required={required}
-        value={value}
-        maxLength={maxLength}
-        min={type === 'number' ? '0.01' : undefined}
-        step={type === 'number' ? '0.01' : undefined}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </Form.Group>
-  )
-}
 export default function CustomerPropertyOffers({ customerId, customerName }: { customerId?: string; customerName?: string }) {
   const [items, setItems] = useState<Offer[]>([]),
     [total, setTotal] = useState(0),
@@ -198,31 +140,6 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
     setCustomer(offer?.customer || (customerId ? { id: customerId, adSoyad: customerName || 'Müşteri' } : null))
     setOpen(true)
   }
-  async function upload(files: File[]) {
-    if (!files.length) return
-    if (draft.photos.length + files.length > 20) {
-      setFormError('En fazla 20 fotoğraf ekleyebilirsiniz.')
-      return
-    }
-    if (files.some((f) => f.size > 10 * 1024 * 1024)) {
-      setFormError('Her fotoğraf en fazla 10 MB olmalı.')
-      return
-    }
-    setUploading(true)
-    setFormError('')
-    try {
-      for (const file of files) {
-        const body = new FormData()
-        body.append('file', file)
-        const d = await request('/api/crm/property-offers/photos', { method: 'POST', body })
-        setDraft((p) => ({ ...p, photos: [...p.photos, d.url] }))
-      }
-    } catch (e) {
-      setFormError(e instanceof Error ? `${e.message} Başarıyla yüklenen fotoğraflar korundu.` : 'Fotoğraf yüklenemedi')
-    } finally {
-      setUploading(false)
-    }
-  }
   async function save(e: React.FormEvent) {
     e.preventDefault()
     if (!customer) {
@@ -236,10 +153,8 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
         method: editing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...draft,
+          ...offerPayload(draft),
           customerId: customer.id,
-          area: draft.area === '' ? null : Number(draft.area),
-          price: draft.price || null,
           ...(editing ? { updatedAt: editing.updatedAt } : {}),
         }),
       })
@@ -415,117 +330,10 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
                   ) : (
                     <CustomerSearch onSelect={setCustomer} />
                   )}
-                  <div className="row g-3">
-                    <Field
-                      label="Mülk başlığı"
-                      required
-                      wide
-                      value={draft.title}
-                      onChange={(v) => change('title', v)}
-                      placeholder="Yazır’da satılık 3+1 daire"
-                    />
-                    <Form.Group className="col-md-6" controlId={`${formId}-transaction`}>
-                      <Form.Label>İşlem</Form.Label>
-                      <Form.Select
-                        value={draft.transactionType}
-                        onChange={(e) => change('transactionType', e.target.value as Draft['transactionType'])}>
-                        <option value="SALE">Satılık</option>
-                        <option value="RENT">Kiralık</option>
-                      </Form.Select>
-                    </Form.Group>
-                    <Form.Group className="col-md-6" controlId={`${formId}-type`}>
-                      <Form.Label>Mülk türü</Form.Label>
-                      <Form.Select value={draft.propertyType} onChange={(e) => change('propertyType', e.target.value)}>
-                        {OFFER_TYPES.map((t) => (
-                          <option key={t}>{t}</option>
-                        ))}
-                      </Form.Select>
-                    </Form.Group>
-                    <Field label="İl / bölge" required value={draft.city} onChange={(v) => change('city', v)} maxLength={100} />
-                    <Field label="İlçe" value={draft.district} onChange={(v) => change('district', v)} maxLength={100} />
-                    <Field label="Mahalle / mevki" value={draft.neighborhood} onChange={(v) => change('neighborhood', v)} maxLength={150} />
-                    <Field label="Ada / parsel" value={draft.parcel} onChange={(v) => change('parcel', v)} maxLength={100} />
-                    <Field label="Açık adres" wide value={draft.address} onChange={(v) => change('address', v)} maxLength={1000} />
-                    <Field
-                      label={draft.transactionType === 'RENT' ? 'İstenen aylık kira' : 'İstenen satış fiyatı'}
-                      type="number"
-                      value={draft.price}
-                      onChange={(v) => change('price', v)}
-                      placeholder="Bilinmiyorsa boş bırakın"
-                    />
-                    <Form.Group className="col-md-6" controlId={`${formId}-currency`}>
-                      <Form.Label>Para birimi</Form.Label>
-                      <Form.Select value={draft.currency} onChange={(e) => change('currency', e.target.value)}>
-                        {['TRY', 'USD', 'EUR', 'GBP'].map((c) => (
-                          <option key={c}>{c}</option>
-                        ))}
-                      </Form.Select>
-                    </Form.Group>
-                    <Field label="Brüt alan (m²)" type="number" value={draft.area} onChange={(v) => change('area', v)} />
-                    <Field label="Oda sayısı" value={draft.rooms} onChange={(v) => change('rooms', v)} maxLength={40} placeholder="Örn. 3+1" />
-                    <Field
-                      label="Mülkün özellikleri"
-                      wide
-                      type="textarea"
-                      value={draft.description}
-                      onChange={(v) => change('description', v)}
-                      maxLength={10000}
-                      placeholder="Kat, bina yaşı, cephe, kullanım durumu, tapu bilgisi…"
-                    />
-                  </div>
+                  <PropertyOfferFields draft={draft} onChange={change} />
                 </div>
                 <div className="col-lg-5">
-                  <h5>
-                    Fotoğraflar <span className="text-muted">({draft.photos.length}/20)</span>
-                  </h5>
-                  <Form.Control
-                    aria-label="Sunulan mülk fotoğrafları"
-                    type="file"
-                    multiple
-                    accept="image/jpeg,image/png,image/webp,image/avif"
-                    disabled={busy || draft.photos.length >= 20}
-                    onChange={(e) => {
-                      const input = e.target as HTMLInputElement
-                      void upload(Array.from(input.files || []))
-                      input.value = ''
-                    }}
-                  />
-                  <p className="small text-muted mt-2">Fotoğraf zorunlu değil. Her biri en fazla 10 MB; ilk fotoğraf kapaktır.</p>
-                  {uploading && <p role="status">Fotoğraflar yükleniyor…</p>}
-                  <div className="row g-2 mb-4">
-                    {draft.photos.map((url, i) => (
-                      <div key={url} className="col-6">
-                        <div className="border rounded p-2">
-                          <a href={url} target="_blank" rel="noopener noreferrer">
-                            <img src={url} alt={`Mülk fotoğrafı ${i + 1}`} className="w-100 rounded" style={{ height: 120, objectFit: 'cover' }} />
-                          </a>
-                          <div className="d-flex flex-wrap gap-1 mt-2">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={i === 0 ? 'primary' : 'outline-secondary'}
-                              disabled={i === 0}
-                              onClick={() => change('photos', [url, ...draft.photos.filter((p) => p !== url)])}>
-                              {i === 0 ? 'Kapak' : 'Kapak yap'}
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline-danger"
-                              aria-label={`Fotoğraf ${i + 1} kaldır`}
-                              onClick={() =>
-                                change(
-                                  'photos',
-                                  draft.photos.filter((p) => p !== url),
-                                )
-                              }>
-                              Kaldır
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <OfferPhotos draft={draft} onChange={(photos) => change('photos', photos)} onBusy={setUploading} />
                   <Form.Group controlId={`${formId}-status`} className="mb-3">
                     <Form.Label>Değerlendirme durumu</Form.Label>
                     <Form.Select value={draft.status} onChange={(e) => change('status', e.target.value as Draft['status'])}>

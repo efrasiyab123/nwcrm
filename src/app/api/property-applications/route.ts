@@ -1,3 +1,6 @@
+import { withCustomerOffice } from '@/lib/office-scope'
+import { currentAccess } from '@/lib/access-control'
+import { HQ_OFFICE_ID } from '@/lib/office-scope'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 
@@ -20,12 +23,12 @@ function parseTalepler(value: unknown): WebTalep[] {
   return value.filter((v): v is WebTalep => typeof v === 'object' && v !== null) as WebTalep[]
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const viewer = await currentAccess(req)
+    if (!viewer) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const list = await prisma.customer.findMany({
-      where: {
-        OR: [{ tip: 'WebTalep' }, { kaynak: 'Web Sitesi Talebi' }],
-      },
+      where: withCustomerOffice(viewer, { OR: [{ tip: 'WebTalep' }, { kaynak: 'Web Sitesi Talebi' }] }),
       orderBy: { createdAt: 'desc' },
       take: 500,
       select: {
@@ -50,6 +53,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const member = await currentAccess(req)
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>
     const adSoyad = String(body.adSoyad || '').trim()
     const telefon = String(body.telefon || '').trim()
@@ -77,6 +81,7 @@ export async function POST(req: NextRequest) {
 
     const customer = await prisma.customer.create({
       data: {
+        officeId: member?.officeId ?? HQ_OFFICE_ID,
         tip: 'WebTalep',
         adSoyad,
         telefon,

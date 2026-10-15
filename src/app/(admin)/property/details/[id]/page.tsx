@@ -1,3 +1,5 @@
+import PropertyMatches from '@/components/crm/PropertyMatches'
+import { maskForeignListing } from '@/lib/office-scope'
 import Link from 'next/link'
 import { serverAccess } from '@/lib/server-record-scope'
 import { permits, canChangeProperty } from '@/lib/access-control'
@@ -71,6 +73,8 @@ export default async function PropertyDetailPage({ params, searchParams }: Props
     )
   }
   if (!property) notFound()
+  // Another office's listing: owner contact, private notes and documents are hidden.
+  if (member) property = maskForeignListing(member, property)
 
   const latestInspection = property.fieldInspections?.[0] ?? null
   let lienAlert: any = { _count: { _all: 0 }, _sum: { remainingAmount: null } }
@@ -105,6 +109,11 @@ export default async function PropertyDetailPage({ params, searchParams }: Props
           href={`/property/details/${id}${presentation ? '?view=internal' : ''}`}>
           {presentation ? 'Tüm bilgileri göster' : 'Sunum moduna geç'}
         </Link>
+        {presentation && (
+          <Link prefetch={false} className="btn btn-success flex-shrink-0" href={`/property/details/${id}?view=internal#uygun-musteriler`}>
+            Uygun müşterileri gör
+          </Link>
+        )}
       </div>
       {!presentation && member && permits(member, 'finans.sozlesmeler.goruntule') && <Link className="btn btn-primary mb-3 me-2" href={`/panel/finans/sozlesmeler?propertyId=${encodeURIComponent(id)}`}>Sözleşme Hazırla</Link>}
       {!presentation && member && permits(member, 'ilan.ekle') && <Link className="btn btn-outline-primary mb-3" href={`/property/add?copyFrom=${encodeURIComponent(id)}`}>Benzer İlan Oluştur</Link>}
@@ -123,6 +132,7 @@ export default async function PropertyDetailPage({ params, searchParams }: Props
         />
         {!presentation && <OwnerDetails property={property} />}
       </div>
+      {!presentation && <PropertyMatches propertyId={id} />}
     </>
   )
 }

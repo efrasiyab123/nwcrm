@@ -1,4 +1,5 @@
 import { currentAccess, allRecords } from '@/lib/access-control'
+import { customerOfficeWhere } from '@/lib/office-scope'
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
     if (!Number.isInteger(page)) return NextResponse.json({ error: 'Geçersiz sayfa' }, { status: 400 })
     const contains = { contains: q, mode: 'insensitive' as const }
     const where: Prisma.CustomerPropertyOfferWhereInput = {
-      ...(!allRecords(actor.role) ? { customer: { advisorId: actor.id } } : {}),
+      AND: [{ customer: customerOfficeWhere(actor) }, ...(!allRecords(actor.role) ? [{ customer: { advisorId: actor.id } }] : [])],
       customerId: params.get('customerId') || undefined,
       status,
       ...(q

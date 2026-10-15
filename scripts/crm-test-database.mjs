@@ -41,6 +41,9 @@ for (let i = 1; i <= 5; i++)
       32.4846 + i * 0.005,
     ],
   )
+// Same headquarters backfill as migration 20261015120000_franchise_offices.
+await db.query(`INSERT INTO "Office" (id,name,city,"isHeadquarters","updatedAt") VALUES ('office-hq','Konya Merkez','Konya',true,NOW())`)
+for (const table of ['User', 'Customer', 'Property']) await db.query(`UPDATE "${table}" SET "officeId"='office-hq' WHERE "officeId" IS NULL`)
 const server = new PGLiteSocketServer({ db, host: '127.0.0.1', port: 55432, maxConnections: 10 })
 await server.start()
 console.log('Isolated CRM database ready on 127.0.0.1:55432')

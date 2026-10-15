@@ -3,6 +3,7 @@ import { currentAccess, permits } from '@/lib/access-control'
 import { prisma } from '@/lib/db'
 import { followUpKey, listCustomerFollowUps } from '@/lib/crm-customer-followups'
 import { followUpScope } from '@/lib/crm-customer-followup-rules'
+import { withCustomerOffice } from '@/lib/office-scope'
 
 export async function GET(req: NextRequest) {
   const actor = await currentAccess(req)
@@ -41,7 +42,7 @@ export async function PATCH(req: NextRequest) {
   try {
     return await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(823744)`
-      const customer = await tx.customer.findFirst({ where: { id: body.customerId, ...followUpScope(actor) }, select: { id: true, adSoyad: true } })
+      const customer = await tx.customer.findFirst({ where: withCustomerOffice(actor, { id: body.customerId, ...followUpScope(actor) }), select: { id: true, adSoyad: true } })
       if (!customer) return NextResponse.json({ error: 'Müşteri bulunamadı veya yetkiniz yok' }, { status: 404 })
       const id = followUpKey(customer.id)
       const previous = await tx.crmAccessPolicy.findUnique({ where: { id } })

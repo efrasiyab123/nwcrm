@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { currentAccess } from '@/lib/access-control'
+import { customerOfficeWhere } from '@/lib/office-scope'
 
 const includes = {
   customer: { select: { id: true, adSoyad: true, telefon: true, email: true } },
@@ -31,13 +33,16 @@ const createTimelineEntry = (text: string) => ({
   text,
 })
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const member = await currentAccess(req)
+    if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const afterSalesDelegate = (prisma as unknown as { afterSalesSupport?: { findMany: Function } }).afterSalesSupport
     if (!afterSalesDelegate) {
       return NextResponse.json([])
     }
     const rows = await afterSalesDelegate.findMany({
+      where: { customer: customerOfficeWhere(member) },
       orderBy: { createdAt: 'desc' },
       take: 500,
       include: includes,

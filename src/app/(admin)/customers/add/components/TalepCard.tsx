@@ -19,15 +19,28 @@ const formatMoneyInput = (value: string) => {
   return Number(digits).toLocaleString('tr-TR')
 }
 
+/** Filled optional fields, so an existing request never hides entered data behind the toggle. */
+export function countAdvancedCriteria(t: TalepItem): number {
+  const autoSemt = [t.ilce, t.mahalle].filter(Boolean).join(' / ')
+  return [
+    t.durum !== 'Aktif', t.paraBirimi !== 'TRY', t.minM2, t.maxM2, t.odaMax, t.banyoMin, t.katMin, t.katMax, t.binaYasiMax,
+    t.ulke && !/^(türkiye|turkiye|turkey)$/i.test(t.ulke), t.lat != null, t.semtBolge && t.semtBolge !== autoSemt, t.bolgeFiyati,
+    t.ozellikler.length > 0, t.manzara && t.manzara !== 'yok', t.aciliyet && t.aciliyet !== 'normal', t.hedefTarih, t.ekCephe,
+    t.isitma, t.ozelKriterler,
+  ].filter(Boolean).length
+}
+
 type TalepCardProps = {
   index: number
   talep: TalepItem
   onChange: (t: TalepItem) => void
   onRemove: () => void
   canRemove: boolean
+  /** Inside a dialog the dialog title replaces the card header. */
+  embedded?: boolean
 }
 
-export default function TalepCard({ index, talep, onChange, onRemove, canRemove }: TalepCardProps) {
+export default function TalepCard({ index, talep, onChange, onRemove, canRemove, embedded = false }: TalepCardProps) {
   const [mapCenter, setMapCenter] = useState({ lat: talep.lat ?? 37.8714, lng: talep.lng ?? 32.4846 })
   const [mapLoading, setMapLoading] = useState(false)
   const [nearby, setNearby] = useState<{ total: number; properties: { id: string; title: string; latitude: number; longitude: number; distance: number }[] }>({ total: 0, properties: [] })
@@ -54,26 +67,9 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
 
   const ilceSecenekleri = useMemo(() => CITY_DISTRICTS[talep.sehir] ?? [], [talep.sehir])
 
-  const butceAralik = useMemo(() => {
-    const a = talep.butceMin?.trim()
-    const b = talep.butceMax?.trim()
-    if (!a && !b) return ''
-    return a && b ? `${a} - ${b}` : a || b || ''
-  }, [talep.butceMin, talep.butceMax])
 
-  const m2Aralik = useMemo(() => {
-    const a = talep.minM2?.trim()
-    const b = talep.maxM2?.trim()
-    if (!a && !b) return ''
-    return a && b ? `${a} - ${b}` : a || b || ''
-  }, [talep.minM2, talep.maxM2])
-
-  const katAralik = useMemo(() => {
-    const a = talep.katMin?.trim()
-    const b = talep.katMax?.trim()
-    if (!a && !b) return ''
-    return a && b ? `${a} - ${b}` : a || b || ''
-  }, [talep.katMin, talep.katMax])
+  const advancedCount = countAdvancedCriteria(talep)
+  const [showMore, setShowMore] = useState(advancedCount > 0)
 
   const latestTalep = useRef(talep)
   latestTalep.current = talep
@@ -187,24 +183,26 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
   const markerPosition = talep.lat != null && talep.lng != null ? { lat: talep.lat, lng: talep.lng } : null
 
   return (
-    <Card className="border">
-      <CardHeader className="d-flex justify-content-between align-items-center bg-light-subtle">
+    <Card className={embedded ? 'border-0 shadow-none mb-0 bg-transparent' : 'border'}>
+      {!embedded && <CardHeader className="d-flex justify-content-between align-items-center bg-light-subtle">
         <CardTitle as="h5" className="mb-0">Talep {index + 1}</CardTitle>
         {canRemove && (
           <Button variant="outline-danger" size="sm" onClick={onRemove}>
             <IconifyIcon icon="solar:trash-bin-2-broken" /> Kaldır
           </Button>
         )}
-      </CardHeader>
-      <CardBody>
-        {/* 1. SATIR - 4 dropdown */}
+      </CardHeader>}
+      <CardBody className={embedded ? 'p-0' : undefined}>
+        {/* Temel bilgiler: talep girmek için yeterli */}
         <Row className="g-2 mb-3">
           <Col md={3}>
             <Form.Group>
-              <Form.Label>Durum</Form.Label>
-              <Form.Select value={talep.durum} onChange={(e) => update({ durum: e.target.value })}>
-                <option value="Aktif">Aktif</option>
-                <option value="Pasif">Pasif</option>
+              <Form.Label>İşlem Tipi</Form.Label>
+              <Form.Select value={talep.islemTipi} onChange={(e) => update({ islemTipi: e.target.value })}>
+                <option value="Satılık">Satılık</option>
+                <option value="Kiralık">Kiralık</option>
+                <option value="Günlük Kiralık">Günlük Kiralık</option>
+                <option value="Devren">Devren</option>
               </Form.Select>
             </Form.Group>
           </Col>
@@ -220,127 +218,19 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
           </Col>
           <Col md={3}>
             <Form.Group>
-              <Form.Label>İşlem Tipi</Form.Label>
-              <Form.Select value={talep.islemTipi} onChange={(e) => update({ islemTipi: e.target.value })}>
-                <option value="Satılık">Satılık</option>
-                <option value="Kiralık">Kiralık</option>
-                <option value="Günlük Kiralık">Günlük Kiralık</option>
-                <option value="Devren">Devren</option>
-              </Form.Select>
-            </Form.Group>
-          </Col>
-          <Col md={3}>
-            <Form.Group>
-              <Form.Label>Para Birimi</Form.Label>
-              <Form.Select value={talep.paraBirimi} onChange={(e) => update({ paraBirimi: e.target.value })}>
-                <option value="TRY">TRY</option>
-                <option value="USD">USD</option>
-                <option value="EUR">EUR</option>
-              </Form.Select>
-            </Form.Group>
-          </Col>
-        </Row>
-
-        {/* 2. SATIR - Bütçe & m² */}
-        <Row className="g-2 mb-3">
-          <Col md={2}>
-            <Form.Group>
               <Form.Label>Bütçe Min</Form.Label>
               <Form.Control value={talep.butceMin} onChange={(e) => update({ butceMin: formatMoneyInput(e.target.value) })} placeholder="" inputMode="numeric" />
             </Form.Group>
           </Col>
-          <Col md={2}>
+          <Col md={3}>
             <Form.Group>
               <Form.Label>Bütçe Max</Form.Label>
               <Form.Control value={talep.butceMax} onChange={(e) => update({ butceMax: formatMoneyInput(e.target.value) })} placeholder="" inputMode="numeric" />
             </Form.Group>
           </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Aralık (otomatik)</Form.Label>
-              <Form.Control readOnly className="bg-light" value={butceAralik} />
-              <Form.Text className="text-muted">Min/Max girince otomatik &quot;min - max&quot; şeklinde görünür.</Form.Text>
-            </Form.Group>
-          </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Min m²</Form.Label>
-              <Form.Control value={talep.minM2} onChange={(e) => update({ minM2: e.target.value })} placeholder="" />
-            </Form.Group>
-          </Col>
         </Row>
-
-        {/* 3. SATIR - Max m², Oda, Banyo */}
         <Row className="g-2 mb-3">
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Max m²</Form.Label>
-              <Form.Control value={talep.maxM2} onChange={(e) => update({ maxM2: e.target.value })} placeholder="" />
-            </Form.Group>
-          </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Aralık (otomatik)</Form.Label>
-              <Form.Control readOnly className="bg-light" value={m2Aralik} />
-            </Form.Group>
-          </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Oda Min</Form.Label>
-              <Form.Control value={talep.odaMin} onChange={(e) => update({ odaMin: e.target.value })} placeholder="" />
-            </Form.Group>
-          </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Oda Max</Form.Label>
-              <Form.Control value={talep.odaMax} onChange={(e) => update({ odaMax: e.target.value })} placeholder="" />
-            </Form.Group>
-          </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Banyo Min</Form.Label>
-              <Form.Control value={talep.banyoMin} onChange={(e) => update({ banyoMin: e.target.value })} placeholder="" />
-            </Form.Group>
-          </Col>
-        </Row>
-
-        {/* 4. SATIR - Kat, Bina Yaşı, Ülke */}
-        <Row className="g-2 mb-3">
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Aralık (otomatik)</Form.Label>
-              <Form.Control readOnly className="bg-light" value={katAralik} />
-            </Form.Group>
-          </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Kat Min</Form.Label>
-              <Form.Control value={talep.katMin} onChange={(e) => update({ katMin: e.target.value })} placeholder="" />
-            </Form.Group>
-          </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Kat Max</Form.Label>
-              <Form.Control value={talep.katMax} onChange={(e) => update({ katMax: e.target.value })} placeholder="" />
-            </Form.Group>
-          </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Bina Yaşı Max</Form.Label>
-              <Form.Control value={talep.binaYasiMax} onChange={(e) => update({ binaYasiMax: e.target.value })} placeholder="" />
-            </Form.Group>
-          </Col>
-          <Col md={2}>
-            <Form.Group>
-              <Form.Label>Ülke</Form.Label>
-              <Form.Control value={talep.ulke} onChange={(e) => update({ ulke: e.target.value })} placeholder="Türkiye" />
-            </Form.Group>
-          </Col>
-        </Row>
-
-        {/* 5. SATIR - Şehir, İlçe, Mahalle */}
-        <Row className="g-2 mb-3">
-          <Col md={4}>
+          <Col md={3}>
             <Form.Group>
               <Form.Label>Şehir</Form.Label>
               <Form.Select value={talep.sehir} onChange={(e) => update({ sehir: e.target.value, ilce: '', mahalle: '' })}>
@@ -351,7 +241,7 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
               </Form.Select>
             </Form.Group>
           </Col>
-          <Col md={4}>
+          <Col md={3}>
             <Form.Group>
               <Form.Label>İlçe</Form.Label>
               <Form.Select
@@ -370,7 +260,7 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
               </Form.Select>
             </Form.Group>
           </Col>
-          <Col md={4}>
+          <Col md={3}>
             <Form.Group>
               <Form.Label>Mahalle</Form.Label>
               <Form.Control
@@ -384,8 +274,105 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
               />
             </Form.Group>
           </Col>
-          <Col xs={12}>
-            <Form.Text className="text-muted">Şehir/ilçe/mahalle + harita lokasyonu birlikte çalışır.</Form.Text>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Oda Min</Form.Label>
+              <Form.Control value={talep.odaMin} onChange={(e) => update({ odaMin: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+        </Row>
+        {/* Açıklama (kısa) */}
+        <Form.Group>
+          <Form.Label>Açıklama (kısa)</Form.Label>
+          <Form.Control as="textarea" rows={3} value={talep.aciklama} onChange={(e) => update({ aciklama: e.target.value })} placeholder="Örn. okula yakın, ara kat olsun" />
+        </Form.Group>
+
+        <Button
+          type="button"
+          variant="link"
+          className="px-0 mt-2"
+          aria-expanded={showMore}
+          aria-controls={`${talep.id}-more`}
+          onClick={() => setShowMore((v) => !v)}
+        >
+          <IconifyIcon icon={showMore ? 'solar:alt-arrow-up-linear' : 'solar:alt-arrow-down-linear'} className="me-1" />
+          {showMore ? 'Ek kriterleri gizle' : 'Daha fazla kriter (harita, m², kat, özellikler…)'}
+          {!showMore && advancedCount > 0 && ` · ${advancedCount} dolu`}
+        </Button>
+
+        {showMore && (
+        <div id={`${talep.id}-more`} className="border-top pt-3 mt-2">
+        <Row className="g-2 mb-3">
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Durum</Form.Label>
+              <Form.Select value={talep.durum} onChange={(e) => update({ durum: e.target.value })}>
+                <option value="Aktif">Aktif</option>
+                <option value="Pasif">Pasif</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Para Birimi</Form.Label>
+              <Form.Select value={talep.paraBirimi} onChange={(e) => update({ paraBirimi: e.target.value })}>
+                <option value="TRY">TRY</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+              </Form.Select>
+            </Form.Group>
+          </Col>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Oda Max</Form.Label>
+              <Form.Control value={talep.odaMax} onChange={(e) => update({ odaMax: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Banyo Min</Form.Label>
+              <Form.Control value={talep.banyoMin} onChange={(e) => update({ banyoMin: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+        </Row>
+        <Row className="g-2 mb-3">
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Min m²</Form.Label>
+              <Form.Control value={talep.minM2} onChange={(e) => update({ minM2: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Max m²</Form.Label>
+              <Form.Control value={talep.maxM2} onChange={(e) => update({ maxM2: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Kat Min</Form.Label>
+              <Form.Control value={talep.katMin} onChange={(e) => update({ katMin: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Kat Max</Form.Label>
+              <Form.Control value={talep.katMax} onChange={(e) => update({ katMax: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+        </Row>
+        <Row className="g-2 mb-3">
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Bina Yaşı Max</Form.Label>
+              <Form.Control value={talep.binaYasiMax} onChange={(e) => update({ binaYasiMax: e.target.value })} placeholder="" />
+            </Form.Group>
+          </Col>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label>Ülke</Form.Label>
+              <Form.Control value={talep.ulke} onChange={(e) => update({ ulke: e.target.value })} placeholder="Türkiye" />
+            </Form.Group>
           </Col>
         </Row>
 
@@ -517,12 +504,8 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove 
             <Form.Text className="text-muted">Müşterinin özellikle istediği özellikleri yazın.</Form.Text>
           </Col>
         </Row>
-
-        {/* Açıklama (kısa) */}
-        <Form.Group>
-          <Form.Label>Açıklama (kısa)</Form.Label>
-          <Form.Control as="textarea" rows={3} value={talep.aciklama} onChange={(e) => update({ aciklama: e.target.value })} placeholder="Serbest metin" />
-        </Form.Group>
+        </div>
+        )}
       </CardBody>
     </Card>
   )

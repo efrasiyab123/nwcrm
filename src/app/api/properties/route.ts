@@ -1,5 +1,6 @@
+import { maskForeignListing } from '@/lib/office-scope'
+import { withCustomerOffice } from '@/lib/office-scope'
 import { currentAccess } from '@/lib/access-control'
-import { crmCurrentMember } from '@/lib/crm-current-member'
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: 'desc' },
       take: 100,
     })
-    return NextResponse.json(list)
+    return NextResponse.json(list.map((p) => maskForeignListing(member, p)))
   } catch (error) {
     console.error('List properties error:', error)
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const actor = await crmCurrentMember(req)
+    const actor = await currentAccess(req)
     if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const body = await req.json()
 
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
       const member = await currentAccess(req)
       if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
       const owner = await prisma.customer.findFirst({
-        where: { id: ownerCustomerId },
+        where: withCustomerOffice(member, { id: ownerCustomerId }),
         select: { id: true },
       })
       if (!owner) return NextResponse.json({ error: 'Mülk sahibi bulunamadı veya erişim yetkiniz yok' }, { status: 403 })
@@ -108,6 +109,7 @@ export async function POST(req: NextRequest) {
     const property = await prisma.$transaction(async (tx) => {
       const created = await tx.property.create({
         data: {
+          officeId: actor.officeId,
           uploadedById: actor.id,
           portfolioAdvisorId: actor.id,
           title: name,

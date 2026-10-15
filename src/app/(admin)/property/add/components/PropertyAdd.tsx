@@ -515,7 +515,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
               }
               if (draftKey) sessionStorage.removeItem(draftKey)
               if (newId) {
-                router.push(requestFieldInspectionAfterSave ? '/panel/saha/kontrol' : `/property/details/${newId}?r=${Date.now()}`)
+                router.push(requestFieldInspectionAfterSave ? '/panel/saha/kontrol' : `/property/details/${newId}?view=internal&r=${Date.now()}#uygun-musteriler`)
                 router.refresh()
               } else {
                 reset()

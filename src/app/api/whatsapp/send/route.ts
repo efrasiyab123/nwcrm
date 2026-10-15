@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { prisma } from '@/lib/db'
+import { currentAccess } from '@/lib/access-control'
+import { customerOfficeWhere, withCustomerOffice } from '@/lib/office-scope'
 import {
   buildScenarioPayload,
   delayMs,
@@ -24,6 +26,8 @@ async function requireAdmin(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const me = await requireAdmin(req)
   if (!me.id || !me.isAdmin) return NextResponse.json({ error: 'Yetkisiz' }, { status: 403 })
+  const member = await currentAccess(req)
+  if (!member) return NextResponse.json({ error: 'Yetkisiz' }, { status: 403 })
 
   const body = (await req.json().catch(() => ({}))) as {
     mode?: 'single' | 'selected' | 'all' | 'bulk'
@@ -148,6 +152,7 @@ export async function POST(req: NextRequest) {
     const filters = body.filters || {}
     const customers = await prisma.customer.findMany({
       where: {
+        AND: [customerOfficeWhere(member)],
         whatsappOptOut: false,
         ...(filters.tip ? { tip: filters.tip } : {}),
         ...(filters.durum ? { durum: filters.durum } : {}),
@@ -173,6 +178,10 @@ export async function POST(req: NextRequest) {
     })
   }
 
+  // Selected customers must belong to the sender's office (or be shared with it).
+  const pickedIds = [...new Set(recipients.map((r) => r.customerId).filter((id): id is string => !!id))]
+  if (pickedIds.length && (await prisma.customer.count({ where: withCustomerOffice(member, { id: { in: pickedIds } }) })) !== pickedIds.length)
+    return NextResponse.json({ error: 'Seçilen müşterilerden biri başka bir ofise ait' }, { status: 403 })
   if (!recipients.length) return NextResponse.json({ error: 'Gönderilecek geçerli numara bulunamadı' }, { status: 400 })
 
   const uniqueRecipients = Array.from(new Map(recipients.map((r) => [r.toPhone, r])).values())

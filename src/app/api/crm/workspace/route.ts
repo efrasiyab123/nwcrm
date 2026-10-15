@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client'
 import { randomBytes, createHash } from 'node:crypto'
 import { prisma } from '@/lib/db'
 import { currentAccess, isAdmin, permits } from '@/lib/access-control'
+import { customerOfficeWhere, userOfficeWhere, withCustomerOffice } from '@/lib/office-scope'
 import { DEAL_STAGES, commissionSplit, money } from '@/lib/crm-workflow'
 import { createTask, listTasks } from '@/lib/task-store'
 
@@ -20,9 +21,10 @@ export async function GET(req: NextRequest) {
   if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
   const propertyId = req.nextUrl.searchParams.get('propertyId') || undefined
   const customerId = req.nextUrl.searchParams.get('customerId') || undefined
+  const officeCustomers = customerOfficeWhere(actor)
   const [deals, users, properties, customers, tasks, offered, meetings] = await Promise.all([
     prisma.crmDeal.findMany({
-      where: { propertyId, customerId, ...(!wide(actor) ? { advisorId: actor.id } : {}) },
+      where: { propertyId, customerId, customer: officeCustomers, ...(!wide(actor) ? { advisorId: actor.id } : {}) },
       include: {
         customer: { select: { id: true, adSoyad: true } },
         property: { select: { id: true, title: true } },
@@ -33,7 +35,7 @@ export async function GET(req: NextRequest) {
       orderBy: { updatedAt: 'desc' },
       take: 500,
     }),
-    prisma.user.findMany({ select: { id: true, firstName: true, lastName: true, email: true, isActive: true }, orderBy: { firstName: 'asc' } }),
+    prisma.user.findMany({ where: userOfficeWhere(actor), select: { id: true, firstName: true, lastName: true, email: true, isActive: true }, orderBy: { firstName: 'asc' } }),
     prisma.property.findMany({
       where: {
         ...(propertyId ? { id: propertyId } : {}),
@@ -53,19 +55,19 @@ export async function GET(req: NextRequest) {
       take: 500,
     }),
     prisma.customer.findMany({
-      where: { ...(customerId ? { id: customerId } : {}) },
+      where: withCustomerOffice(actor, customerId ? { id: customerId } : {}),
       select: { id: true, adSoyad: true, advisorId: true, kaynak: true, createdAt: true, updatedAt: true },
       orderBy: { createdAt: 'desc' },
       take: 500,
     }),
     listTasks(),
     prisma.customerPropertyOffer.findMany({
-      where: { convertedPropertyId: null, status: 'AGREED', ...(!wide(actor) ? { createdById: actor.id } : {}) },
+      where: { convertedPropertyId: null, status: 'AGREED', customer: officeCustomers, ...(!wide(actor) ? { createdById: actor.id } : {}) },
       select: { id: true, title: true, customerId: true },
       take: 100,
     }),
     prisma.crmMeeting.findMany({
-      where: { customerId, ...(!wide(actor) ? { actorId: actor.id } : {}) },
+      where: { customerId, customer: officeCustomers, ...(!wide(actor) ? { actorId: actor.id } : {}) },
       include: { properties: true },
       orderBy: { occurredAt: 'desc' },
       take: 200,
@@ -73,7 +75,10 @@ export async function GET(req: NextRequest) {
   ])
   const [selections, activity] = await Promise.all([
     prisma.crmSharedSelection.findMany({
-      where: { customerId, ...(!wide(actor) ? { createdById: actor.id } : {}) },
+      where: {
+        customerId: customerId ?? (actor.networkAdmin ? undefined : { in: (await prisma.customer.findMany({ where: officeCustomers, select: { id: true } })).map((c) => c.id) }),
+        ...(!wide(actor) ? { createdById: actor.id } : {}),
+      },
       select: { id: true, customerId: true, propertyIds: true, responses: true, expiresAt: true, revokedAt: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -81,13 +86,19 @@ export async function GET(req: NextRequest) {
     prisma.personnelActionLog.findMany({
       where: {
         entityType: 'CUSTOMER',
-        ...(customerId ? { entityId: customerId } : !wide(actor) ? { entityId: { in: customers.map((c) => c.id) } } : {}),
+        ...(customerId ? { entityId: customerId } : !wide(actor) || !actor.networkAdmin ? { entityId: { in: customers.map((c) => c.id) } } : {}),
       },
       select: { id: true, action: true, entityId: true, payload: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
       take: 100,
     }),
   ])
+  // Tasks linked to another office's customer stay with that office.
+  const taskCustomerIds = [...new Set(tasks.map((t) => t.customerId).filter((id): id is string => !!id))]
+  const visibleTaskCustomers = new Set(
+    actor.networkAdmin ? taskCustomerIds : (await prisma.customer.findMany({ where: withCustomerOffice(actor, { id: { in: taskCustomerIds } }), select: { id: true } })).map((c) => c.id),
+  )
+  const officeUserIds = new Set(users.map((u) => u.id))
   return NextResponse.json({
     deals,
     users,
@@ -100,6 +111,7 @@ export async function GET(req: NextRequest) {
     tasks: tasks.filter(
       (t) =>
         (wide(actor) || t.createdByUserId === actor.id || t.assigneeUserIds?.includes(actor.id)) &&
+        (t.customerId ? visibleTaskCustomers.has(t.customerId) : officeUserIds.has(t.createdByUserId)) &&
         (!propertyId || t.propertyId === propertyId) &&
         (!customerId || t.customerId === customerId),
     ),
@@ -118,6 +130,9 @@ export async function POST(req: NextRequest) {
     if (!permits(actor, permission) && !(['CLOSE', 'PAYMENT'].includes(action) && permits(actor, 'finans.closing-prim.duzenle')))
       return NextResponse.json({ error: 'Bu işlem için düzenleme yetkisi gerekli' }, { status: 403 })
     if (action === 'REVOKE_SHARE') {
+      // Only selections of customers this office can see may be revoked.
+      const selection = await prisma.crmSharedSelection.findUnique({ where: { id: text(b.id) }, select: { customerId: true } })
+      if (!selection || !(await prisma.customer.count({ where: withCustomerOffice(actor, { id: selection.customerId }) }))) throw new Error('Seçki bulunamadı')
       const changed = await prisma.crmSharedSelection.updateMany({
         where: { id: text(b.id), ...(!wide(actor) ? { createdById: actor.id } : {}) },
         data: { revokedAt: new Date() },
@@ -142,14 +157,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(task, { status: 201 })
     }
     if (action === 'SHARE') {
-      const customer = await prisma.customer.findFirst({ where: { id: text(b.customerId), ...(!wide(actor) ? { advisorId: actor.id } : {}) } })
+      const customer = await prisma.customer.findFirst({ where: withCustomerOffice(actor, { id: text(b.customerId), ...(!wide(actor) ? { advisorId: actor.id } : {}) }) })
       const propertyIds = Array.isArray(b.propertyIds)
         ? ([...new Set(b.propertyIds.filter((id: unknown) => typeof id === 'string'))] as string[])
         : []
       if (!customer || !propertyIds.length || propertyIds.length > 10) throw new Error('Müşteri ve 1–10 mülk seçin')
       if (
         (await prisma.property.count({
-          where: { id: { in: propertyIds }, deletedAt: null, ...(!wide(actor) ? { portfolioAdvisorId: actor.id } : {}) },
+          // Listings are shared across the network, so any active listing can go into a selection.
+          where: { id: { in: propertyIds }, deletedAt: null },
         })) !== propertyIds.length
       )
         throw new Error('Mülk bulunamadı veya yetkiniz yok')
@@ -180,6 +196,7 @@ export async function POST(req: NextRequest) {
           const advisorId = wide(actor) ? await activeUser(text(b.advisorId) || actor.id) : actor.id
           const property = await tx.property.create({
             data: {
+              officeId: actor.officeId,
               title: offer.title,
               description: offer.description,
               type: offer.transactionType === 'RENT' ? 'Kiralik' : 'Satilik',

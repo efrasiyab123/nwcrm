@@ -1,12 +1,13 @@
 import { prisma } from './db'
 import { customerFollowUpStatus, followUpScope, type CustomerFollowUpState } from './crm-customer-followup-rules'
+import { withCustomerOffice, type OfficeContext } from './office-scope'
 
 export const followUpKey = (customerId: string) => `customer-followup:${customerId}`
 
-export async function listCustomerFollowUps(actor: { id: string; role: string }, customerId?: string) {
+export async function listCustomerFollowUps(actor: { id: string; role: string } & Pick<OfficeContext, 'officeId' | 'isHeadquarters' | 'networkAdmin'>, customerId?: string) {
   const now = new Date()
   const customers = await prisma.customer.findMany({
-    where: { ...followUpScope(actor), ...(customerId ? { id: customerId } : {}) },
+    where: withCustomerOffice(actor, { ...followUpScope(actor), ...(customerId ? { id: customerId } : {}) }),
     select: {
       id: true,
       adSoyad: true,

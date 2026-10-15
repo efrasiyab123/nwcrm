@@ -23,7 +23,7 @@ function parsePositiveInt(value: string | string[] | undefined, fallback: number
 const CustomersListPage = async ({ searchParams }: { searchParams: SearchParams }) => {
   const params = await searchParams
   const scope = await serverRecordScope()
-  const where = await applyCustomerSearch(prisma, { ...buildWhere(params ?? {}), ...(!scope.all ? { advisorId: scope.id } : {}) }, params.q)
+  const where = await applyCustomerSearch(prisma, { AND: [buildWhere(params ?? {}), scope.customers] }, params.q)
 
   const pageSize = Math.min(parsePositiveInt(params?.pageSize, DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE)
   const requestedPage = parsePositiveInt(params?.page, 1)

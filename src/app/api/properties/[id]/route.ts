@@ -1,3 +1,5 @@
+import { maskForeignListing } from '@/lib/office-scope'
+import { withCustomerOffice } from '@/lib/office-scope'
 import { currentAccess, canChangeProperty } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
@@ -13,15 +15,17 @@ function normalizeUploadRef(value: unknown): string | null {
   return fileName || null
 }
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const viewer = await currentAccess(req)
+    if (!viewer) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const { id } = await params
     const property = await prisma.property.findUnique({
       where: { id },
       include: { images: true, documents: true, features: true },
     })
     if (!property) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
-    return NextResponse.json(property)
+    return NextResponse.json(maskForeignListing(viewer, property))
   } catch (error) {
     console.error('Get property error:', error)
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
@@ -91,7 +95,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       const member = await currentAccess(req)
       if (!member) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
       const owner = await prisma.customer.findFirst({
-        where: { id: ownerCustomerId },
+        where: withCustomerOffice(member, { id: ownerCustomerId }),
         select: { id: true },
       })
       if (!owner) return NextResponse.json({ error: 'Mülk sahibi bulunamadı veya erişim yetkiniz yok' }, { status: 403 })

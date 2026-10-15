@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import PageTitle from '@/components/PageTitle'
 import { prisma } from '@/lib/db'
+import { serverRecordScope } from '@/lib/server-record-scope'
 import AddOwner from './components/AddOwner'
 
 export const dynamic = 'force-dynamic'
@@ -13,7 +14,7 @@ const OwnerAddPage = async ({ searchParams }: Props) => {
   const editId = typeof params?.edit === 'string' ? params.edit.trim() : null
 
   const initialData = editId
-    ? await prisma.customer.findFirst({ where: { id: editId, tip: 'Malik' } })
+    ? await prisma.customer.findFirst({ where: { AND: [{ id: editId, tip: 'Malik' }, (await serverRecordScope()).customers] } })
     : null
 
   const properties = await prisma.property.findMany({

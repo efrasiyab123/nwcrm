@@ -1,3 +1,4 @@
+import { HQ_OFFICE_ID } from '@/lib/office-scope'
 import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { prisma } from '@/lib/db'
@@ -25,10 +26,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       typeof body.updatedAt !== 'string' || !Number.isFinite(Date.parse(body.updatedAt)))
       return NextResponse.json({ error: 'Geçerli üye ve kayıt sürümü gerekli' }, { status: 400 })
     const result = await prisma.$transaction(async tx => {
-      const customer = await tx.customer.findUnique({ where: { id }, select: { advisorId: true } })
+      const customer = await tx.customer.findUnique({ where: { id }, select: { advisorId: true, officeId: true } })
       if (!customer) return { status: 404, error: 'Müşteri bulunamadı' }
-      if (body.advisorId && !(await tx.user.findFirst({ where: { id: body.advisorId, isActive: true } })))
-        return { status: 400, error: 'Aktif bir üye seçin' }
+      // The advisor works in the customer's office (legacy customers without an office belong to headquarters).
+      if (body.advisorId && !(await tx.user.findFirst({ where: { id: body.advisorId, isActive: true, ...(customer.officeId && customer.officeId !== HQ_OFFICE_ID ? { officeId: customer.officeId } : { OR: [{ officeId: HQ_OFFICE_ID }, { officeId: null }] }) } })))
+        return { status: 400, error: 'Müşterinin ofisinden aktif bir üye seçin' }
       const updatedAt = new Date(Math.max(Date.now(), Date.parse(body.updatedAt) + 1))
       const updated = await tx.customer.updateMany({ where: { id, updatedAt: new Date(body.updatedAt) }, data: { advisorId: body.advisorId, updatedAt } })
       if (!updated.count) return { status: 409, error: 'Müşteri başka bir işlemde güncellendi. Güncel bilgiyi yükleyip tekrar deneyin.' }

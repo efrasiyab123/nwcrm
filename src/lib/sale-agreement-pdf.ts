@@ -3,7 +3,7 @@ import { resolveFontPaths, registerPdfFonts, FONT_REGULAR, FONT_BOLD } from './s
 import { resolvePdfLogo } from './spk-pdf-brand'
 import { agreementSections, type SaleAgreementData } from './sale-agreement'
 
-export async function generateBrandedDocumentPdf(title: string, sections: {title: string; paragraphs: string[]}[], signers: {label: string; name: string; tc: string}[]): Promise<Buffer> {
+export async function generateBrandedDocumentPdf(title: string, sections: {title: string; paragraphs: string[]}[], signers: {label: string; name: string; tc: string; signature?: Buffer | null}[]): Promise<Buffer> {
   const fonts = resolveFontPaths()
   const doc = new PDFDocument({ size: 'A4', margins: { top: 100, bottom: 45, left: 36, right: 36 }, font: fonts.regular, bufferPages: true, info: { Title: title, Author: 'New World Emlak' } })
   registerPdfFonts(doc, fonts)
@@ -35,6 +35,8 @@ export async function generateBrandedDocumentPdf(title: string, sections: {title
     doc.font(FONT_REGULAR).fontSize(9).text(p.name, x, doc.y + 5, { width: col - 8 })
     if (p.tc) doc.text(`T.C.: ${p.tc}`, x, doc.y + 3, { width: col - 8 })
     doc.text('İmza:', x, doc.y + 4, { width: col - 8 })
+    // A captured signature (PNG) is drawn under the label; otherwise the space stays blank for ink.
+    if (p.signature) doc.image(p.signature, x, doc.y + 2, { fit: [Math.min(col - 12, 150), 50] })
   })
   const pages = doc.bufferedPageRange(), logo = resolvePdfLogo()
   for (let n = 0; n < pages.count; n++) {

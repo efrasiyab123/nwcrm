@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentAccess, apiPermission, pagePermission, permits, allRecords, isAdmin, canChangeProperty } from '@/lib/access-control'
 import { prisma } from '@/lib/db'
+import { customerOfficeWhere, ownsOfficeRecord } from '@/lib/office-scope'
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname
   if (path.startsWith('/api/auth/') || path.startsWith('/api/public/') || path.startsWith('/api/field-inspections/public/') ||
@@ -22,10 +23,36 @@ export async function proxy(req: NextRequest) {
         return new NextResponse('Bu ekran için yetkiniz bulunmuyor.', { status: 403 })
     }
     const reading = ['GET', 'HEAD', 'OPTIONS'].includes(req.method)
+    // Franchise offices: a customer is reachable only by its office (or an office it was shared with).
+    const officeCustomers = customerOfficeWhere(member)
+    if (Object.keys(officeCustomers).length) {
+      const visible = (where: object) => prisma.customer.count({ where: { AND: [where, officeCustomers] } })
+      const scopedCustomerId = path.match(/^\/api\/customers\/([^/]+)/)?.[1] || (path.startsWith('/customers/details') ? req.nextUrl.searchParams.get('id') : req.nextUrl.searchParams.get('customerId'))
+      if (scopedCustomerId && !['export', 'import-vcf'].includes(scopedCustomerId) && !(await visible({ id: scopedCustomerId })))
+        return path.startsWith('/api/') ? NextResponse.json({ error: 'Bu müşteri başka bir ofise ait' }, { status: 403 }) : new NextResponse('Bu müşteri başka bir ofise ait.', { status: 403 })
+      const linked: Array<[RegExp, (id: string) => Promise<number>]> = [
+        [/^\/api\/crm\/property-offers\/([^/]+)/, (id) => prisma.customerPropertyOffer.count({ where: { id, customer: officeCustomers } })],
+        [/^\/api\/crm\/meetings\/([^/]+)/, (id) => prisma.crmMeeting.count({ where: { id, customer: officeCustomers } })],
+        [/^\/api\/crm\/smart-match\/([^/]+)/, (id) => prisma.smartMatch.count({ where: { id, customer: officeCustomers } })],
+        [/^\/api\/crm\/customer-preferences\/([^/]+)/, (id) => visible({ id })],
+        [/^\/api\/crm\/portal-memberships\/([^/]+)/, (id) => visible({ id })],
+        [/^\/api\/crm\/customer-property-access\/([^/]+)/, (id) => prisma.customerPropertyAccess.count({ where: { id, customer: officeCustomers } })],
+        [/^\/api\/after-sales\/([^/]+)/, (id) => prisma.afterSalesSupport.count({ where: { id, customer: officeCustomers } })],
+      ]
+      for (const [pattern, count] of linked) {
+        const id = path.match(pattern)?.[1]
+        if (id && !['photos', 'run'].includes(id) && !(await count(id))) return NextResponse.json({ error: 'Bu kayıt başka bir ofise ait' }, { status: 403 })
+      }
+      if (!reading && req.headers.get('content-type')?.includes('application/json')) {
+        const body = await req.clone().json().catch(() => null)
+        if (body?.customerId && !(await visible({ id: String(body.customerId) }))) return NextResponse.json({ error: 'Bu müşteri başka bir ofise ait' }, { status: 403 })
+      }
+    }
     const changedPropertyId = (!reading ? path.match(/^\/api\/properties\/([^/]+)/)?.[1] : null) || path.match(/^\/property\/edit\/([^/]+)/)?.[1]
     if (changedPropertyId) {
-      const property = await prisma.property.findUnique({ where: { id: changedPropertyId }, select: { uploadedById: true } })
+      const property = await prisma.property.findUnique({ where: { id: changedPropertyId }, select: { uploadedById: true, officeId: true } })
       if (!property) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
+      if (!ownsOfficeRecord(member, property.officeId)) return NextResponse.json({ error: 'İlanı yalnızca sahibi olan ofis değiştirebilir' }, { status: 403 })
       if (!canChangeProperty(member, property, req.method === 'DELETE' ? 'sil' : 'duzenle'))
         return NextResponse.json({ error: 'İlanı yalnızca yükleyen kişi veya yönetici değiştirebilir' }, { status: 403 })
     }

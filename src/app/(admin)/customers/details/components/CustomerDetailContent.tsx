@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import CustomerAdvisor from '@/components/crm/CustomerAdvisor'
 import CustomerPropertyOffers from '@/components/crm/CustomerPropertyOffers'
-import RequestLocation from '@/components/crm/RequestLocation'
 import CustomerPreferences from '@/components/crm/CustomerPreferences'
 import SalesWorkspace from '@/components/crm/SalesWorkspace'
 import MeetingTimeline from '@/components/crm/MeetingTimeline'
@@ -37,35 +36,6 @@ type Customer = {
   timeline: unknown
 }
 
-type TalepLike = {
-  durum?: string
-  kategori?: string
-  islemTipi?: string
-  paraBirimi?: string
-  butceMin?: string
-  butceMax?: string
-  minM2?: string
-  maxM2?: string
-  odaMin?: string
-  odaMax?: string
-  banyoMin?: string
-  katMin?: string
-  katMax?: string
-  binaYasiMax?: string
-  sehir?: string
-  ilce?: string
-  mahalle?: string
-  ozellikler?: string[]
-  manzara?: string
-  aciliyet?: string
-  hedefTarih?: string
-  ekCephe?: string
-  isitma?: string
-  ozelKriterler?: string
-  aciklama?: string
-  [key: string]: unknown
-}
-
 type TimelineEntryLike = {
   id?: string
   time?: string
@@ -84,106 +54,7 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
   )
 }
 
-function TalepCard({ t, index }: { t: TalepLike; index: number }) {
-  const butce = [t.butceMin, t.butceMax].filter(Boolean).join(' - ')
-  const m2 = [t.minM2, t.maxM2].filter(Boolean).join(' - ')
-  const oda = [t.odaMin, t.odaMax].filter(Boolean).join(' - ')
-  const kat = [t.katMin, t.katMax].filter(Boolean).join('-')
-  const konum = [t.sehir, t.ilce, t.mahalle].filter(Boolean).join(', ')
-
-  return (
-    <Card className="border shadow-none mb-3">
-      <CardHeader className="py-2 px-3 bg-light-subtle d-flex align-items-center justify-content-between">
-        <span className="fw-semibold text-primary">Talep {index + 1}</span>
-        {t.durum && (
-          <Badge bg={t.durum === 'Aktif' ? 'success' : 'secondary'} className="text-capitalize">
-            {t.durum}
-          </Badge>
-        )}
-      </CardHeader>
-      <CardBody className="py-3 px-3">
-        <Row className="g-2 small">
-          {(t.kategori || t.islemTipi) && (
-            <Col xs={12}>
-              <span className="text-muted">İşlem:</span>{' '}
-              {[t.kategori, t.islemTipi].filter(Boolean).join(' • ')}
-            </Col>
-          )}
-          {butce && (
-            <Col xs={12} md={6}>
-              <span className="text-muted">Bütçe:</span> {butce} {t.paraBirimi || 'TRY'}
-            </Col>
-          )}
-          {(t.minM2 || t.maxM2) && (
-            <Col xs={12} md={6}>
-              <span className="text-muted">m²:</span> {m2} m²
-            </Col>
-          )}
-          {(t.odaMin || t.odaMax) && (
-            <Col xs={12} md={6}>
-              <span className="text-muted">Oda:</span> {oda}
-            </Col>
-          )}
-          {t.banyoMin && (
-            <Col xs={12} md={6}>
-              <span className="text-muted">Banyo:</span> {t.banyoMin}
-            </Col>
-          )}
-          {(t.katMin || t.katMax) && (
-            <Col xs={12} md={6}>
-              <span className="text-muted">Kat:</span> {kat}
-            </Col>
-          )}
-          {t.binaYasiMax && (
-            <Col xs={12} md={6}>
-              <span className="text-muted">Bina yaşı max:</span> {t.binaYasiMax}
-            </Col>
-          )}
-          {konum && (
-            <Col xs={12}>
-              <span className="text-muted">Konum:</span> {konum}
-            </Col>
-          )}
-          {t.ozellikler && Array.isArray(t.ozellikler) && t.ozellikler.length > 0 && (
-            <Col xs={12}>
-              <span className="text-muted">Özellikler:</span> {(t.ozellikler as string[]).join(', ')}
-            </Col>
-          )}
-          {t.aciliyet && (
-            <Col xs={12} md={6}>
-              <span className="text-muted">Aciliyet:</span> {t.aciliyet}
-            </Col>
-          )}
-          {t.hedefTarih && (
-            <Col xs={12} md={6}>
-              <span className="text-muted">Hedef tarih:</span> {t.hedefTarih}
-            </Col>
-          )}
-          {t.aciklama && (
-            <Col xs={12}>
-              <span className="text-muted">Açıklama:</span> {t.aciklama}
-            </Col>
-          )}
-          {[
-            ['Semt / bölge', t.semtBolge], ['Bölge fiyatı', t.bolgeFiyati],
-            ['Manzara', t.manzara], ['Cephe', t.ekCephe], ['Isıtma', t.isitma],
-          ].filter(([, value]) => typeof value === 'string' && value && value !== 'yok').map(([label, value]) => (
-            <Col xs={12} md={6} key={String(label)}><span className="text-muted">{String(label)}:</span> {String(value)}</Col>
-          ))}
-          {t.ozelKriterler && (
-            <Col xs={12}>
-              <span className="text-muted">Özel kriterler:</span> {t.ozelKriterler}
-            </Col>
-          )}
-        </Row>
-        <RequestLocation lat={t.lat} lng={t.lng} radiusKm={t.radiusKm} />
-      </CardBody>
-    </Card>
-  )
-}
-
-export default function CustomerDetailContent({ customer, section = 'profile', editor }: { customer: Customer; section?: string; editor?: ReactNode }) {
-  const taleplerList = Array.isArray(customer.talepler) ? (customer.talepler as TalepLike[]) : []
+export default function CustomerDetailContent({ customer, section = 'profile', editor, hub }: { customer: Customer; section?: string; editor?: ReactNode; hub?: ReactNode }) {
   const timelineList = Array.isArray(customer.timeline) ? (customer.timeline as TimelineEntryLike[]) : []
 
   return (
@@ -224,7 +95,7 @@ export default function CustomerDetailContent({ customer, section = 'profile', e
             <div className="d-flex gap-2">
               {section !== 'edit' && <Link href={`/customers/details?id=${customer.id}&section=edit`} className="btn btn-outline-primary btn-sm">
                   <IconifyIcon icon="solar:pen-2-broken" className="me-1" />
-                  Düzenle
+                  Kişi bilgileri
                 </Link>}
               <Link href="/customers/list-view" className="btn btn-outline-secondary btn-sm">
                   <IconifyIcon icon="solar:arrow-left-outline" className="me-1" />
@@ -237,9 +108,8 @@ export default function CustomerDetailContent({ customer, section = 'profile', e
 
       <nav className="d-flex flex-wrap gap-2 mb-3" aria-label="Müşteri profil bölümleri">
         {[
-          ['profile', 'Müşteri bilgileri'], ['edit', 'Düzenle / Talep ekle'],
-          ['offers', 'Sunulan mülkler'], ['tracking', 'Görüşmeler ve satış'],
-          ['preferences', 'Danışman, izinler ve belgeler'],
+          ['profile', 'Özet'], ['tracking', 'Görüşmeler ve satış'],
+          ['offers', 'Sunduğu mülkler'], ['preferences', 'Danışman, izinler ve belgeler'],
         ].map(([key, label]) => (
           <Link key={key} href={`/customers/details?id=${customer.id}&section=${key}`}
             className={`btn btn-sm ${section === key ? 'btn-primary' : 'btn-outline-secondary'}`}
@@ -251,6 +121,7 @@ export default function CustomerDetailContent({ customer, section = 'profile', e
       {section === 'tracking' && <><SalesWorkspace customerId={customer.id} compact /><MeetingTimeline customerId={customer.id} customerName={customer.adSoyad} /></>}
       {section === 'preferences' && <><CustomerAdvisor customerId={customer.id} /><CustomerPreferences customerId={customer.id} /></>}
       {section === 'profile' && <>
+      {hub}
       <Row>
         <Col xl={8} lg={12}>
           {/* İletişim */}
@@ -298,30 +169,13 @@ export default function CustomerDetailContent({ customer, section = 'profile', e
             </CardBody>
           </Card>
 
-          {/* Talepler */}
-          <Card className="border-0 shadow-sm mb-3">
-            <CardHeader className="bg-transparent border-bottom py-2">
-              <CardTitle as="h6" className="mb-0 fw-semibold">
-                <IconifyIcon icon="solar:clipboard-list-bold" className="me-2 text-primary" />
-                Talepler {taleplerList.length > 0 && `(${taleplerList.length})`}
-              </CardTitle>
-            </CardHeader>
-            <CardBody className="py-3">
-              {taleplerList.length === 0 ? (
-                <p className="text-muted small mb-0">Kayıtlı talep yok.</p>
-              ) : (
-                taleplerList.map((t, i) => <TalepCard key={i} t={t} index={i} />)
-              )}
-            </CardBody>
-          </Card>
-
           {/* Timeline */}
-          {timelineList.length > 0 && (
+          {timelineList.length > 5 && (
             <Card className="border-0 shadow-sm mb-3">
               <CardHeader className="bg-transparent border-bottom py-2">
                 <CardTitle as="h6" className="mb-0 fw-semibold">
                   <IconifyIcon icon="solar:history-bold" className="me-2 text-primary" />
-                  Zaman çizelgesi
+                  Tüm notlar ({timelineList.length})
                 </CardTitle>
               </CardHeader>
               <CardBody className="py-3">

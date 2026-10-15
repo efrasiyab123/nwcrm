@@ -1,12 +1,15 @@
 import PageTitle from '@/components/PageTitle'
 import { prisma } from '@/lib/db'
+import { serverRecordScope } from '@/lib/server-record-scope'
 import PropertyApplicationsView from './components/PropertyApplicationsView'
 
 export const dynamic = 'force-dynamic'
 
 const PropertyApplicationsPage = async () => {
+  const scope = await serverRecordScope()
   const records = await prisma.customer.findMany({
     where: {
+      AND: [scope.customers],
       OR: [{ tip: 'WebTalep' }, { kaynak: 'Web Sitesi Talebi' }],
     },
     orderBy: { createdAt: 'desc' },

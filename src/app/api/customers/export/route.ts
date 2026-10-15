@@ -1,4 +1,5 @@
 import { currentAccess, allRecords } from '@/lib/access-control'
+import { withCustomerOffice } from '@/lib/office-scope'
 import { applyCustomerSearch } from '@/lib/customer-search-where'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
@@ -61,7 +62,7 @@ export async function GET(req: NextRequest) {
       params[key] = value
     })
 
-    const where = await applyCustomerSearch(prisma, { ...buildCustomerListWhere(params), ...(!allRecords(member.role) ? { advisorId: member.id } : {}) }, params.q)
+    const where = await applyCustomerSearch(prisma, withCustomerOffice(member, { ...buildCustomerListWhere(params), ...(!allRecords(member.role) ? { advisorId: member.id } : {}) }), params.q)
     const rows = await prisma.customer.findMany({
       where,
       select: EXPORT_SELECT,

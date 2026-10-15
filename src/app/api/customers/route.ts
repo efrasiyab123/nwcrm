@@ -1,5 +1,5 @@
 import { currentAccess } from '@/lib/access-control'
-import { crmCurrentMember } from '@/lib/crm-current-member'
+import { withCustomerOffice } from '@/lib/office-scope'
 import { normalizedPhone } from '@/lib/crm-workflow'
 import { workflowSettings } from '@/lib/crm-automation'
 import { Prisma } from '@prisma/client'
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       ]
     }
     const list = await prisma.customer.findMany({
-      where: Object.keys(where).length ? where : undefined,
+      where: withCustomerOffice(member, where),
       orderBy: { createdAt: 'desc' },
       take: q ? 50 : 500,
     })
@@ -73,19 +73,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Telefon gerekli' }, { status: 400 })
     }
 
-    const actor = await crmCurrentMember(req)
+    const actor = await currentAccess(req)
     if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const phone = normalizedPhone(telefon)
     const settings = await workflowSettings()
     const customer = await prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(823745)`
-        const contacts = await tx.customer.findMany({ select: { id: true, telefon: true } })
-        if (contacts.some((c) => normalizedPhone(c.telefon) === phone)) throw new Error('DUPLICATE_CUSTOMER')
+        // Phone numbers are unique across the whole network so offices do not register the same person twice.
+        const contacts = await tx.customer.findMany({ select: { id: true, telefon: true, officeId: true } })
+        const duplicate = contacts.find((c) => normalizedPhone(c.telefon) === phone)
+        if (duplicate) throw new Error((duplicate.officeId ?? actor.officeId) === actor.officeId ? 'DUPLICATE_CUSTOMER' : 'DUPLICATE_OTHER_OFFICE')
         let advisorId = actor.id
         if (tip !== 'Malik' && settings.autoAssign && settings.advisorIds.length) {
           const active = await tx.user.findMany({
-            where: { id: { in: settings.advisorIds }, isActive: true },
+            where: { id: { in: settings.advisorIds }, isActive: true, officeId: actor.officeId },
             orderBy: { id: 'asc' },
             select: { id: true },
           })
@@ -103,6 +105,7 @@ export async function POST(req: NextRequest) {
         return tx.customer.create({
           data: {
             advisorId,
+            officeId: actor.officeId,
             ...(tip === 'Malik' ? { roles: ['OWNER'] } : {}),
             tip: typeof tip === 'string' ? tip : null,
             adSoyad: String(adSoyad).trim(),
@@ -144,6 +147,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, customer }, { status: 201 })
   } catch (error) {
+    if (error instanceof Error && error.message === 'DUPLICATE_OTHER_OFFICE')
+      return NextResponse.json({ error: 'Bu telefon numarası başka bir ofiste kayıtlı. Ağdaki talepler ekranından paylaşım isteyebilirsiniz.' }, { status: 409 })
     if (error instanceof Error && error.message === 'DUPLICATE_CUSTOMER')
       return NextResponse.json({ error: 'Bu telefon numarasıyla müşteri zaten kayıtlı. Önce mevcut kaydı kontrol edin.' }, { status: 409 })
     console.error('Create customer error:', error)

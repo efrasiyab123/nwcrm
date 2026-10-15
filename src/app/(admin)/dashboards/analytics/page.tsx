@@ -12,6 +12,8 @@ import { serverAccess } from '@/lib/server-record-scope'
 import { allRecords, permits, isAdmin } from '@/lib/access-control'
 import { listTasks } from '@/lib/task-store'
 import { SPK_STATUS_LABELS } from '@/lib/spk-valuation-status'
+import { buildActivityReport, resolvePeriod } from '@/lib/personal-activity'
+import { withCustomerOffice } from '@/lib/office-scope'
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Günlük İşler' }
 const day = (date: Date) => date.toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' })
@@ -78,7 +80,7 @@ export default async function Page() {
     prisma.crmAccessPolicy.findUnique({ where: { id: `dashboard:${actor.id}` }, select: { data: true } }),
     permits(actor, 'crm.musteri.goruntule')
       ? prisma.customer.findMany({
-          where: wide ? {} : { advisorId: actor.id },
+          where: withCustomerOffice(actor, wide ? {} : { advisorId: actor.id }),
           orderBy: { createdAt: 'desc' },
           take: 5,
           select: { id: true, adSoyad: true, sehir: true, createdAt: true },
@@ -111,7 +113,7 @@ export default async function Page() {
       : null,
   ])
   const propertyScope = { deletedAt: null, ...(!wide ? { OR: [{ portfolioAdvisorId: actor.id }, { uploadedById: actor.id }] } : {}) }
-  const customerScope = wide ? {} : { advisorId: actor.id }
+  const customerScope = withCustomerOffice(actor, wide ? {} : { advisorId: actor.id })
   const monthWindows = Array.from({ length: 6 }, (_, i) => {
     const start = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 6 + i, 1) - 3 * 3600000)
     const end = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 5 + i, 1) - 3 * 3600000)
@@ -511,6 +513,16 @@ export default async function Page() {
         </>
       ),
     })
+  // This week's own customer work, linking to the printable summary.
+  const week = await buildActivityReport(actor.id, resolvePeriod('bu-hafta'), 'Bu hafta').catch(() => null)
+  const weekLinks = week
+    ? ([
+        ['ARIYOR', `${week.summary.ARIYOR} kişi yer arıyor`],
+        ['TAKAS', `${week.summary.TAKAS} takas`],
+        ['YENI', `${week.summary.YENI} yeni müşteri`],
+        ['GORUSME', `${week.summary.GORUSME} görüşme`],
+      ] as const)
+    : []
   return (
     <div className={styles.workspace}>
       <div className={styles.hero}>
@@ -530,6 +542,24 @@ export default async function Page() {
           </Link>
         </div>
       </div>
+      {week && (
+        <div className="d-flex flex-wrap align-items-center gap-2 mb-3 small">
+          <strong className="me-1">Bu hafta sizin:</strong>
+          {weekLinks.map(([tag, text]) => (
+            <Link key={tag} href={`/panel/crm/ozetim?donem=bu-hafta&etiket=${tag}`} className="btn btn-sm btn-outline-primary rounded-pill">
+              {text}
+            </Link>
+          ))}
+          {week.summary.GECIKEN > 0 && (
+            <Link href="/panel/crm/hatirlatmalar" className="btn btn-sm btn-danger rounded-pill">
+              {week.summary.GECIKEN} hatırlatma gecikti
+            </Link>
+          )}
+          <Link href="/panel/crm/ozetim" className="ms-auto">
+            Haftalık raporu yazdır ↗
+          </Link>
+        </div>
+      )}
       <PersonalDashboard
         widgets={widgets.map((w) => ({ ...w, content: isValidElement(w.content) ? cloneElement(w.content, { key: w.id }) : w.content }))}
         initialLayout={normalizeDashboardLayout(preference?.data)}

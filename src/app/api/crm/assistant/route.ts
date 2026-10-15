@@ -13,6 +13,7 @@ import { quickIntent, validateCustomerInput } from '@/lib/crm-assistant-fast'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { currentAccess, allRecords, permits } from '@/lib/access-control'
+import { withCustomerOffice } from '@/lib/office-scope'
 import { prisma } from '@/lib/db'
 import { applyCustomerSearch } from '@/lib/customer-search-where'
 import { customerDemandReport, demandReportQuery, formatDemandReport } from '@/lib/customer-demand-report'
@@ -39,7 +40,7 @@ async function executeAssistant(req: NextRequest) {
     const raw = await req.text()
     if (Buffer.byteLength(raw) > 96000) return reply({ error: 'Mesaj çok uzun.' }, 413)
     const body = JSON.parse(raw)
-    const scope: Prisma.CustomerWhereInput = allRecords(actor.role) ? {} : { advisorId: actor.id }
+    const scope: Prisma.CustomerWhereInput = withCustomerOffice(actor, allRecords(actor.role) ? {} : { advisorId: actor.id })
     if (typeof body.confirmToken === 'string' && body.confirmToken.startsWith('change.')) { await beginCommit(body.conversationId, body.runStarted); return reply(await applyChange(actor, body.confirmToken)) }
     if (body.confirmToken) {
       if (!permits(actor, 'yonetim.gorevler.ekle')) return reply({ error: 'Görev oluşturma yetkiniz yok.' }, 403)

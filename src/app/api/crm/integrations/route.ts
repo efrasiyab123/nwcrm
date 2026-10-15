@@ -136,6 +136,7 @@ export async function POST(req: NextRequest) {
             const photo = typeof p.photoUrl === 'string' && /^https:\/\/[^/]+\.hemlak\.com\//.test(p.photoUrl) ? p.photoUrl : null
             const property = await tx.property.create({
               data: {
+                officeId: actor.officeId,
                 title: String(p.title || p.listingId).slice(0, 300),
                 description: String(p.description || ''),
                 type: String(p.category || '')
