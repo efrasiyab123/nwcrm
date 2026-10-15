@@ -7,6 +7,7 @@ import { Button, Card, CardBody, CardHeader, CardTitle, Col, Form, FormControl, 
 import { useForm } from 'react-hook-form'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
+import { passwordProblem } from '@/lib/password-policy'
 import { toast } from 'react-toastify'
 
 import TextFormInput from '@/components/from/TextFormInput'
@@ -49,7 +50,10 @@ const schema = yup.object({
     .string()
     .transform((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v))
     .notRequired()
-    .min(6, 'En az 6 karakter'),
+    .test('password-policy', (value, ctx) => {
+      const problem = value ? passwordProblem(value.trim()) : null
+      return problem ? ctx.createError({ message: problem }) : true
+    }),
   confirmPassword: yup.string().when('newPassword', {
     is: (val: string | undefined) => Boolean(val && val.trim()),
     then: (s) => s.required('Yeni şifreyi tekrar girin').oneOf([yup.ref('newPassword')], 'Şifreler eşleşmiyor'),

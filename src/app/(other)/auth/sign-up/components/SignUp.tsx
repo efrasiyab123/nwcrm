@@ -3,12 +3,12 @@
 import AuthLogo from '../../components/AuthLogo'
 import TextFormInput from '@/components/from/TextFormInput'
 import PasswordFormInput from '@/components/from/PasswordFormInput'
-import IconifyIcon from '@/components/wrappers/IconifyIcon'
+import { PASSWORD_RULE_TEXT, passwordProblem } from '@/lib/password-policy'
 import { yupResolver } from '@hookform/resolvers/yup'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { Button, Card, CardBody, Col, Container, Row } from 'react-bootstrap'
+import { Card, CardBody, Col, Container, Row } from 'react-bootstrap'
 import { Controller, useForm } from 'react-hook-form'
 import * as yup from 'yup'
 import { useNotificationContext } from '@/context/useNotificationContext'
@@ -16,7 +16,13 @@ import { useNotificationContext } from '@/context/useNotificationContext'
 const signUpSchema = yup.object({
   name: yup.string().required('Ad soyad girin'),
   email: yup.string().email('Geçerli bir e-posta girin').required('E-posta girin'),
-  password: yup.string().min(6, 'Şifre en az 6 karakter olmalı').required('Şifre girin'),
+  password: yup
+    .string()
+    .required('Şifre girin')
+    .test('password-policy', (value, ctx) => {
+      const problem = passwordProblem(value ?? '')
+      return problem ? ctx.createError({ message: problem }) : true
+    }),
   acceptTerms: yup.boolean().oneOf([true], 'Koşulları kabul etmelisiniz'),
 })
 
@@ -62,7 +68,7 @@ const SignUp = () => {
         setLoading(false)
         return
       }
-      showNotification({ message: 'Hesap oluşturuldu. Giriş yapabilirsiniz.', variant: 'success' })
+      showNotification({ message: data.message ?? 'Kayıt alındı. Yönetici onayından sonra giriş yapabilirsiniz.', variant: 'success' })
       router.push('/auth/sign-in')
     } catch {
       showNotification({ message: 'Bir hata oluştu', variant: 'danger' })
@@ -106,10 +112,11 @@ const SignUp = () => {
                       <PasswordFormInput
                         control={control}
                         name="password"
-                        placeholder="Şifre (en az 6 karakter)"
+                        placeholder="Şifre (en az 8 karakter, harf ve rakam)"
                         className="bg-light bg-opacity-50 border-light py-2"
                         label="Şifre"
                       />
+                      <div className="form-text">{PASSWORD_RULE_TEXT}</div>
                     </div>
                     <div className="mb-3">
                       <Controller
@@ -145,18 +152,6 @@ const SignUp = () => {
                       </button>
                     </div>
                   </form>
-                  <p className="mt-3 fw-semibold no-span text-center">veya şununla giriş yap</p>
-                  <div className="text-center">
-                    <Link href="/auth/sign-in" className="btn btn-outline-secondary shadow-none border">
-                        <IconifyIcon icon="bxl:google" className="fs-20 me-1" />
-                        Google ile giriş
-                      </Link>
-                    &nbsp;
-                    <Link href="/auth/sign-in" className="btn btn-outline-primary shadow-none">
-                        <IconifyIcon icon="ri:facebook-fill" className="fs-20 me-1" />
-                        Facebook ile giriş
-                      </Link>
-                  </div>
                 </div>
               </CardBody>
             </Card>

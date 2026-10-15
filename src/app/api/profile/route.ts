@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { compare, hash } from 'bcryptjs'
 import { prisma } from '@/lib/db'
+import { passwordProblem } from '@/lib/password-policy'
 
 async function getUserIdFromRequest(req: NextRequest): Promise<string | null> {
   const token = await getToken({
@@ -108,8 +109,9 @@ export async function PATCH(req: NextRequest) {
       if (!valid) {
         return NextResponse.json({ error: 'Mevcut şifre hatalı' }, { status: 400 })
       }
-      if (newPassword.length < 6) {
-        return NextResponse.json({ error: 'Yeni şifre en az 6 karakter olmalı' }, { status: 400 })
+      const problem = passwordProblem(newPassword.trim())
+      if (problem) {
+        return NextResponse.json({ error: problem }, { status: 400 })
       }
       updateData.passwordHash = await hash(newPassword.trim(), 12)
     }

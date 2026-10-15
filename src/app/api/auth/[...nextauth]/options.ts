@@ -1,22 +1,16 @@
 import type { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
-import GoogleProvider from 'next-auth/providers/google'
-import FacebookProvider from 'next-auth/providers/facebook'
 import { randomBytes } from 'crypto'
 import { compare, hash } from 'bcryptjs'
+import { clientIp, loginLockMinutes, recordLoginFailure, recordLoginSuccess } from '@/lib/auth-rate-limit'
 import { avatarSource } from '@/lib/avatar'
 import { prisma } from '@/lib/db'
 
+// Compared against when the e-mail is unknown, so response time does not reveal which accounts exist.
+let unknownUserHash: Promise<string> | undefined
+
 export const options: NextAuthOptions = {
   providers: [
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID ?? '',
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
-    }),
-    FacebookProvider({
-      clientId: process.env.FACEBOOK_CLIENT_ID ?? '',
-      clientSecret: process.env.FACEBOOK_CLIENT_SECRET ?? '',
-    }),
     CredentialsProvider({
       name: 'credentials',
       credentials: {
@@ -30,23 +24,29 @@ export const options: NextAuthOptions = {
           type: 'password',
         },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) {
           throw new Error('E-posta ve şifre gerekli')
+        }
+        const limitKey = credentials.email.trim().toLowerCase()
+        const ip = clientIp(req?.headers)
+        const waitMinutes = loginLockMinutes(limitKey, ip)
+        if (waitMinutes) {
+          throw new Error(`Çok fazla hatalı deneme. ${waitMinutes} dakika sonra tekrar deneyin.`)
         }
         const user = await prisma.user.findUnique({
           where: { email: credentials.email },
         })
-        if (!user) {
+        unknownUserHash ??= hash(randomBytes(16).toString('hex'), 12)
+        const isValid = await compare(credentials.password, user?.passwordHash ?? (await unknownUserHash))
+        if (!user || !isValid) {
+          recordLoginFailure(limitKey, ip)
           throw new Error('E-posta veya şifre hatalı')
         }
         if (!user.isActive) {
           throw new Error('Hesabiniz henuz onaylanmadi')
         }
-        const isValid = await compare(credentials.password, user.passwordHash)
-        if (!isValid) {
-          throw new Error('E-posta veya şifre hatalı')
-        }
+        recordLoginSuccess(limitKey)
         return {
           id: user.id,
           email: user.email,
@@ -64,34 +64,6 @@ export const options: NextAuthOptions = {
     signIn: '/auth/sign-in',
   },
   callbacks: {
-    async signIn({ user, account }) {
-      if (account?.provider === 'google' || account?.provider === 'facebook') {
-        const email = (user.email ?? '').toLowerCase().trim()
-        if (!email) return false
-
-        let dbUser = await prisma.user.findUnique({ where: { email } })
-        if (!dbUser) {
-          const placeholderHash = await hash('oauth-placeholder-' + email + (process.env.NEXTAUTH_SECRET ?? ''), 12)
-          const nameParts = (user.name ?? '').trim().split(/\s+/)
-          const firstName = nameParts[0] ?? null
-          const lastName = nameParts.slice(1).join(' ') || null
-          dbUser = await prisma.user.create({
-            data: {
-              email,
-              passwordHash: placeholderHash,
-              firstName,
-              lastName,
-              role: 'User',
-              isActive: false,
-            },
-          })
-        }
-        if (!dbUser.isActive) {
-          return '/auth/sign-in?error=onay-bekleniyor'
-        }
-      }
-      return true
-    },
     async jwt({ token, user, account, trigger }) {
       if (trigger === 'update' && typeof token.id === 'string') {
         const current = await prisma.user.findFirst({ where: { id: token.id, isActive: true } })
@@ -103,25 +75,11 @@ export const options: NextAuthOptions = {
         }
       }
       if (user && account) {
-        if (account.provider === 'google' || account.provider === 'facebook') {
-          const email = (user.email ?? '').toLowerCase().trim()
-          if (!email) return token
-          const dbUser = await prisma.user.findUnique({ where: { email } })
-          if (!dbUser || !dbUser.isActive) return token
-          token.id = dbUser.id
-          token.role = dbUser.role
-          token.firstName = dbUser.firstName ?? undefined
-          token.lastName = dbUser.lastName ?? undefined
-          token.image = avatarSource(dbUser.avatar) ?? undefined
-          token.email = dbUser.email
-          token.name = [dbUser.firstName, dbUser.lastName].filter(Boolean).join(' ') || dbUser.email
-        } else {
-          token.id = user.id
-          token.role = (user as { role?: string }).role
-          token.firstName = (user as { firstName?: string }).firstName
-          token.lastName = (user as { lastName?: string }).lastName
-          token.image = (user as { image?: string }).image
-        }
+        token.id = user.id
+        token.role = (user as { role?: string }).role
+        token.firstName = (user as { firstName?: string }).firstName
+        token.lastName = (user as { lastName?: string }).lastName
+        token.image = (user as { image?: string }).image
       }
       return token
     },

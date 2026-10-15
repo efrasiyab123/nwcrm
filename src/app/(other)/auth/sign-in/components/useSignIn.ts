@@ -57,30 +57,5 @@ export default function useSignIn() {
     }
   })
 
-  const runWithLoading = async (fn: () => Promise<unknown>) => {
-    setLoading(true)
-    try {
-      await fn()
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const signInWithGoogle = () =>
-    runWithLoading(() =>
-      signIn('google', {
-        callbackUrl: loginDestination(queryParams['redirectTo']),
-        redirect: true,
-      })
-    )
-
-  const signInWithFacebook = () =>
-    runWithLoading(() =>
-      signIn('facebook', {
-        callbackUrl: loginDestination(queryParams['redirectTo']),
-        redirect: true,
-      })
-    )
-
-  return { loading, login, control, signInWithGoogle, signInWithFacebook }
+  return { loading, login, control }
 }

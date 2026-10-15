@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server'
 import { hash } from 'bcryptjs'
 import { prisma } from '@/lib/db'
+import { allowRegistration, clientIp } from '@/lib/auth-rate-limit'
+import { passwordProblem } from '@/lib/password-policy'
 
 export async function POST(request: Request) {
+  if (!allowRegistration(clientIp(request.headers))) {
+    return NextResponse.json({ error: 'Çok fazla kayıt denemesi. Lütfen daha sonra tekrar deneyin.' }, { status: 429 })
+  }
   try {
     const body = await request.json()
     const { name, email, password } = body
@@ -12,6 +17,10 @@ export async function POST(request: Request) {
         { error: 'E-posta ve şifre gerekli' },
         { status: 400 }
       )
+    }
+    const problem = typeof password === 'string' ? passwordProblem(password) : 'Geçerli bir şifre girin'
+    if (problem) {
+      return NextResponse.json({ error: problem }, { status: 400 })
     }
 
     const trimmedEmail = String(email).trim().toLowerCase()
@@ -42,7 +51,7 @@ export async function POST(request: Request) {
       },
     })
 
-    return NextResponse.json({ success: true, message: 'Kayit alindi. Yonetici onayindan sonra giris yapabilirsiniz.' })
+    return NextResponse.json({ success: true, message: 'Kayıt alındı. Yönetici onayından sonra giriş yapabilirsiniz.' })
   } catch (e) {
     console.error('Register error:', e)
     return NextResponse.json(

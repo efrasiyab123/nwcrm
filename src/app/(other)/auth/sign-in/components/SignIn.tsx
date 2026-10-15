@@ -3,10 +3,9 @@
 import AuthLogo from '../../components/AuthLogo'
 import TextFormInput from '@/components/from/TextFormInput'
 import PasswordFormInput from '@/components/from/PasswordFormInput'
-import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import Link from 'next/link'
 import { useEffect } from 'react'
-import { Button, Card, CardBody, Col, Container, Row } from 'react-bootstrap'
+import { Card, CardBody, Col, Container, Row } from 'react-bootstrap'
 import useSignIn from './useSignIn'
 
 const SignIn = () => {
@@ -17,7 +16,7 @@ const SignIn = () => {
     }
   }, [])
 
-  const { loading, login, control, signInWithGoogle, signInWithFacebook } = useSignIn()
+  const { loading, login, control } = useSignIn()
 
   return (
     <div className="account-pages pt-2 pt-sm-5 pb-4 pb-sm-5">
@@ -68,29 +67,6 @@ const SignIn = () => {
                       </button>
                     </div>
                   </form>
-                  <p className="mt-3 fw-semibold no-span text-center">veya şununla giriş yap</p>
-                  <div className="text-center d-flex justify-content-center gap-2 flex-wrap">
-                    <Button
-                      type="button"
-                      variant="outline-secondary"
-                      className="shadow-none border"
-                      onClick={() => signInWithGoogle()}
-                      disabled={loading}
-                    >
-                      <IconifyIcon icon="bxl:google" className="fs-20 me-1" />
-                      Google
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline-primary"
-                      className="shadow-none"
-                      onClick={() => signInWithFacebook()}
-                      disabled={loading}
-                    >
-                      <IconifyIcon icon="ri:facebook-fill" className="fs-20 me-1" />
-                      Facebook
-                    </Button>
-                  </div>
                 </div>
               </CardBody>
             </Card>
