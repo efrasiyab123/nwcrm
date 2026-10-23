@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
-import { getNote, isValidDateKey, listNotes, saveNote } from '@/lib/agenda-store'
+import { getNote, htmlToText, isValidDateKey, listNotes, saveNote } from '@/lib/agenda-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     notes: notes.map((n) => ({
       date: n.date,
-      preview: n.content.replace(/\s+/g, ' ').trim().slice(0, 140),
+      preview: htmlToText(n.content).slice(0, 140),
       updatedAt: n.updatedAt,
     })),
   })
@@ -45,7 +45,7 @@ export async function PUT(req: NextRequest) {
 
   const body = (await req.json().catch(() => ({}))) as { date?: string; content?: string }
   if (!isValidDateKey(body.date)) return NextResponse.json({ error: 'Geçersiz tarih' }, { status: 400 })
-  const content = typeof body.content === 'string' ? body.content.slice(0, 50000) : ''
+  const content = typeof body.content === 'string' ? body.content.slice(0, 500000) : ''
 
   try {
     const note = await saveNote(userId, body.date, content)

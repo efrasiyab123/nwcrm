@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card, CardBody, Col, Form, Row } from 'react-bootstrap'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
+import RichEditor from './RichEditor'
 
 type NoteSummary = { date: string; preview: string; updatedAt: string }
 type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
@@ -21,6 +22,16 @@ const longDate = (k: string) =>
   fromKey(k).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })
 const monthTitle = (d: Date) => d.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })
 const WEEK_DAYS = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz']
+
+/** Zengin editörden önce yazılmış düz metin notları HTML'e çevirir */
+const toHtml = (text: string) => {
+  if (!text || /<\/?[a-z][\s\S]*>/i.test(text)) return text
+  const esc = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return esc
+    .split('\n')
+    .map((l) => `<div>${l || '<br>'}</div>`)
+    .join('')
+}
 
 const AgendaView = () => {
   const todayKey = toKey(new Date())
@@ -88,7 +99,7 @@ const AgendaView = () => {
       .then((r) => r.json())
       .then((data) => {
         if (cancelled) return
-        setContent(data?.note?.content ?? '')
+        setContent(toHtml(data?.note?.content ?? ''))
         setSaveState('idle')
       })
       .catch(() => !cancelled && setContent(''))
@@ -289,21 +300,13 @@ const AgendaView = () => {
               </div>
             </div>
 
-            <Form.Control
-              as="textarea"
+            <RichEditor
               value={content}
+              resetKey={date}
               disabled={loading}
-              onChange={(e) => onChange(e.target.value)}
+              onChange={onChange}
               onBlur={flush}
               placeholder={loading ? 'Yükleniyor…' : 'Bugün neler oldu, neler yapılacak? Notlarını buraya yaz…'}
-              style={{
-                minHeight: 520,
-                resize: 'vertical',
-                lineHeight: '28px',
-                backgroundImage: 'repeating-linear-gradient(transparent, transparent 27px, rgba(0,0,0,0.06) 28px)',
-                backgroundAttachment: 'local',
-                paddingTop: 4,
-              }}
             />
             <small className="text-muted d-block mt-2">
               Notlar otomatik kaydedilir ve yalnızca sana görünür.
