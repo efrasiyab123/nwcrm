@@ -54,6 +54,7 @@ model User {
   whatsappCarousels                WhatsappCarousel[]        @relation("WhatsappCarouselCreatedBy")
   whatsappMessageLogs              WhatsappMessageLog[]      @relation("WhatsappLogCreatedBy")
   whatsappCampaigns               WhatsappCampaign[]        @relation("WhatsappCampaignCreatedBy")
+  agendaNotes                      AgendaNote[]
 }
 
 model AssistantConversation {
@@ -3065,4 +3066,18 @@ model ShowingCertificate {
   createdAt         DateTime  @default(now())
   @@index([customerId])
   @@index([officeId, showingAt])
+}
+
+// Kişisel günlük ajanda notları (kullanıcı + gün başına tek kayıt)
+model AgendaNote {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      String // YYYY-MM-DD
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, date])
+  @@index([userId, date])
 }

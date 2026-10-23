@@ -6,11 +6,11 @@ export const dynamic = 'force-dynamic'
 
 const CalendarPage = lazy(() => import('./components/CalendarPage'))
 
-export const metadata: Metadata = { title: 'Ajanda & Takvim' }
+export const metadata: Metadata = { title: 'Takvim' }
 const Schedule = () => {
   return (
     <>
-      <PageTitle title="Ajanda & Takvim" subName="Yönetim" />
+      <PageTitle title="Takvim" subName="Yönetim" />
       <Row>
         <Col xs={12}>
           <Card>

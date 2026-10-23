@@ -38,7 +38,8 @@ const stale =
   !(globalForPrisma.prisma as unknown as Record<string, unknown>).whatsappCarousel ||
   !(globalForPrisma.prisma as unknown as Record<string, unknown>).office ||
   !(globalForPrisma.prisma as unknown as Record<string, unknown>).customerOfficeShare ||
-  !(globalForPrisma.prisma as unknown as Record<string, unknown>).showingCertificate
+  !(globalForPrisma.prisma as unknown as Record<string, unknown>).showingCertificate ||
+  !(globalForPrisma.prisma as unknown as Record<string, unknown>).agendaNote
 const prismaClient = stale ? createPrismaClient() : (globalForPrisma.prisma as PrismaClient)
 
 if (process.env.NODE_ENV !== 'production') {

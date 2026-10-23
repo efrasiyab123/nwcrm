@@ -5,7 +5,8 @@ import type { MenuItemType } from '@/types/menu'
 export const MENU_ITEMS: MenuItemType[] = [
   { key: 'daily-work-title', label: 'GÜNLÜK İŞLER', isTitle: true },
   { key: 'dashboard', label: 'Ana Sayfa', icon: 'ri:dashboard-line', url: '/dashboards/analytics' },
-  { key: 'agenda', label: 'Ajanda / Takvim', icon: 'ri:calendar-check-line', url: '/pages/calendar' },
+  { key: 'agenda', label: 'Ajanda', icon: 'ri:book-open-line', url: '/panel/ajanda' },
+  { key: 'calendar', label: 'Takvim', icon: 'ri:calendar-check-line', url: '/pages/calendar' },
   { key: 'my-summary', label: 'Özetim / Rapor', icon: 'ri:file-chart-line', url: '/panel/crm/ozetim' },
   { key: 'my-reminders', label: 'Hatırlatmalarım', icon: 'ri:alarm-line', url: '/panel/crm/hatirlatmalar' },
   { key: 'tasks', label: 'Görevler / İş Takibi', icon: 'ri:task-line', url: '/panel/gorevler' },
