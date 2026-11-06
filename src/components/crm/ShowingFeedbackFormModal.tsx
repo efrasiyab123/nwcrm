@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button, Col, Form, Modal, Row } from 'react-bootstrap'
 import { toast } from 'react-toastify'
 import { formatTrIntegerInput } from '@/lib/tr-number-input'
+import { EXCHANGE_TYPES, PAYMENT_METHODS, PURCHASE_TIMELINES } from '@/lib/showing-feedback'
 
 export const SHOWING_FEEDBACK_CHANGED = 'showing-feedback:changed'
 
@@ -17,6 +18,15 @@ export type ShowingFeedbackRow = {
   weaknesses: string
   offerPrice: number | null
   offerCurrency: string
+  paymentMethods: string[]
+  downPayment: number | null
+  termMonths: number | null
+  monthlyInstallment: number | null
+  purchaseTimeline: string
+  exchangeType: string
+  exchangeDetails: string
+  exchangeValue: number | null
+  notes: string
   createdAt: string
   advisorName: string
   createdById: string | null
@@ -32,6 +42,8 @@ type Props = {
 }
 
 const today = () => new Date().toISOString().slice(0, 10)
+const money = (n: number | null | undefined) => (n != null ? Math.round(n).toLocaleString('tr-TR') : '')
+const MONEY_KEYS = ['offerPrice', 'downPayment', 'monthlyInstallment', 'exchangeValue']
 
 function initial(editing?: ShowingFeedbackRow | null, currency?: string | null) {
   return {
@@ -40,8 +52,17 @@ function initial(editing?: ShowingFeedbackRow | null, currency?: string | null) 
     visitorPhone: editing?.visitorPhone ?? '',
     comments: editing?.comments ?? '',
     weaknesses: editing?.weaknesses ?? '',
-    offerPrice: editing?.offerPrice != null ? Math.round(editing.offerPrice).toLocaleString('tr-TR') : '',
+    offerPrice: money(editing?.offerPrice),
     offerCurrency: editing?.offerCurrency ?? (currency && ['TRY', 'USD', 'EUR', 'GBP'].includes(currency) ? currency : 'TRY'),
+    paymentMethods: editing?.paymentMethods ?? ([] as string[]),
+    downPayment: money(editing?.downPayment),
+    termMonths: editing?.termMonths != null ? String(editing.termMonths) : '',
+    monthlyInstallment: money(editing?.monthlyInstallment),
+    purchaseTimeline: editing?.purchaseTimeline ?? '',
+    exchangeType: editing?.exchangeType ?? '',
+    exchangeDetails: editing?.exchangeDetails ?? '',
+    exchangeValue: money(editing?.exchangeValue),
+    notes: editing?.notes ?? '',
   }
 }
 
@@ -51,8 +72,15 @@ export default function ShowingFeedbackFormModal({ show, onHide, propertyId, def
   const [saving, setSaving] = useState(false)
   // Form, çağıran taraf `key` değiştirdiğinde (her açılışta) sıfırlanır.
 
-  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-    setForm((f) => ({ ...f, [key]: key === 'offerPrice' ? formatTrIntegerInput(e.target.value) : e.target.value }))
+  type TextKey = Exclude<keyof typeof form, 'paymentMethods'>
+  const set = (key: TextKey) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+    setForm((f) => ({
+      ...f,
+      [key]: MONEY_KEYS.includes(key) ? formatTrIntegerInput(e.target.value) : key === 'termMonths' ? e.target.value.replace(/\D/g, '').slice(0, 3) : e.target.value,
+    }))
+  const toggleMethod = (m: string) =>
+    setForm((f) => ({ ...f, paymentMethods: f.paymentMethods.includes(m) ? f.paymentMethods.filter((x) => x !== m) : [...f.paymentMethods, m] }))
+  const cur = form.offerCurrency === 'TRY' ? 'TL' : form.offerCurrency
 
   const save = async () => {
     setSaving(true)
@@ -119,6 +147,69 @@ export default function ShowingFeedbackFormModal({ show, onHide, propertyId, def
                 ))}
               </Form.Select>
             </div>
+          </Col>
+          <Col md={6}>
+            <Form.Label>Satın alma zamanı</Form.Label>
+            <Form.Select value={form.purchaseTimeline} onChange={set('purchaseTimeline')}>
+              <option value="">Belirtilmedi</option>
+              {PURCHASE_TIMELINES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </Form.Select>
+          </Col>
+        </Row>
+
+        <h6 className="mt-4 mb-2 text-primary">Arka sayfa: ödeme, vade ve takas</h6>
+        <Row className="g-3">
+          <Col md={12}>
+            <Form.Label className="d-block">Ödeme şekli</Form.Label>
+            {PAYMENT_METHODS.map(([v, l]) => (
+              <Form.Check inline key={v} id={`pm-${v}`} type="checkbox" label={l} checked={form.paymentMethods.includes(v)} onChange={() => toggleMethod(v)} />
+            ))}
+          </Col>
+          <Col md={4}>
+            <Form.Label>Peşinat ({cur})</Form.Label>
+            <Form.Control value={form.downPayment} onChange={set('downPayment')} inputMode="numeric" />
+          </Col>
+          <Col md={4}>
+            <Form.Label>Vade (ay)</Form.Label>
+            <Form.Control value={form.termMonths} onChange={set('termMonths')} inputMode="numeric" placeholder="ör. 12" />
+          </Col>
+          <Col md={4}>
+            <Form.Label>Aylık taksit ({cur})</Form.Label>
+            <Form.Control value={form.monthlyInstallment} onChange={set('monthlyInstallment')} inputMode="numeric" />
+          </Col>
+          <Col md={6}>
+            <Form.Label>Takas edilecek</Form.Label>
+            <Form.Select value={form.exchangeType} onChange={set('exchangeType')}>
+              <option value="">Takas yok</option>
+              {EXCHANGE_TYPES.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </Form.Select>
+          </Col>
+          <Col md={6}>
+            <Form.Label>Takas değeri ({cur}, müşteri beyanı)</Form.Label>
+            <Form.Control value={form.exchangeValue} onChange={set('exchangeValue')} inputMode="numeric" />
+          </Col>
+          <Col md={12}>
+            <Form.Label>Takas detayları</Form.Label>
+            <Form.Control
+              as="textarea"
+              rows={2}
+              value={form.exchangeDetails}
+              onChange={set('exchangeDetails')}
+              maxLength={3000}
+              placeholder="Konum, m², oda / araç marka-model-yıl-km, tapu ve borç durumu"
+            />
+          </Col>
+          <Col md={12}>
+            <Form.Label>Notlar</Form.Label>
+            <Form.Control as="textarea" rows={2} value={form.notes} onChange={set('notes')} maxLength={3000} />
           </Col>
         </Row>
       </Modal.Body>

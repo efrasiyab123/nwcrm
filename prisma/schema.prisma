@@ -3099,6 +3099,16 @@ model ShowingFeedback {
   weaknesses    String    @default("") @db.Text
   offerPrice    Decimal?  @db.Decimal(18, 2)
   offerCurrency String    @default("TRY")
+  // Arka sayfa: ödeme / vade, takas teklifi, notlar
+  paymentMethods     String[] @default([])
+  downPayment        Decimal? @db.Decimal(18, 2)
+  termMonths         Int?
+  monthlyInstallment Decimal? @db.Decimal(18, 2)
+  purchaseTimeline   String   @default("")
+  exchangeType       String   @default("")
+  exchangeDetails    String   @default("") @db.Text
+  exchangeValue      Decimal? @db.Decimal(18, 2)
+  notes              String   @default("") @db.Text
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

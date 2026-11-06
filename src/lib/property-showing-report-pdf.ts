@@ -10,6 +10,7 @@ import { ensurePdfkitAfmAssets } from '@/lib/pdfkit-afm'
 import { BRAND, PDF_COMPANY_NAME, resolvePdfLogo } from '@/lib/spk-pdf-brand'
 import { FONT_BOLD, FONT_REGULAR, registerPdfFonts, resolveFontPaths } from '@/lib/spk-pdf-fonts'
 import { drawPageFooters, FOOTER_HEIGHT, PAGE_H, PAGE_W } from '@/lib/spk-pdf-tables'
+import { EXCHANGE_TYPES, PAYMENT_METHODS, PURCHASE_TIMELINES } from '@/lib/showing-feedback'
 
 /** Gösterim sırasında / sonrasında danışmanın doldurduğu alanlar. Boş alanlar elle doldurulmak üzere çizgili basılır. */
 export type ShowingReportInput = {
@@ -21,6 +22,125 @@ export type ShowingReportInput = {
   offerCurrency?: string
   showingDate?: string
   advisorName?: string
+  // Arka sayfa
+  paymentMethods?: string[]
+  downPayment?: string
+  termMonths?: string
+  monthlyInstallment?: string
+  purchaseTimeline?: string
+  exchangeType?: string
+  exchangeDetails?: string
+  exchangeValue?: string
+  notes?: string
+}
+
+/** Arka sayfadaki gösterim formu maddeleri. Hukukçu kontrolünden geçirilmesi önerilir. */
+export const SHOWING_FORM_TERMS = [
+  'Bu form, ön yüzde bilgileri yer alan taşınmazın New World Emlak aracılığıyla müşteriye gösterildiğini belgelemek amacıyla düzenlenmiştir.',
+  'Müşteri, gösterilen taşınmaz için malik ile doğrudan veya başka bir aracı üzerinden görüşme ve işlem yapmayacağını; satın alma ya da kiralama sürecini New World Emlak aracılığıyla yürüteceğini kabul eder.',
+  'Taşınmazın müşteri veya birinci derece yakınları tarafından satın alınması ya da kiralanması halinde, aşağıda belirtilen hizmet bedeli Taşınmaz Ticareti Hakkında Yönetmelik hükümleri çerçevesinde müşteri tarafından ödenir.',
+  'Bu formda yazılan teklif, ödeme ve takas bilgileri bağlayıcı değildir; malike iletilir. Tarafların anlaşması halinde ayrıca yazılı sözleşme yapılır.',
+  'İlan bilgileri malik beyanına dayanır. Tapu, imar ve borç durumu işlem öncesinde resmî kayıtlardan teyit edilir.',
+  'Müşterinin bu formda paylaştığı kişisel veriler 6698 sayılı KVKK kapsamında yalnızca bu gayrimenkul hizmetinin yürütülmesi amacıyla işlenir.',
+]
+
+function drawHeader(doc: PDFKit.PDFDocument, subtitle: string) {
+  // Üst antet (eksper raporu ile aynı lacivert şerit + logo)
+  doc.rect(0, 0, PAGE_W, HEADER_H).fill(BRAND.navy)
+  doc.rect(0, HEADER_H - 3, PAGE_W, 3).fill(BRAND.medium)
+  const logo = resolvePdfLogo()
+  if (logo) {
+    try {
+      doc.image(logo, M, 9, { fit: [96, 42], valign: 'center' })
+    } catch {
+      /* logo çizilemezse metin yeterli */
+    }
+  } else {
+    doc.font(FONT_BOLD).fontSize(10).fillColor(BRAND.white).text(PDF_COMPANY_NAME.toUpperCase(), M, 24, { lineBreak: false })
+  }
+  doc.font(FONT_BOLD).fontSize(13).fillColor(BRAND.white).text('GÖSTERİM YORUM BELGESİ', M + 110, 16, { width: W - 110, align: 'right', lineBreak: false })
+  doc.font(FONT_REGULAR).fontSize(7.5).fillColor('#c8d9ef').text(subtitle, M + 110, 36, { width: W - 110, align: 'right', lineBreak: false, ellipsis: true })
+}
+
+/** İşaretli/boş kutucuk + etiket; kapladığı genişliği döndürür. */
+function checkbox(doc: PDFKit.PDFDocument, x: number, y: number, label: string, checked: boolean): number {
+  doc.rect(x, y, 9, 9).strokeColor(BRAND.primary).lineWidth(0.8).stroke()
+  if (checked) {
+    doc.moveTo(x + 2, y + 4.8).lineTo(x + 4, y + 7).lineTo(x + 7.5, y + 2).strokeColor(BRAND.navy).lineWidth(1.4).stroke()
+  }
+  doc.font(checked ? FONT_BOLD : FONT_REGULAR).fontSize(8.5).fillColor(BRAND.text)
+  doc.text(label, x + 13, y + 0.5, { lineBreak: false })
+  return 13 + doc.widthOfString(label) + 16
+}
+
+function checkboxRow(doc: PDFKit.PDFDocument, title: string, options: readonly (readonly [string, string])[], selected: string[], y: number) {
+  doc.font(FONT_BOLD).fontSize(8).fillColor(BRAND.navy).text(title, M, y + 0.5, { width: 110, lineBreak: false })
+  let x = M + 112
+  for (const [key, label] of options) x += checkbox(doc, x, y, label, selected.includes(key))
+  return y + 18
+}
+
+function drawBackPage(doc: PDFKit.PDFDocument, input: ShowingReportInput) {
+  let y = HEADER_H + 14
+  const third = (W - 16) / 3
+
+  // ── Ödeme / vade
+  y = sectionTitle(doc, 'ÖDEME VE VADE TERCİHİ', y)
+  y = checkboxRow(doc, 'Ödeme şekli', PAYMENT_METHODS, input.paymentMethods ?? [], y)
+  y = checkboxRow(doc, 'Satın alma zamanı', PURCHASE_TIMELINES, input.purchaseTimeline ? [input.purchaseTimeline] : [], y)
+  y += 2
+  field(doc, 'Peşinat Tutarı', fmtOffer(input.downPayment, input.offerCurrency), M, y, third)
+  field(doc, 'Vade (Ay)', input.termMonths ? `${input.termMonths} ay` : '', M + third + 8, y, third)
+  field(doc, 'Aylık Taksit', fmtOffer(input.monthlyInstallment, input.offerCurrency), M + (third + 8) * 2, y, third)
+  y += 34 + 12
+
+  // ── Takas
+  y = sectionTitle(doc, 'TAKAS TEKLİFİ', y)
+  y = checkboxRow(doc, 'Takas edilecek', EXCHANGE_TYPES, input.exchangeType ? [input.exchangeType] : [], y)
+  y += 2
+  field(doc, 'Takas Değeri (Müşteri Beyanı)', fmtOffer(input.exchangeValue, input.offerCurrency), M, y, third)
+  field(doc, 'Konum / Marka - Model', '', M + third + 8, y, third)
+  field(doc, 'm² - Oda / Yıl - Km', '', M + (third + 8) * 2, y, third)
+  y += 34 + 6
+  textBox(doc, 'TAKAS DETAYLARI (adres, tapu durumu, araç bilgisi, borç vb.)', input.exchangeDetails, M, y, W, 92)
+  y += 92 + 12
+
+  // ── Maddeler + onay (sayfanın altına sabitlenir), notlar aradaki alanı doldurur
+  doc.font(FONT_REGULAR).fontSize(7.3)
+  const termsW = W - 22
+  const termsH = SHOWING_FORM_TERMS.reduce((h, t) => h + doc.heightOfString(t, { width: termsW, lineGap: 1 }) + 3, 0)
+  const feeH = 20
+  const approveH = 46
+  const termsBlockH = 24 + termsH + feeH + approveH
+  const termsTop = BOTTOM - termsBlockH
+
+  y = sectionTitle(doc, 'NOTLAR', y)
+  textBox(doc, 'DANIŞMAN / MÜŞTERİ NOTLARI', input.notes, M, y, W, Math.max(60, termsTop - y - 12))
+
+  y = sectionTitle(doc, 'GÖSTERİM FORMU MADDELERİ', termsTop)
+  SHOWING_FORM_TERMS.forEach((t, i) => {
+    doc.font(FONT_BOLD).fontSize(7.3).fillColor(BRAND.primary).text(`${i + 1}.`, M, y, { width: 14, lineBreak: false })
+    doc.font(FONT_REGULAR).fontSize(7.3).fillColor(BRAND.text).text(t, M + 14, y, { width: termsW, lineGap: 1, align: 'justify' })
+    y = doc.y + 3
+  })
+  doc.font(FONT_BOLD).fontSize(8).fillColor(BRAND.navy).text('Hizmet bedeli:', M, y + 4, { lineBreak: false })
+  doc.font(FONT_REGULAR).fontSize(8).fillColor(BRAND.text).text('Satış bedelinin  % ........ + KDV   /   Kiralamada ........ aylık kira bedeli + KDV', M + 70, y + 4, { lineBreak: false })
+  y += feeH
+
+  // Müşteri onayı
+  const half = (W - 8) / 2
+  for (const [i, label, name] of [
+    [0, 'Yukarıdaki maddeleri okudum, kabul ediyorum.  MÜŞTERİ', input.visitorName],
+    [1, 'EMLAK DANIŞMANI', input.advisorName],
+  ] as const) {
+    const sx = M + i * (half + 8)
+    doc.rect(sx, y, half, approveH - 4).strokeColor(BRAND.border).lineWidth(0.6).stroke()
+    doc.font(FONT_BOLD).fontSize(7.2).fillColor(BRAND.navy).text(label, sx + 6, y + 5, { width: half - 12, lineBreak: false, ellipsis: true })
+    doc.font(FONT_REGULAR).fontSize(7.5).fillColor(BRAND.textMuted).text('Ad Soyad:', sx + 6, y + 19, { lineBreak: false })
+    if (name?.trim()) doc.font(FONT_BOLD).fontSize(8).fillColor(BRAND.text).text(name.trim(), sx + 50, y + 18.5, { width: half / 2 - 50, lineBreak: false, ellipsis: true })
+    doc.font(FONT_REGULAR).fontSize(7.5).fillColor(BRAND.textMuted).text('İmza:', sx + half / 2 + 10, y + 19, { lineBreak: false })
+    doc.moveTo(sx + half / 2 + 36, y + approveH - 14).lineTo(sx + half - 8, y + approveH - 14).strokeColor('#c9d6e6').lineWidth(0.5).stroke()
+  }
 }
 
 type ReportProperty = {
@@ -293,21 +413,7 @@ export async function generateShowingReportPdf(p: ReportProperty, input: Showing
     doc.on('error', reject)
     registerPdfFonts(doc, fonts)
 
-    // ── Üst antet (eksper raporu ile aynı lacivert şerit + logo)
-    doc.rect(0, 0, PAGE_W, HEADER_H).fill(BRAND.navy)
-    doc.rect(0, HEADER_H - 3, PAGE_W, 3).fill(BRAND.medium)
-    const logo = resolvePdfLogo()
-    if (logo) {
-      try {
-        doc.image(logo, M, 9, { fit: [96, 42], valign: 'center' })
-      } catch {
-        /* logo çizilemezse metin yeterli */
-      }
-    } else {
-      doc.font(FONT_BOLD).fontSize(10).fillColor(BRAND.white).text(PDF_COMPANY_NAME.toUpperCase(), M, 24, { lineBreak: false })
-    }
-    doc.font(FONT_BOLD).fontSize(13).fillColor(BRAND.white).text('GÖSTERİM YORUM BELGESİ', M + 110, 16, { width: W - 110, align: 'right', lineBreak: false })
-    doc.font(FONT_REGULAR).fontSize(7.5).fillColor('#c8d9ef').text(`İlan No: ${listingNo}   ·   Gösterim Tarihi: ${showingDate}`, M + 110, 36, { width: W - 110, align: 'right', lineBreak: false })
+    drawHeader(doc, `İlan No: ${listingNo}   ·   Gösterim Tarihi: ${showingDate}   ·   Sayfa 1/2`)
 
     // ── Başlık + adres + fiyat
     let y = HEADER_H + 12
@@ -409,6 +515,11 @@ export async function generateShowingReportPdf(p: ReportProperty, input: Showing
       doc.moveTo(sx + 8, y + bottomBlockH - 16).lineTo(sx + sigW - 8, y + bottomBlockH - 16).strokeColor('#c9d6e6').lineWidth(0.5).stroke()
       doc.font(FONT_REGULAR).fontSize(6.5).fillColor(BRAND.textMuted).text('İmza', sx, y + bottomBlockH - 12, { width: sigW, align: 'center', lineBreak: false })
     }
+
+    // ── Arka sayfa: ödeme / vade, takas, notlar, form maddeleri
+    doc.addPage({ size: 'A4', margins: { top: 0, bottom: 0, left: M, right: M } })
+    drawHeader(doc, `İlan No: ${listingNo}   ·   ${p.title.length > 60 ? `${p.title.slice(0, 57)}…` : p.title}   ·   Sayfa 2/2`)
+    drawBackPage(doc, input)
 
     drawPageFooters(doc, fonts)
     doc.end()

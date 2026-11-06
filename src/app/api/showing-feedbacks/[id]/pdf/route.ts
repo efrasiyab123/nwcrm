@@ -6,6 +6,8 @@ import { showingFeedbackOfficeWhere } from '@/lib/showing-feedback'
 
 export const runtime = 'nodejs'
 
+const amountText = (d: { toString(): string } | null) => (d == null ? '' : String(Math.round(Number(d))))
+
 /** Sisteme girilmiş değerlendirmenin dolu A4 PDF'i. */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const member = await currentAccess(req)
@@ -26,10 +28,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       visitorPhone: fb.visitorPhone,
       comments: fb.comments,
       weaknesses: fb.weaknesses,
-      offerPrice: fb.offerPrice == null ? '' : String(Math.round(Number(fb.offerPrice))),
+      offerPrice: amountText(fb.offerPrice),
       offerCurrency: fb.offerCurrency,
       showingDate: fb.showingDate.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' }),
       advisorName,
+      paymentMethods: fb.paymentMethods,
+      downPayment: amountText(fb.downPayment),
+      termMonths: fb.termMonths == null ? '' : String(fb.termMonths),
+      monthlyInstallment: amountText(fb.monthlyInstallment),
+      purchaseTimeline: fb.purchaseTimeline,
+      exchangeType: fb.exchangeType,
+      exchangeDetails: fb.exchangeDetails,
+      exchangeValue: amountText(fb.exchangeValue),
+      notes: fb.notes,
     })
     return new NextResponse(new Uint8Array(pdf), {
       headers: {

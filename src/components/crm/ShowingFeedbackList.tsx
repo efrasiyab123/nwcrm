@@ -6,6 +6,7 @@ import { Button, Card, CardBody, Form, Table } from 'react-bootstrap'
 import { toast } from 'react-toastify'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import ShowingFeedbackFormModal, { SHOWING_FEEDBACK_CHANGED, type ShowingFeedbackRow } from './ShowingFeedbackFormModal'
+import { EXCHANGE_TYPES, optionLabel, PAYMENT_METHODS, PURCHASE_TIMELINES } from '@/lib/showing-feedback'
 
 type Props = {
   /** Verilirse yalnızca bu ilanın kayıtları; verilmezse ofisin tüm kayıtları (arama + CSV ile). */
@@ -16,11 +17,73 @@ type Props = {
 const money = (n: number | null, c: string) => (n == null ? '—' : `${Math.round(n).toLocaleString('tr-TR')} ${c === 'TRY' ? 'TL' : c}`)
 const day = (iso: string) => new Date(iso).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' })
 
+const paymentText = (r: ShowingFeedbackRow) =>
+  r.paymentMethods
+    .map((m) => optionLabel(PAYMENT_METHODS, m))
+    .filter(Boolean)
+    .join(', ')
+
+/** Ödeme / vade / takas / zaman özetini tek satırda gösterir. */
+function backSummary(r: ShowingFeedbackRow) {
+  const parts = [
+    paymentText(r),
+    r.termMonths ? `${r.termMonths} ay vade` : '',
+    r.exchangeType
+      ? `Takas: ${optionLabel(EXCHANGE_TYPES, r.exchangeType)}${r.exchangeValue != null ? ` (${money(r.exchangeValue, r.offerCurrency)})` : ''}`
+      : '',
+    optionLabel(PURCHASE_TIMELINES, r.purchaseTimeline),
+  ]
+  return parts.filter(Boolean).join(' · ')
+}
+
 function toCsv(rows: ShowingFeedbackRow[]) {
-  const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`
-  const head = ['Gösterim Tarihi', 'İlan', 'İlan Fiyatı', 'Ad Soyad', 'Telefon', 'Teklif', 'Para Birimi', 'Yorumlar', 'Eksik Yönler', 'Danışman']
+  const cell = (v: unknown) =>
+    `"${String(v ?? '')
+      .replace(/"/g, '""')
+      .replace(/\r?\n/g, ' ')}"`
+  const head = [
+    'Gösterim Tarihi',
+    'İlan',
+    'İlan Fiyatı',
+    'Ad Soyad',
+    'Telefon',
+    'Teklif',
+    'Para Birimi',
+    'Ödeme Şekli',
+    'Peşinat',
+    'Vade (ay)',
+    'Aylık Taksit',
+    'Satın Alma Zamanı',
+    'Takas',
+    'Takas Değeri',
+    'Takas Detayları',
+    'Yorumlar',
+    'Eksik Yönler',
+    'Notlar',
+    'Danışman',
+  ]
   const lines = rows.map((r) =>
-    [day(r.showingDate), r.property.title, r.property.price ?? '', r.visitorName, r.visitorPhone, r.offerPrice ?? '', r.offerCurrency, r.comments, r.weaknesses, r.advisorName]
+    [
+      day(r.showingDate),
+      r.property.title,
+      r.property.price ?? '',
+      r.visitorName,
+      r.visitorPhone,
+      r.offerPrice ?? '',
+      r.offerCurrency,
+      paymentText(r),
+      r.downPayment ?? '',
+      r.termMonths ?? '',
+      r.monthlyInstallment ?? '',
+      optionLabel(PURCHASE_TIMELINES, r.purchaseTimeline),
+      optionLabel(EXCHANGE_TYPES, r.exchangeType),
+      r.exchangeValue ?? '',
+      r.exchangeDetails,
+      r.comments,
+      r.weaknesses,
+      r.notes,
+      r.advisorName,
+    ]
       .map(cell)
       .join(';'),
   )
@@ -100,8 +163,20 @@ export default function ShowingFeedbackList({ propertyId, defaultCurrency }: Pro
           <div className="d-flex flex-wrap gap-2 align-items-center">
             {!propertyId && (
               <>
-                <Form.Control size="sm" style={{ width: 240 }} placeholder="Müşteri, telefon, ilan, yorum ara" value={q} onChange={(e) => setQ(e.target.value)} />
-                <Form.Check type="switch" id="only-offers" label="Yalnızca teklifler" checked={onlyOffers} onChange={(e) => setOnlyOffers(e.target.checked)} />
+                <Form.Control
+                  size="sm"
+                  style={{ width: 240 }}
+                  placeholder="Müşteri, telefon, ilan, yorum ara"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
+                <Form.Check
+                  type="switch"
+                  id="only-offers"
+                  label="Yalnızca teklifler"
+                  checked={onlyOffers}
+                  onChange={(e) => setOnlyOffers(e.target.checked)}
+                />
               </>
             )}
             <Button size="sm" variant="outline-secondary" disabled={!items.length} onClick={exportCsv}>
@@ -139,7 +214,9 @@ export default function ShowingFeedbackList({ propertyId, defaultCurrency }: Pro
                     <td className="text-nowrap">{day(r.showingDate)}</td>
                     {!propertyId && (
                       <td style={{ maxWidth: 220 }}>
-                        <Link href={`/property/details/${r.propertyId}?view=internal#gosterim-degerlendirmeleri`} className="link-primary text-truncate d-block">
+                        <Link
+                          href={`/property/details/${r.propertyId}?view=internal#gosterim-degerlendirmeleri`}
+                          className="link-primary text-truncate d-block">
                           {r.property.title}
                         </Link>
                         <small className="text-muted">İlan: {money(r.property.price, r.property.currency)}</small>
@@ -153,18 +230,39 @@ export default function ShowingFeedbackList({ propertyId, defaultCurrency }: Pro
                         </a>
                       )}
                     </td>
-                    <td className="text-nowrap fw-semibold">{money(r.offerPrice, r.offerCurrency)}</td>
+                    <td className="fw-semibold">
+                      <div className="text-nowrap">{money(r.offerPrice, r.offerCurrency)}</div>
+                      {backSummary(r) && (
+                        <small className="fw-normal text-muted d-block" style={{ maxWidth: 220 }}>
+                          {backSummary(r)}
+                        </small>
+                      )}
+                    </td>
                     <td style={{ maxWidth: 360 }} className="small">
-                      {r.comments && <div className="text-truncate" title={r.comments}>{r.comments}</div>}
+                      {r.comments && (
+                        <div className="text-truncate" title={r.comments}>
+                          {r.comments}
+                        </div>
+                      )}
                       {r.weaknesses && (
                         <div className="text-truncate text-danger" title={r.weaknesses}>
                           − {r.weaknesses}
                         </div>
                       )}
+                      {r.notes && (
+                        <div className="text-truncate text-muted" title={r.notes}>
+                          Not: {r.notes}
+                        </div>
+                      )}
                     </td>
                     <td className="small text-muted text-nowrap">{r.advisorName}</td>
                     <td className="text-end text-nowrap">
-                      <a className="btn btn-sm btn-light" href={`/api/showing-feedbacks/${r.id}/pdf`} target="_blank" rel="noopener noreferrer" title="Dolu PDF">
+                      <a
+                        className="btn btn-sm btn-light"
+                        href={`/api/showing-feedbacks/${r.id}/pdf`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Dolu PDF">
                         <IconifyIcon icon="solar:file-text-broken" />
                       </a>{' '}
                       <Button size="sm" variant="light" title="Düzenle" onClick={() => setEditing(r)}>
