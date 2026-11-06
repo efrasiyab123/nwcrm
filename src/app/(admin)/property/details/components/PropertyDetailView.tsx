@@ -118,6 +118,7 @@ export default function PropertyDetailView({ property, presentation = true, canE
     parcelLink: 'Parsel Sorgu Linki',
     zoningLink: 'E-İmar Linki',
     gmapsLink: 'Google Maps Linki',
+    virtualTourUrl: '360° Sanal Tur',
     declaration: 'Beyan Var',
     rayicValue: 'Rayiç Bedel',
     taxDebt: 'Vergi Borcu',
@@ -154,6 +155,7 @@ export default function PropertyDetailView({ property, presentation = true, canE
   const skippedExtraKeys = new Set([
     'coverPhotoName',
     'floorPlan',
+    'nearbyDistances',
     'imageUrls',
     'addressQuery',
     'featuresFacade',

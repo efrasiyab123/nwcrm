@@ -18,6 +18,9 @@ import QuickPropertyOwner from './QuickPropertyOwner'
 import PropertyImageUpload from './PropertyImageUpload'
 import PropertyPromoVideoUpload from './PropertyPromoVideoUpload'
 import PropertyFloorPlanUpload from './PropertyFloorPlanUpload'
+
+/** Web sitesindeki "Yakında neler var?" bölümü için sabit yer listesi. */
+const NEARBY_PLACES = ['Okul', 'Hastane', 'Market', 'AVM', 'Toplu taşıma', 'Cami', 'Park', 'Üniversite'] as const
 import PropertyFieldInspectionBand from '../../details/components/PropertyFieldInspectionBand'
 import { reverseGeocode as nominatimReverse, searchAddress as nominatimSearch, parseAddressToForm } from '@/lib/nominatim'
 import { parseExtraImageUrlRefs } from '@/lib/mediaRef'
@@ -113,6 +116,10 @@ type FormValues = {
   parcelLink?: string
   zoningLink?: string
   gmapsLink?: string
+  /** 360° / 3D sanal tur bağlantısı (Matterport, Kuula vb.) — web sitesinde gösterilir */
+  virtualTourUrl?: string
+  /** Yakın yerlere uzaklıklar, ör. { Okul: '700 m' } — web sitesinde gösterilir */
+  nearbyDistances?: Record<string, string>
   declaration?: boolean
   rayicValue?: string
   taxDebt?: string
@@ -560,6 +567,39 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
         <PropertyPromoVideoUpload promoVideo={promoVideo} onPromoVideoChange={setPromoVideo} />
 
         <PropertyFloorPlanUpload floorPlan={floorPlan} onFloorPlanChange={setFloorPlan} />
+
+        <Card className="mt-3">
+          <CardHeader>
+            <CardTitle as="h4">360° Sanal Tur ve Yakın Çevre</CardTitle>
+          </CardHeader>
+          <CardBody>
+            <label htmlFor="virtual-tour" className="form-label">
+              360° / 3D sanal tur bağlantısı
+            </label>
+            <input
+              id="virtual-tour"
+              type="url"
+              className="form-control"
+              placeholder="https://my.matterport.com/show/?m=… veya https://kuula.co/share/…"
+              {...register('virtualTourUrl')}
+            />
+            <small className="text-muted d-block mb-3">Boş bırakılırsa web sitesinde kapak fotoğrafıyla &quot;360° tur hazırlanıyor&quot; yazar.</small>
+            <div className="form-label">Yakın yerlere uzaklıklar</div>
+            <Row className="g-2">
+              {NEARBY_PLACES.map((place) => (
+                <Col md={6} lg={3} key={place}>
+                  <div className="input-group input-group-sm">
+                    <span className="input-group-text" style={{ minWidth: 118 }}>
+                      {place}
+                    </span>
+                    <input className="form-control" placeholder="ör. 700 m" maxLength={20} {...register(`nearbyDistances.${place}` as const)} />
+                  </div>
+                </Col>
+              ))}
+            </Row>
+            <small className="text-muted">Doldurulanlar web sitesindeki ilan sayfasında &quot;Yakında neler var?&quot; bölümünde gösterilir.</small>
+          </CardBody>
+        </Card>
 
         <Card className="mb-3">
           <CardHeader className="py-2">
