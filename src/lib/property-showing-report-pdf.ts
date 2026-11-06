@@ -34,12 +34,11 @@ export type ShowingReportInput = {
   notes?: string
 }
 
-/** Arka sayfadaki gösterim formu maddeleri. Hukukçu kontrolünden geçirilmesi önerilir. */
+/** Arka sayfadaki yer gösterme maddeleri — sade tutulur, ücret / hizmet bedeli içermez. */
 export const SHOWING_FORM_TERMS = [
   'Bu form, ön yüzde bilgileri yer alan taşınmazın New World Emlak aracılığıyla müşteriye gösterildiğini belgelemek amacıyla düzenlenmiştir.',
-  'Müşteri, gösterilen taşınmaz için malik ile doğrudan veya başka bir aracı üzerinden görüşme ve işlem yapmayacağını; satın alma ya da kiralama sürecini New World Emlak aracılığıyla yürüteceğini kabul eder.',
-  'Taşınmazın müşteri veya birinci derece yakınları tarafından satın alınması ya da kiralanması halinde, aşağıda belirtilen hizmet bedeli Taşınmaz Ticareti Hakkında Yönetmelik hükümleri çerçevesinde müşteri tarafından ödenir.',
-  'Bu formda yazılan teklif, ödeme ve takas bilgileri bağlayıcı değildir; malike iletilir. Tarafların anlaşması halinde ayrıca yazılı sözleşme yapılır.',
+  'Müşteri, gösterilen taşınmazla ilgili görüşme ve işlemlerini New World Emlak aracılığıyla yürüteceğini kabul eder.',
+  'Bu formda yazılan teklif, ödeme ve takas bilgileri bağlayıcı değildir; malike iletilmek üzere alınmıştır.',
   'İlan bilgileri malik beyanına dayanır. Tapu, imar ve borç durumu işlem öncesinde resmî kayıtlardan teyit edilir.',
   'Müşterinin bu formda paylaştığı kişisel veriler 6698 sayılı KVKK kapsamında yalnızca bu gayrimenkul hizmetinin yürütülmesi amacıyla işlenir.',
 ]
@@ -109,9 +108,8 @@ function drawBackPage(doc: PDFKit.PDFDocument, input: ShowingReportInput) {
   doc.font(FONT_REGULAR).fontSize(7.3)
   const termsW = W - 22
   const termsH = SHOWING_FORM_TERMS.reduce((h, t) => h + doc.heightOfString(t, { width: termsW, lineGap: 1 }) + 3, 0)
-  const feeH = 20
   const approveH = 46
-  const termsBlockH = 24 + termsH + feeH + approveH
+  const termsBlockH = 24 + termsH + 8 + approveH
   const termsTop = BOTTOM - termsBlockH
 
   y = sectionTitle(doc, 'NOTLAR', y)
@@ -123,9 +121,7 @@ function drawBackPage(doc: PDFKit.PDFDocument, input: ShowingReportInput) {
     doc.font(FONT_REGULAR).fontSize(7.3).fillColor(BRAND.text).text(t, M + 14, y, { width: termsW, lineGap: 1, align: 'justify' })
     y = doc.y + 3
   })
-  doc.font(FONT_BOLD).fontSize(8).fillColor(BRAND.navy).text('Hizmet bedeli:', M, y + 4, { lineBreak: false })
-  doc.font(FONT_REGULAR).fontSize(8).fillColor(BRAND.text).text('Satış bedelinin  % ........ + KDV   /   Kiralamada ........ aylık kira bedeli + KDV', M + 70, y + 4, { lineBreak: false })
-  y += feeH
+  y += 8
 
   // Müşteri onayı
   const half = (W - 8) / 2
