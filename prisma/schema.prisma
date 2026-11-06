@@ -55,6 +55,7 @@ model User {
   whatsappMessageLogs              WhatsappMessageLog[]      @relation("WhatsappLogCreatedBy")
   whatsappCampaigns               WhatsappCampaign[]        @relation("WhatsappCampaignCreatedBy")
   agendaNotes                      AgendaNote[]
+  showingFeedbacks                 ShowingFeedback[]
 }
 
 model AssistantConversation {
@@ -236,6 +237,7 @@ model Property {
   smartMatches             SmartMatch[]
   customerPortalAccesses   CustomerPropertyAccess[]
   supplierDispatches       SupplierDispatch[]
+  showingFeedbacks         ShowingFeedback[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3080,4 +3082,26 @@ model AgendaNote {
 
   @@unique([userId, date])
   @@index([userId, date])
+}
+
+// Gösterim yorum belgesi: müşteri gösterimde A4 formu elle doldurur, danışman sonra sisteme girer.
+model ShowingFeedback {
+  id            String    @id @default(cuid())
+  officeId      String
+  propertyId    String
+  property      Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdById   String?
+  createdBy     User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  showingDate   DateTime
+  visitorName   String    @default("")
+  visitorPhone  String    @default("")
+  comments      String    @default("") @db.Text
+  weaknesses    String    @default("") @db.Text
+  offerPrice    Decimal?  @db.Decimal(18, 2)
+  offerCurrency String    @default("TRY")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([propertyId, showingDate])
+  @@index([officeId, showingDate])
 }

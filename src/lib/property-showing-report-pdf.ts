@@ -265,8 +265,8 @@ export async function generateShowingReportPdf(p: ReportProperty, input: Showing
   ])
 
   const location = [p.address, p.neighborhood, p.district, p.city].filter(Boolean).join(', ') || 'Adres girilmedi'
-  const today = new Date().toLocaleDateString('tr-TR')
-  const showingDate = (input.showingDate || '').trim() || today
+  // Boş form önceden basılıp broşür olarak verilir: tarih elle yazılsın diye boş bırakılır.
+  const showingDate = (input.showingDate || '').trim() || '..... / ..... / ..........'
   const listingNo = p.id.slice(-8).toUpperCase()
 
   return new Promise((resolve, reject) => {

@@ -75,7 +75,8 @@ export function apiPermission(path: string, method: string): string {
   // Office names are needed for labels and share requests; changes are checked in the handler.
   if (path.startsWith('/api/offices')) return action === 'goruntule' ? 'crm.musteri.goruntule' : 'personel.yetki-yonetimi.duzenle'
   if (path.startsWith('/api/customers')) return `crm.musteri.${action}`
-  if (path.startsWith('/api/properties') || path.startsWith('/api/property-applications')) return `ilan.${action}`
+  if (path.startsWith('/api/properties') || path.startsWith('/api/property-applications') || path.startsWith('/api/showing-feedbacks'))
+    return `ilan.${action}`
   if (/^\/api\/crm\/(portal-memberships|portal-packages|customer-property-access)(\/|$)/.test(path)) return 'personel.yetki-yonetimi.duzenle'
   if (path === '/api/crm/workspace' || path === '/api/crm/assistant' || path.startsWith('/api/crm/assistant/')) return 'crm.musteri.goruntule'
   if (path.startsWith('/api/crm/')) return `crm.musteri.${action}`

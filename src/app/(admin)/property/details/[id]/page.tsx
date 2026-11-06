@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation'
 import PropertyDetailView from '../components/PropertyDetailView'
 import OwnerDetails from '../components/OwnerDetails'
 import ShowingReportButton from '../components/ShowingReportButton'
+import ShowingFeedbackList from '@/components/crm/ShowingFeedbackList'
 
 export const dynamic = 'force-dynamic'
 
@@ -136,6 +137,7 @@ export default async function PropertyDetailPage({ params, searchParams }: Props
         />
         {!presentation && <OwnerDetails property={property} />}
       </div>
+      {!presentation && <ShowingFeedbackList propertyId={id} defaultCurrency={property.currency} />}
       {!presentation && <PropertyMatches propertyId={id} />}
     </>
   )

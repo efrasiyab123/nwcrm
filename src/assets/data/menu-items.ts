@@ -19,6 +19,7 @@ export const MENU_ITEMS: MenuItemType[] = [
       { key: 'listing-list', label: 'Tüm İlanlar', url: '/property/list', parentKey: 'listing-ops' },
       { key: 'listing-grid', label: 'Fotoğraflı İlanlar', url: '/property/grid', parentKey: 'listing-ops' },
       { key: 'listing-applications', label: 'İlan Başvuruları', url: '/property/applications', parentKey: 'listing-ops' },
+      { key: 'listing-showing-feedbacks', label: 'Gösterim Değerlendirmeleri', url: '/property/gosterim-degerlendirmeleri', parentKey: 'listing-ops' },
     ],
   },
   { key: 'contracts', label: 'Sözleşmeler ve Belgeler', icon: 'ri:file-text-line', url: '/panel/finans/sozlesmeler' },
