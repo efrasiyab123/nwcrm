@@ -15,9 +15,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params
   const property = await loadShowingReportProperty(id)
   if (!property) return NextResponse.json({ error: 'İlan bulunamadı' }, { status: 404 })
-  const advisorName = [member.firstName, member.lastName].filter(Boolean).join(' ') || member.email
   try {
-    const pdf = await generateShowingReportPdf(property, { advisorName })
+    // Boş form: danışman adı da elle yazılır (formu basan kişinin adı otomatik gelmez).
+    const pdf = await generateShowingReportPdf(property, {})
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
         'Content-Type': 'application/pdf',
