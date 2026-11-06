@@ -253,12 +253,22 @@ export async function generateShowingReportPdf(p: ReportProperty, input: Showing
   const PDFDocument = (await import('pdfkit')).default
   const fonts = resolveFontPaths()
 
-  const photoRef = orderedPropertyImages(p.images, p.extra, p.mainimage)[0] ?? null
+  // Kapak fotoğrafı (ilanda seçilen); açılamazsa sıradaki fotoğraflar denenir.
+  const photoRefs = [p.mainimage?.trim(), extraString(p.extra, 'coverPhotoName'), ...orderedPropertyImages(p.images, p.extra, p.mainimage).slice(0, 3)]
+    .filter((r): r is string => !!r)
+    .filter((r, i, all) => all.indexOf(r) === i)
+  const loadCover = async () => {
+    for (const ref of photoRefs) {
+      const img = await loadMediaImage(ref, 1100)
+      if (img) return img
+    }
+    return null
+  }
   const floorPlanRef = extraString(p.extra, 'floorPlan')
   const listingUrl = p.publishOnWebsite ? websiteListingUrl(p.id) : null
   const videoUrl = promoVideoUrl(p.promoVideo)
   const [photo, floorPlan, listingQr, videoQr] = await Promise.all([
-    loadMediaImage(photoRef, 1100),
+    loadCover(),
     loadMediaImage(floorPlanRef, 1300),
     qrPng(listingUrl),
     qrPng(videoUrl),
@@ -378,17 +388,20 @@ export async function generateShowingReportPdf(p: ReportProperty, input: Showing
     y += fieldsH + 8
 
     // ── En alt: imzalar + QR kodlar
-    const qrX2 = M + W - (qrSize + 10)
-    const qrX1 = qrX2 - (qrSize + 10) - 8
+    // QR'lar birbirinden uzak (sol ve sağ köşe) — yan yana olunca telefon yanlış kodu okuyabiliyor.
+    const qrBox = qrSize + 10
+    const qrX1 = M
+    const qrX2 = M + W - qrBox
     qrBlock(doc, listingQr, 'İLANI İNCELE', listingUrl ? 'Web sitesindeki ilan' : 'Web sitesinde yayında değil', qrX1, y, qrSize)
     qrBlock(doc, videoQr, 'TANITIM VİDEOSU', videoUrl ? 'Videoyu izle' : 'Video yok', qrX2, y, qrSize)
 
-    const sigW = (qrX1 - M - 16) / 2
+    const sigLeft = qrX1 + qrBox + 12
+    const sigW = (qrX2 - 12 - sigLeft - 8) / 2
     for (const [i, label, name] of [
       [0, 'MÜŞTERİ', input.visitorName],
       [1, 'EMLAK DANIŞMANI', input.advisorName],
     ] as const) {
-      const sx = M + i * (sigW + 8)
+      const sx = sigLeft + i * (sigW + 8)
       doc.rect(sx, y, sigW, bottomBlockH).strokeColor(BRAND.border).lineWidth(0.6).stroke()
       doc.font(FONT_BOLD).fontSize(7.5).fillColor(BRAND.navy).text(label, sx + 6, y + 6, { width: sigW - 12, lineBreak: false })
       if (name?.trim()) doc.font(FONT_REGULAR).fontSize(8.5).fillColor(BRAND.text).text(name.trim(), sx + 6, y + 19, { width: sigW - 12, lineBreak: false, ellipsis: true })
