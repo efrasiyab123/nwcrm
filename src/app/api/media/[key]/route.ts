@@ -22,14 +22,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
       const allowed = await prisma.property.count({
         where: {
           deletedAt: null,
-          status: { not: 'Sold' },
-          ...(shared ? { id: { in: shared.propertyIds } } : { publishOnWebsite: true, status: { in: ['Active', 'Aktif'] } }),
+          // Web sitesindeki "yayında" kuralıyla birebir aynı (nw-website listingFilters): aksi halde
+          // sitede görünen bir ilanın fotoğrafı 403 alıp kırık görünür (ör. durumu "Draft" kalmış kopya ilan).
+          status: { notIn: ['Deleted', 'Archived', 'Sold'] },
+          ...(shared ? { id: { in: shared.propertyIds } } : { publishOnWebsite: true }),
           OR: [
             { mainimage: mediaKey },
             { mainimage: `/api/media/${mediaKey}` },
             // Gösterim belgesindeki video QR kodu müşterinin telefonunda oturumsuz açılır.
             { promoVideo: { in: [mediaKey, `/api/media/${mediaKey}`] } },
             { images: { some: { url: { in: [mediaKey, `/api/media/${mediaKey}`] } } } },
+            // Kat planı web sitesindeki ilan detayında gösterilir.
+            { extra: { path: ['floorPlan'], equals: mediaKey } },
+            { extra: { path: ['floorPlan'], equals: `/api/media/${mediaKey}` } },
           ],
         },
       })
