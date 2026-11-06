@@ -17,6 +17,7 @@ import { orderedPropertyImages } from '@/lib/property-media'
 import QuickPropertyOwner from './QuickPropertyOwner'
 import PropertyImageUpload from './PropertyImageUpload'
 import PropertyPromoVideoUpload from './PropertyPromoVideoUpload'
+import PropertyFloorPlanUpload from './PropertyFloorPlanUpload'
 import PropertyFieldInspectionBand from '../../details/components/PropertyFieldInspectionBand'
 import { reverseGeocode as nominatimReverse, searchAddress as nominatimSearch, parseAddressToForm } from '@/lib/nominatim'
 import { parseExtraImageUrlRefs } from '@/lib/mediaRef'
@@ -204,6 +205,10 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
   })
   const [coverFileName, setCoverFileName] = useState<string | null>(() => (initialData?.mainimage ? toImageFilename(initialData.mainimage) : null))
   const [promoVideo, setPromoVideo] = useState<string | null>(() => initialData?.promoVideo || null)
+  const [floorPlan, setFloorPlan] = useState<string | null>(() => {
+    const v = (initialData?.extra as Record<string, unknown> | null | undefined)?.floorPlan
+    return typeof v === 'string' && v.trim() ? v : null
+  })
   const [ownerCustomerId, setOwnerCustomerId] = useState<string | null>(initialData?.ownerCustomerId || null)
   const [mapLoading, setMapLoading] = useState(false)
 
@@ -284,10 +289,10 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
   useEffect(() => { if (!isEdit && draftKey) setDraftAvailable(!!sessionStorage.getItem(draftKey)) }, [draftKey, isEdit])
   const saveDraft = () => {
     if (!draftKey) return
-    try { sessionStorage.setItem(draftKey, JSON.stringify({ values: getValues(), imageUrls, coverFileName, promoVideo, ownerCustomerId, mapPosition, hasLien, tenantStatus, hasEnergyCert })); setDraftAvailable(true); toast.success('Taslak bu tarayıcı sekmesinde saklandı.') } catch { toast.error('Taslak saklanamadı.') }
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ values: getValues(), imageUrls, coverFileName, promoVideo, floorPlan, ownerCustomerId, mapPosition, hasLien, tenantStatus, hasEnergyCert })); setDraftAvailable(true); toast.success('Taslak bu tarayıcı sekmesinde saklandı.') } catch { toast.error('Taslak saklanamadı.') }
   }
   const restoreDraft = () => {
-    try { const d = JSON.parse(sessionStorage.getItem(draftKey) || '{}'); if (!d.values) return; reset(d.values); setImageUrls(d.imageUrls || []); setCoverFileName(d.coverFileName || null); setPromoVideo(d.promoVideo || null); setOwnerCustomerId(d.ownerCustomerId || null); setMapPosition(d.mapPosition || null); setHasLien(d.hasLien === 'Var' ? 'Var' : 'Yok'); setTenantStatus(d.tenantStatus === 'Kiracili' ? 'Kiracili' : 'Bos'); setHasEnergyCert(d.hasEnergyCert === 'Var' ? 'Var' : 'Yok'); setDraftRestored(true) } catch { toast.error('Taslak açılamadı.') }
+    try { const d = JSON.parse(sessionStorage.getItem(draftKey) || '{}'); if (!d.values) return; reset(d.values); setImageUrls(d.imageUrls || []); setCoverFileName(d.coverFileName || null); setPromoVideo(d.promoVideo || null); setFloorPlan(d.floorPlan || null); setOwnerCustomerId(d.ownerCustomerId || null); setMapPosition(d.mapPosition || null); setHasLien(d.hasLien === 'Var' ? 'Var' : 'Yok'); setTenantStatus(d.tenantStatus === 'Kiracili' ? 'Kiracili' : 'Bos'); setHasEnergyCert(d.hasEnergyCert === 'Var' ? 'Var' : 'Yok'); setDraftRestored(true) } catch { toast.error('Taslak açılamadı.') }
   }
   const mapCenter = mapPosition ?? { lat: 41.015137, lng: 28.97953 }
 
@@ -467,6 +472,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
               extra: {
                 ...rest,
                 coverPhotoName: coverName,
+                floorPlan: floorPlan || null,
                 tenantStatus,
                 hasEnergyCert,
                 hasLien,
@@ -522,6 +528,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                 setImageUrls([])
                 setCoverFileName(null)
                 setPromoVideo(null)
+                setFloorPlan(null)
                 setOwnerCustomerId(null)
               }
             }
@@ -551,6 +558,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
         />
 
         <PropertyPromoVideoUpload promoVideo={promoVideo} onPromoVideoChange={setPromoVideo} />
+
+        <PropertyFloorPlanUpload floorPlan={floorPlan} onFloorPlanChange={setFloorPlan} />
 
         <Card className="mb-3">
           <CardHeader className="py-2">

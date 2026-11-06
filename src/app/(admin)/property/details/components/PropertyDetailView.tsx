@@ -9,7 +9,7 @@ import PropertyDetailPromoVideo from './PropertyDetailPromoVideo'
 import PropertyDeleteButton from '../../components/PropertyDeleteButton'
 import PropertyFieldInspectionBand from './PropertyFieldInspectionBand'
 import PropertyDetailMap from './PropertyDetailMap'
-import { parseExtraImageUrlRefs } from '@/lib/mediaRef'
+import { parseExtraImageUrlRefs, resolvePhotoPreview } from '@/lib/mediaRef'
 
 type InspectionSummary = {
   id: string
@@ -59,6 +59,7 @@ export default function PropertyDetailView({ property, presentation = true, canE
 
   const extra = (property.extra ?? {}) as Record<string, unknown>
   const extraImageRefs = parseExtraImageUrlRefs(extra)
+  const floorPlanUrl = typeof extra.floorPlan === 'string' ? resolvePhotoPreview(extra.floorPlan, 1280) : null
   const isSold = property.status === 'Sold' || property.deletedAt != null
   const soldTo = typeof extra.soldTo === 'string' ? extra.soldTo : null
   const archiveReasonLabel =
@@ -152,6 +153,7 @@ export default function PropertyDetailView({ property, presentation = true, canE
 
   const skippedExtraKeys = new Set([
     'coverPhotoName',
+    'floorPlan',
     'imageUrls',
     'addressQuery',
     'featuresFacade',
@@ -304,6 +306,16 @@ export default function PropertyDetailView({ property, presentation = true, canE
               )}
             </CardBody>
           </Card>
+          {floorPlanUrl && (
+            <Card className="mt-3">
+              <CardBody>
+                <h5 className="text-dark fw-medium mb-3">Kat Planı</h5>
+                <a href={floorPlanUrl} target="_blank" rel="noopener noreferrer">
+                  <img src={floorPlanUrl} alt={`${property.title} kat planı`} className="img-fluid rounded border" style={{ maxHeight: 420, objectFit: 'contain' }} />
+                </a>
+              </CardBody>
+            </Card>
+          )}
           {property.description && (
             <>
               <h5 className="text-dark fw-medium mt-4">Açıklama</h5>

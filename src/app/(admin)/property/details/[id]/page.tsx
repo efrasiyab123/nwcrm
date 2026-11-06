@@ -10,6 +10,7 @@ import { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import PropertyDetailView from '../components/PropertyDetailView'
 import OwnerDetails from '../components/OwnerDetails'
+import ShowingReportButton from '../components/ShowingReportButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -99,7 +100,7 @@ export default async function PropertyDetailPage({ params, searchParams }: Props
   return (
     <>
       <PageTitle title={property.title} subName="Emlak - İlan Detayı" />
-      <div className="d-flex justify-content-between align-items-center gap-3 mb-3">
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <span className="text-muted">
           {presentation ? 'Sunum modu · Mülk sahibi, iç notlar ve finans bilgileri gizli.' : 'Personel görünümü · Özel bilgiler gösteriliyor.'}
         </span>
@@ -114,6 +115,9 @@ export default async function PropertyDetailPage({ params, searchParams }: Props
             Uygun müşterileri gör
           </Link>
         )}
+        <div className="ms-auto">
+          <ShowingReportButton propertyId={id} defaultCurrency={property.currency} />
+        </div>
       </div>
       {!presentation && member && permits(member, 'finans.sozlesmeler.goruntule') && <Link className="btn btn-primary mb-3 me-2" href={`/panel/finans/sozlesmeler?propertyId=${encodeURIComponent(id)}`}>Sözleşme Hazırla</Link>}
       {!presentation && member && permits(member, 'ilan.ekle') && <Link className="btn btn-outline-primary mb-3" href={`/property/add?copyFrom=${encodeURIComponent(id)}`}>Benzer İlan Oluştur</Link>}

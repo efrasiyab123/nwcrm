@@ -27,6 +27,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
           OR: [
             { mainimage: mediaKey },
             { mainimage: `/api/media/${mediaKey}` },
+            // Gösterim belgesindeki video QR kodu müşterinin telefonunda oturumsuz açılır.
+            { promoVideo: { in: [mediaKey, `/api/media/${mediaKey}`] } },
             { images: { some: { url: { in: [mediaKey, `/api/media/${mediaKey}`] } } } },
           ],
         },
