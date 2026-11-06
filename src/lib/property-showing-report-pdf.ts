@@ -316,9 +316,10 @@ export async function generateShowingReportPdf(p: ReportProperty, input: Showing
     const priceW = Math.min(170, doc.widthOfString(priceText) + 22)
     doc.font(FONT_BOLD).fontSize(14).fillColor(BRAND.navy).text(p.title, M, y, { width: W - priceW - 10, height: 34, ellipsis: true, lineGap: 1 })
     const titleBottom = Math.min(doc.y, y + 36)
-    doc.roundedRect(M + W - priceW, y, priceW, 24, 4).fill(BRAND.primary)
-    doc.font(FONT_BOLD).fontSize(10.5).fillColor(BRAND.white).text(priceText, M + W - priceW, y + 7, { width: priceW, align: 'center', lineBreak: false })
-    y = Math.max(titleBottom, y + 26) + 2
+    doc.roundedRect(M + W - priceW, y, priceW, 32, 4).fill(BRAND.primary)
+    doc.font(FONT_BOLD).fontSize(6.8).fillColor('#c8d9ef').text('FİYAT', M + W - priceW, y + 5, { width: priceW, align: 'center', lineBreak: false, characterSpacing: 0.8 })
+    doc.font(FONT_BOLD).fontSize(10.5).fillColor(BRAND.white).text(priceText, M + W - priceW, y + 15, { width: priceW, align: 'center', lineBreak: false })
+    y = Math.max(titleBottom, y + 34) + 2
     doc.font(FONT_REGULAR).fontSize(8.5).fillColor(BRAND.textMuted).text(`Adres: ${location}`, M, y, { width: W, height: 12, ellipsis: true, lineBreak: false })
     y += 18
 
