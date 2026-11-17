@@ -198,7 +198,7 @@ export async function POST(req: NextRequest) {
             originalName: file.name,
             mimeType: mimeOut || 'application/octet-stream',
             size: content.length,
-            content: encryptPrivateMedia(content, privateName),
+            content: new Uint8Array(encryptPrivateMedia(content, privateName)),
             ownerUserId: uploader.id,
           },
         })

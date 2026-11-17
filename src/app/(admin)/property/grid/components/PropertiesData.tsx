@@ -185,7 +185,8 @@ const PropertiesData = async ({ raw }: Props) => {
       where,
       orderBy: propertyListOrderBy(params.sort),
       // The map shows every match (up to 500); the cards are paged.
-      ...(isMap ? { take: 500 } : { skip: (params.page - 1) * PROPERTY_PAGE_SIZE, take: PROPERTY_PAGE_SIZE }),
+      skip: isMap ? 0 : (params.page - 1) * PROPERTY_PAGE_SIZE,
+      take: isMap ? 500 : PROPERTY_PAGE_SIZE,
     })
   } catch (error) {
     if (isPrismaTimeoutError(error)) {
