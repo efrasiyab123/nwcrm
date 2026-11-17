@@ -24,6 +24,9 @@ type PropertyCardItem = {
   icon: string
   beds: string
   kind: string
+  rawPrice: number | null
+  currency: string | null
+  advisorId: string | null
   bath: number
   size: number
   flor: number
@@ -43,6 +46,9 @@ const PropertiesCard = ({
   bath,
   beds,
   kind,
+  rawPrice,
+  currency,
+  advisorId,
   flor,
   size: ft,
   icon,
@@ -154,7 +160,7 @@ const PropertiesCard = ({
               <PropertyArchiveActionsButton propertyId={id} canDelete={canDelete} compact />
             ) : (
               <>
-                <PropertySoldButton propertyId={id} />
+                <PropertySoldButton propertyId={id} price={rawPrice} currency={currency} advisorId={advisorId} />
                 {canDelete && <PropertyDeleteButton propertyId={id} />}
               </>
             ))}
@@ -213,6 +219,9 @@ const PropertiesData = async ({ raw }: Props) => {
       icon: 'solar:home-bold-duotone',
       beds: p.rooms || (p.bedrooms != null ? `${p.bedrooms} Oda` : '- Oda'),
       kind: propertyTypeLabel(p.propertyType),
+      rawPrice: p.price,
+      currency: p.currency,
+      advisorId: p.portfolioAdvisorId,
       bath: p.bathrooms ?? 0,
       size: p.sqftGross ? Math.round(p.sqftGross) : 0,
       flor: p.floor ?? 0,

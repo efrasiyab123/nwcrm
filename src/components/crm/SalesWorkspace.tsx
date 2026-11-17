@@ -7,6 +7,7 @@ import IntegrationsPanel from './IntegrationsPanel'
 import WorkflowSettings from './WorkflowSettings'
 import MemberPicker from './MemberPicker'
 import CustomerFollowUps from './CustomerFollowUps'
+import SaleForm from './SaleForm'
 
 type Deal = {
   id: string
@@ -24,6 +25,7 @@ type Deal = {
   companyShare: string | null
   paidToAdvisor: string
   closedById: string | null
+  sellers?: { userId: string; share: number }[] | null
   closedAt: string | null
   updatedAt: string
   customer: { id: string; adSoyad: string }
@@ -51,6 +53,7 @@ type Data = {
     portfolioAdvisorId: string | null
     status: string
     currency: string
+    price?: number | string | null
     createdAt: string
   }[]
   customers: { id: string; adSoyad: string; kaynak: string | null; advisorId: string | null }[]
@@ -237,8 +240,6 @@ export default function SalesWorkspace({ propertyId, customerId, compact = false
         {propertyId && data && (
           <QuickSale
             property={data.properties.find((p) => p.id === propertyId)}
-            customers={data.customers}
-            users={data.users}
             canManage={data.canManage}
             actorId={data.actorId}
             onCreateDeal={() => open('CREATE')}
@@ -564,7 +565,7 @@ export default function SalesWorkspace({ propertyId, customerId, compact = false
                               <br />
                               <small>{localDate(d.closedAt)}</small>
                             </td>
-                            <td>{name(d.closedById)}</td>
+                            <td>{d.sellers?.length ? d.sellers.map((x) => name(x.userId)).join(', ') : name(d.closedById)}</td>
                             <td>{format(d.agreedPrice, d.currency)}</td>
                             <td>{format(d.commissionTotal, d.currency)}</td>
                             <td>{format(d.advisorShare, d.currency)}</td>
@@ -830,58 +831,20 @@ export default function SalesWorkspace({ propertyId, customerId, compact = false
  */
 function QuickSale({
   property,
-  customers,
-  users,
   canManage,
   actorId,
   onCreateDeal,
   onSold,
 }: {
   property?: Data['properties'][number]
-  customers: Data['customers']
-  users: Data['users']
   canManage: boolean
   actorId: string
   onCreateDeal: () => void
   onSold: () => void
 }) {
-  const [form, setForm] = useState({ customerId: '', agreedPrice: '', commissionTotal: '', advisorShare: '', closedById: '' })
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
-    [done, setDone] = useState(false)
+  const [done, setDone] = useState(false)
   if (!property) return <Alert variant="warning">Bu ilan bulunamadı; silinmiş olabilir.</Alert>
   const sold = done || property.status === 'Sold'
-  const closedById = form.closedById || property.portfolioAdvisorId || actorId
-  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: e.target.value })
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
-    if (Number(form.advisorShare || 0) > Number(form.commissionTotal || 0)) return setError('Danışman payı toplam komisyondan büyük olamaz.')
-    setBusy(true)
-    setError('')
-    try {
-      const r = await fetch('/api/crm/workspace', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'SELL',
-          propertyId: property!.id,
-          customerId: form.customerId,
-          agreedPrice: form.agreedPrice,
-          commissionTotal: form.commissionTotal || '0',
-          advisorShare: form.advisorShare || '0',
-          closedById,
-        }),
-      })
-      const d = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(d.error || 'Satış kaydedilemedi')
-      setDone(true)
-      onSold()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Satış kaydedilemedi')
-    } finally {
-      setBusy(false)
-    }
-  }
   return (
     <div className="border border-primary rounded p-3 mb-4">
       <h5 className="mb-1">Satış kaydı: {property.title}</h5>
@@ -904,58 +867,18 @@ function QuickSale({
           <small className="d-block mt-2">Mülk sizin satışınız olmadan elden çıktıysa ilan listesindeki ✓ düğmesinden “Başkası sattı” veya “Vazgeçti” seçerek arşive alabilirsiniz.</small>
         </Alert>
       ) : (
-        <Form onSubmit={save} className="mt-2">
-          <p className="text-muted small">Alıcıyı ve tutarları girin. Kaydedince mülk satıldı olur, yayından ve listelerden kalkar; komisyon satış geçmişine işlenir.</p>
-          {error && <Alert variant="danger">{error}</Alert>}
-          <fieldset disabled={busy} className="row g-3 align-items-end">
-            <Form.Group className="col-md-6 col-xl-3" controlId="quick-sale-customer">
-              <Form.Label>Alıcı müşteri *</Form.Label>
-              <Form.Select required value={form.customerId} onChange={set('customerId')}>
-                <option value="">Seçin</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.adSoyad}
-                  </option>
-                ))}
-              </Form.Select>
-              <Form.Text>
-                Listede yoksa önce{' '}
-                <Link href="/customers/add" target="_blank">
-                  müşteri kaydı
-                </Link>{' '}
-                açıp sayfayı yenileyin.
-              </Form.Text>
-            </Form.Group>
-            <Form.Group className="col-md-6 col-xl-2" controlId="quick-sale-price">
-              <Form.Label>Satış bedeli ({property.currency}) *</Form.Label>
-              <Form.Control required type="number" min={0} step="0.01" value={form.agreedPrice} onChange={set('agreedPrice')} />
-            </Form.Group>
-            <Form.Group className="col-md-4 col-xl-2" controlId="quick-sale-commission">
-              <Form.Label>Toplam komisyon</Form.Label>
-              <Form.Control type="number" min={0} step="0.01" placeholder="0" value={form.commissionTotal} onChange={set('commissionTotal')} />
-            </Form.Group>
-            <Form.Group className="col-md-4 col-xl-2" controlId="quick-sale-share">
-              <Form.Label>Danışman payı</Form.Label>
-              <Form.Control type="number" min={0} step="0.01" placeholder="0" value={form.advisorShare} onChange={set('advisorShare')} />
-            </Form.Group>
-            <Form.Group className="col-md-4 col-xl-3" controlId="quick-sale-advisor">
-              <Form.Label>Satışı yapan danışman</Form.Label>
-              <Form.Select value={closedById} onChange={set('closedById')}>
-                {users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {[u.firstName, u.lastName].filter(Boolean).join(' ') || u.email}
-                  </option>
-                ))}
-              </Form.Select>
-            </Form.Group>
-            <div className="col-12 d-flex flex-wrap gap-2">
-              <Button type="submit">{busy ? 'Kaydediliyor…' : 'Satışı kaydet ve ilanı kaldır'}</Button>
-              <Link className="btn btn-outline-secondary" href="/property/list">
-                Vazgeç
-              </Link>
-            </div>
-          </fieldset>
-        </Form>
+        <div className="mt-3" style={{ maxWidth: 720 }}>
+          <SaleForm
+            propertyId={property.id}
+            currency={property.currency}
+            defaultPrice={property.price == null ? null : Number(property.price)}
+            defaultSellerId={property.portfolioAdvisorId || actorId}
+            onDone={() => {
+              setDone(true)
+              onSold()
+            }}
+          />
+        </div>
       )}
     </div>
   )

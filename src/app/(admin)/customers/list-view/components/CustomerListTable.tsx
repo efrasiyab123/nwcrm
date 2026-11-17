@@ -381,38 +381,36 @@ export default function CustomerListTable({
       <Row>
         <Col xl={12}>
           <Card>
-            <CardHeader className="d-flex justify-content-between align-items-center border-bottom">
+            <CardHeader className="border-bottom">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
               <div>
-                <CardTitle as="h4">Tüm Müşteriler</CardTitle>
+                <CardTitle as="h4" className="mb-0">Tüm Müşteriler</CardTitle>
                 <div className="small text-muted mt-1">
                   {totalCount === 0
                     ? '0 kayıt'
                     : `${rangeStart}–${rangeEnd} / ${totalCount.toLocaleString('tr-TR')} kayıt · Sayfa ${page}/${totalPages}`}
                 </div>
               </div>
-              <div className="d-flex gap-2 align-items-center flex-wrap justify-content-end">
-                <form key={activeQuery} onSubmit={submitSearch} style={{ minWidth: 280, maxWidth: 460, width: '100%' }}>
-                  <div className="d-flex gap-1">
-                    <div className="position-relative flex-grow-1">
-                      <IconifyIcon
-                        icon="ri:search-line"
-                        className="position-absolute text-muted"
-                        style={{ left: 10, top: '50%', transform: 'translateY(-50%)' }}
-                      />
-                      <input
-                        type="text"
-                        className="form-control form-control-sm ps-4"
-                        name="q"
-                        aria-label="Müşteri ve talep ara"
-                        placeholder="Örn. Hocacihan daire isteyen"
-                        defaultValue={activeQuery}
-                        maxLength={300}
-                      />
-                    </div>
-                    <Button type="submit" size="sm" disabled={searchPending}>{searchPending ? 'Aranıyor…' : 'Ara'}</Button>
-                  </div>
-                  <div className="small text-muted mt-1">İsim, telefon veya talep yazıp Enter’a basın. Daire/ev, Konut taleplerinde aranır.</div>
-                </form>
+              <form key={activeQuery} onSubmit={submitSearch} className="flex-grow-1" style={{ maxWidth: 520 }}>
+                <div className="input-group input-group-sm">
+                  <span className="input-group-text">
+                    <IconifyIcon icon="ri:search-line" />
+                  </span>
+                  <input
+                    type="text"
+                    className="form-control"
+                    name="q"
+                    aria-label="Müşteri ve talep ara"
+                    placeholder="İsim, telefon veya talep: “Hocacihan daire isteyen”"
+                    title="İsim, telefon veya talep yazıp Enter’a basın. Daire/ev, Konut taleplerinde aranır."
+                    defaultValue={activeQuery}
+                    maxLength={300}
+                  />
+                  <Button type="submit" size="sm" disabled={searchPending}>{searchPending ? 'Aranıyor…' : 'Ara'}</Button>
+                </div>
+              </form>
+              </div>
+              <div className="d-flex gap-2 align-items-center flex-wrap justify-content-end mt-3">
                 <Link className="btn btn-primary btn-sm" href="/customers/add">
                   Yeni Müşteri
                 </Link>

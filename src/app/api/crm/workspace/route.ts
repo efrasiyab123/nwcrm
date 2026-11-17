@@ -15,6 +15,19 @@ const date = (value: unknown) => {
   return d
 }
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue
+/** Advisors who made a sale and each one's commission amount; null when the request names a single seller. */
+function saleSellers(value: unknown): { userId: string; share: number }[] | null {
+  if (!Array.isArray(value) || !value.length) return null
+  if (value.length > 6) throw new Error('En fazla 6 danışman seçilebilir')
+  const sellers = value.map((row) => {
+    const userId = text((row as { userId?: unknown })?.userId, 100)
+    if (!userId) throw new Error('Satışı yapan danışmanı seçin')
+    const raw = (row as { share?: unknown })?.share
+    return { userId, share: raw === '' || raw == null ? 0 : money(raw) }
+  })
+  if (new Set(sellers.map((s) => s.userId)).size !== sellers.length) throw new Error('Aynı danışman iki kez seçilemez')
+  return sellers
+}
 const wide = (m: NonNullable<Awaited<ReturnType<typeof currentAccess>>>) =>
   isAdmin(m.role) || m.role === 'Manager' || permits(m, 'finans.closing-prim.goruntule')
 export async function GET(req: NextRequest) {
@@ -294,7 +307,7 @@ export async function POST(req: NextRequest) {
               data: {
                 customerId: customer.id,
                 propertyId: property.id,
-                advisorId: await activeUser(text(b.closedById) || property.portfolioAdvisorId || actor.id),
+                advisorId: await activeUser(saleSellers(b.sellers)?.[0].userId || text(b.closedById) || property.portfolioAdvisorId || actor.id),
                 currency: property.currency,
                 createdById: actor.id,
                 nextAction: '',
@@ -341,11 +354,15 @@ export async function POST(req: NextRequest) {
           if (['WON', 'LOST'].includes(deal.stage)) throw new Error('Fırsat zaten kapanmış')
           const property = await tx.property.findUniqueOrThrow({ where: { id: deal.propertyId } })
           if (property.status === 'Sold') throw new Error('Mülk zaten satılmış')
-          const split = commissionSplit(b.commissionTotal, b.advisorShare)
-          const closedById = await activeUser(text(b.closedById))
+          // Several advisors may share one sale; the deal keeps the total and each one's amount.
+          const sellers = saleSellers(b.sellers)
+          const sellersTotal = sellers ? Math.round(sellers.reduce((sum, s) => sum + s.share * 100, 0)) / 100 : null
+          const split = commissionSplit(b.commissionTotal, sellersTotal ?? b.advisorShare)
+          const closedById = await activeUser(sellers ? sellers[0].userId : text(b.closedById))
+          if (sellers) for (const s of sellers.slice(1)) await activeUser(s.userId)
           updated = await tx.crmDeal.update({
             where: { id: deal.id },
-            data: { stage: 'WON', agreedPrice: money(b.agreedPrice), ...split, closedById, closedAt: new Date(), nextAction: '', nextActionAt: null },
+            data: { stage: 'WON', agreedPrice: money(b.agreedPrice), ...split, closedById, ...(sellers ? { sellers: json(sellers) } : {}), closedAt: new Date(), nextAction: '', nextActionAt: null },
           })
           await tx.property.update({ where: { id: deal.propertyId }, data: { status: 'Sold', publishOnWebsite: false } })
           await tx.smartMatch.updateMany({ where: { propertyId: deal.propertyId }, data: { score: 0 } })

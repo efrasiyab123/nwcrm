@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Form, Modal } from 'react-bootstrap'
 import { toast } from 'react-toastify'
+import SaleForm from '@/components/crm/SaleForm'
 
 type Props = {
   propertyId: string
@@ -12,6 +13,11 @@ type Props = {
   size?: 'sm' | 'lg'
   className?: string
   onSold?: () => void
+  /** Listing price and currency prefill the sale form. */
+  price?: number | null
+  currency?: string | null
+  /** Portfolio advisor, preselected as the advisor who made the sale. */
+  advisorId?: string | null
 }
 
 type CustomerOption = {
@@ -28,6 +34,9 @@ export default function PropertySoldButton({
   size = 'sm',
   className = '',
   onSold,
+  price,
+  currency,
+  advisorId,
 }: Props) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
@@ -45,7 +54,8 @@ export default function PropertySoldButton({
   )
 
   useEffect(() => {
-    if (!showModal) return
+    // The customer list is only needed for the archive reasons; a sale searches buyers itself.
+    if (!showModal || archiveReason === 'SOLD') return
     let mounted = true
     const loadCustomers = async () => {
       setLoadingCustomers(true)
@@ -66,10 +76,10 @@ export default function PropertySoldButton({
     return () => {
       mounted = false
     }
-  }, [showModal])
+  }, [showModal, archiveReason])
 
   const handleSold = async () => {
-    if (archiveReason === 'SOLD') { setShowModal(false); router.push(`/panel/crm/satis-merkezi?propertyId=${propertyId}`); return }
+    if (archiveReason === 'SOLD') return // the sale form below has its own save button
 
     setLoading(true)
     try {
@@ -142,7 +152,7 @@ export default function PropertySoldButton({
         <IconifyIcon icon="solar:check-circle-broken" className="align-middle fs-18" />
       </Button>
 
-      <Modal show={showModal} onHide={() => !loading && setShowModal(false)} centered>
+      <Modal show={showModal} onHide={() => !loading && setShowModal(false)} centered size={archiveReason === 'SOLD' ? 'lg' : undefined} backdrop="static">
         <Modal.Header closeButton={!loading}>
           <Modal.Title>Satış veya arşiv işlemi</Modal.Title>
         </Modal.Header>
@@ -159,16 +169,30 @@ export default function PropertySoldButton({
               <option value="SOLD_BY_OTHER">Başkası (diğer emlakçı) sattı</option>
             </Form.Select>
           </Form.Group>
-          {archiveReason === "SOLD" && <p>Alıcıyı, satışı yapan danışmanı ve komisyon paylaşımını satış merkezinde kaydedin.</p>}
+          {archiveReason === 'SOLD' && (
+            <SaleForm
+              propertyId={propertyId}
+              currency={currency || 'TRY'}
+              defaultPrice={price}
+              defaultSellerId={advisorId}
+              onCancel={() => setShowModal(false)}
+              onDone={() => {
+                toast.success('Satış kaydedildi; ilan yayından ve listelerden kaldırıldı.')
+                setShowModal(false)
+                onSold?.()
+                router.refresh()
+              }}
+            />
+          )}
           <div hidden={archiveReason === "SOLD"}>
           <Form.Group className="mb-3">
-            <Form.Label>Alici (Musteri) {archiveReason === 'SOLD' ? '*' : '(opsiyonel)'}</Form.Label>
+            <Form.Label>Alıcı müşteri (isteğe bağlı)</Form.Label>
             <Form.Select
               value={selectedCustomerId}
               onChange={(e) => setSelectedCustomerId(e.target.value)}
               disabled={loading || loadingCustomers}
             >
-              <option value="">{loadingCustomers ? 'Yukleniyor...' : 'Musteri seciniz'}</option>
+              <option value="">{loadingCustomers ? 'Yükleniyor…' : 'Müşteri seçiniz'}</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.adSoyad}
@@ -199,14 +223,16 @@ export default function PropertySoldButton({
           </Form.Group>
           </div>
         </Modal.Body>
+        {archiveReason !== 'SOLD' && (
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowModal(false)} disabled={loading}>
-            Vazgec
+            Vazgeç
           </Button>
           <Button variant="success" onClick={handleSold} disabled={loading || loadingCustomers}>
-            {loading ? 'Kaydediliyor…' : archiveReason === 'SOLD' ? 'Satış merkezine git' : 'Arşive al'}
+            {loading ? 'Kaydediliyor…' : 'Arşive al'}
           </Button>
         </Modal.Footer>
+        )}
       </Modal>
     </>
   )

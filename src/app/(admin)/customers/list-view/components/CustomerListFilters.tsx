@@ -78,7 +78,7 @@ export default function CustomerListFilters() {
       <CardBody>
         <Form onSubmit={handleSubmit}>
           <Row className="g-2 g-md-3">
-            <Col xs={12} md={6} lg={4}>
+            <Col xs={12} sm={6} lg={3}>
               <Form.Label className="small text-muted">Ad Soyad</Form.Label>
               <Form.Control
                 type="text"
@@ -88,7 +88,7 @@ export default function CustomerListFilters() {
                 size="sm"
               />
             </Col>
-            <Col xs={6} md={4} lg={2}>
+            <Col xs={12} sm={6} lg={3}>
               <Form.Label className="small text-muted">Tip</Form.Label>
               <Form.Select name="tip" size="sm" defaultValue={get('tip')}>
                 {TIP_OPTIONS.map((o) => (
@@ -96,7 +96,7 @@ export default function CustomerListFilters() {
                 ))}
               </Form.Select>
             </Col>
-            <Col xs={6} md={4} lg={2}>
+            <Col xs={12} sm={6} lg={3}>
               <Form.Label className="small text-muted">Rol</Form.Label>
               <Form.Select name="rol" size="sm" defaultValue={get('rol')} key={`rol-${get('rol')}`}>
                 {ROL_OPTIONS.map((o) => (
@@ -104,7 +104,7 @@ export default function CustomerListFilters() {
                 ))}
               </Form.Select>
             </Col>
-            <Col xs={6} md={4} lg={2}>
+            <Col xs={12} sm={6} lg={3}>
               <Form.Label className="small text-muted">Durum</Form.Label>
               <Form.Select name="durum" size="sm" defaultValue={get('durum')}>
                 {DURUM_OPTIONS.map((o) => (
@@ -112,7 +112,7 @@ export default function CustomerListFilters() {
                 ))}
               </Form.Select>
             </Col>
-            <Col xs={12} md={6} lg={2}>
+            <Col xs={12} sm={6} lg={3}>
               <Form.Label className="small text-muted">Şehir</Form.Label>
               <Form.Control
                 type="text"
@@ -128,7 +128,7 @@ export default function CustomerListFilters() {
                 ))}
               </datalist>
             </Col>
-            <Col xs={12} md={6} lg={4}>
+            <Col xs={12} sm={6} lg={3}>
               <Form.Label className="small text-muted">İlçe</Form.Label>
               <Form.Control
                 type="text"
@@ -138,7 +138,7 @@ export default function CustomerListFilters() {
                 size="sm"
               />
             </Col>
-            <Col xs={12} md={6} lg={4}>
+            <Col xs={12} sm={6} lg={3}>
               <Form.Label className="small text-muted">Mahalle</Form.Label>
               <Form.Control
                 type="text"
@@ -148,7 +148,7 @@ export default function CustomerListFilters() {
                 size="sm"
               />
             </Col>
-            <Col xs={12} md={6} lg={2}>
+            <Col xs={12} sm={6} lg={3}>
               <Form.Label className="small text-muted">Bütçe Min</Form.Label>
               <Form.Control
                 type="text"
@@ -158,7 +158,7 @@ export default function CustomerListFilters() {
                 size="sm"
               />
             </Col>
-            <Col xs={12} md={6} lg={2}>
+            <Col xs={12} sm={6} lg={3}>
               <Form.Label className="small text-muted">Bütçe Max</Form.Label>
               <Form.Control
                 type="text"
@@ -168,7 +168,7 @@ export default function CustomerListFilters() {
                 size="sm"
               />
             </Col>
-            <Col xs={12} md={6} lg={4}>
+            <Col xs={12} sm={6} lg={3}>
               <Form.Label className="small text-muted">Kaynak</Form.Label>
               <Form.Control
                 type="text"
@@ -178,7 +178,7 @@ export default function CustomerListFilters() {
                 size="sm"
               />
             </Col>
-            <Col xs={12} className="d-flex gap-2 align-items-end">
+            <Col xs={12} sm={12} lg={6} className="d-flex gap-2 align-items-end">
               <Button type="submit" variant="primary" size="sm" disabled={isPending}>
                 {isPending ? (
                   <span className="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true" />

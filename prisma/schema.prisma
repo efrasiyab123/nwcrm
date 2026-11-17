@@ -2951,6 +2951,8 @@ model CrmDeal {
   companyShare Decimal? @db.Decimal(18,2)
   paidToAdvisor Decimal @default(0) @db.Decimal(18,2)
   closedById String?
+  // Everyone who made the sale and each one's commission amount: [{ userId, share }]. Null on older sales (one seller: closedById).
+  sellers Json?
   closedAt DateTime?
   createdById String
   createdAt DateTime @default(now())

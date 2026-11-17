@@ -74,7 +74,7 @@ const PropertyList = async ({ raw }: Props) => {
             <table className="table align-middle table-hover table-centered mb-0">
               <thead className="bg-light-subtle">
                 <tr>
-                  <th>Fotoğraf &amp; İlan</th>
+                  <th style={{ minWidth: 280 }}>Fotoğraf &amp; İlan</th>
                   <th>m²</th>
                   <th>Tip</th>
                   <th>Satılık / Kiralık</th>
@@ -128,8 +128,8 @@ const PropertyList = async ({ raw }: Props) => {
                             </div>
                           </div>
                         </td>
-                        <td>{item.sqftGross != null ? Math.round(item.sqftGross) : '-'} m²</td>
-                        <td>{propertyTypeLabel(item.propertyType) || '-'}</td>
+                        <td className="text-nowrap">{item.sqftGross != null ? `${Math.round(item.sqftGross).toLocaleString('tr-TR')} m²` : '—'}</td>
+                        <td className="text-nowrap">{propertyTypeLabel(item.propertyType) || '—'}</td>
                         <td>
                           <span
                             className={`badge bg-${typeVariant(item.type)}-subtle text-${typeVariant(item.type)} py-1 px-2 fs-13`}
@@ -138,14 +138,14 @@ const PropertyList = async ({ raw }: Props) => {
                           </span>
                         </td>
                         <td>
-                          <p className="mb-0">
-                            <IconifyIcon icon="solar:bed-broken" className="align-middle fs-16" /> {item.rooms || (item.bedrooms ?? '-')}
-                          </p>
+                          <span className="text-nowrap">
+                            <IconifyIcon icon="solar:bed-broken" className="align-middle fs-16" /> {item.rooms || (item.bedrooms ?? '—')}
+                          </span>
                         </td>
                         <td>{location}</td>
-                        <td>{priceStr}</td>
+                        <td className="text-nowrap fw-medium">{priceStr}</td>
                         <td>
-                          <div className="d-flex gap-2">
+                          <div className="d-flex gap-2 flex-nowrap">
                             <Link href={`/property/details/${item.id}`} className="btn btn-light btn-sm">
                                 <IconifyIcon icon="solar:eye-broken" className="align-middle fs-18" />
                               </Link>
@@ -156,7 +156,7 @@ const PropertyList = async ({ raw }: Props) => {
                               <PropertyArchiveActionsButton propertyId={item.id} canDelete={canChangeProperty(member, item, 'sil')} compact />
                             ) : (
                               <>
-                                <PropertySoldButton propertyId={item.id} />
+                                <PropertySoldButton propertyId={item.id} price={item.price} currency={item.currency} advisorId={item.portfolioAdvisorId} />
                                 {canChangeProperty(member, item, 'sil') && <PropertyDeleteButton propertyId={item.id} />}
                               </>
                             ))}
