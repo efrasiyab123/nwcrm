@@ -16,6 +16,19 @@ function Recenter({ lat, lng, radiusKm }: { lat: number; lng: number; radiusKm?:
   return null
 }
 
+function FitMarkers({ points }: { points: Array<{ latitude: number | null; longitude: number | null }> }) {
+  const map = useMap()
+  const key = points.map((p) => `${p.latitude},${p.longitude}`).join('|')
+  useEffect(() => {
+    map.invalidateSize()
+    const coords = points.filter((p) => p.latitude != null && p.longitude != null).map((p) => [p.latitude!, p.longitude!] as [number, number])
+    if (coords.length === 1) map.setView(coords[0], 14)
+    else if (coords.length > 1) map.fitBounds(L.latLngBounds(coords), { padding: [30, 30], maxZoom: 15 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, map])
+  return null
+}
+
 const defaultIcon = L.icon({
   iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
   iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
@@ -30,7 +43,10 @@ type PropertyMapOSMProps = {
   center: Position
   markerPosition: Position | null
   onMapClick: (lat: number, lng: number) => void
-  properties?: Array<{ id: string; title: string; latitude: number | null; longitude: number | null }>
+  /** Extra markers; `href` overrides the default link to the listing page. */
+  properties?: Array<{ id: string; title: string; latitude: number | null; longitude: number | null; href?: string }>
+  /** Zoom out so every marker in `properties` is visible (result maps). */
+  fitToProperties?: boolean
   radiusKm?: number
   height?: number
   className?: string
@@ -51,6 +67,7 @@ export default function PropertyMapOSM({
   onMapClick,
   radiusKm,
   properties = [],
+  fitToProperties = false,
   height = 260,
   className = '',
 }: PropertyMapOSMProps) {
@@ -75,9 +92,9 @@ export default function PropertyMapOSM({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        {properties.filter(p => p.latitude != null && p.longitude != null).map(p => <Marker key={p.id} position={[p.latitude!, p.longitude!]} icon={defaultIcon}><Popup><a href={`/property/details/${p.id}`} target="_blank" rel="noopener noreferrer">{p.title}</a></Popup></Marker>)}
+        {properties.filter(p => p.latitude != null && p.longitude != null).map(p => <Marker key={p.id} position={[p.latitude!, p.longitude!]} icon={defaultIcon}><Popup><a href={p.href ?? `/property/details/${p.id}`} target="_blank" rel="noopener noreferrer">{p.title}</a></Popup></Marker>)}
         <MapClickHandler onMapClick={onMapClick} />
-        <Recenter lat={center.lat} lng={center.lng} radiusKm={markerPosition ? radiusKm : undefined} />
+        {fitToProperties ? <FitMarkers points={properties} /> : <Recenter lat={center.lat} lng={center.lng} radiusKm={markerPosition ? radiusKm : undefined} />}
         {markerPosition && radiusKm && radiusKm > 0 && <Circle center={[markerPosition.lat, markerPosition.lng]} radius={radiusKm * 1000} pathOptions={{ color: "#007aff", fillOpacity: 0.12 }}><Popup>{radiusKm} km yarıçapındaki arama bölgesi</Popup></Circle>}
         {markerPosition && (
           <Marker position={[markerPosition.lat, markerPosition.lng]} icon={defaultIcon}>

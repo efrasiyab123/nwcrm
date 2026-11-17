@@ -1,5 +1,6 @@
 import { distanceKm, hasCoordinates } from '@/lib/geo'
-import type { PropertyLike, ScorePart, ScoreResult, TalepLike } from './types'
+import { categoryOf, plainText, roomCount } from '@/lib/property-taxonomy'
+import type { FxRates, PropertyLike, ScorePart, ScoreResult, TalepLike } from './types'
 
 function toNumber(input: unknown): number | null {
   if (typeof input === 'number' && Number.isFinite(input)) return input
@@ -16,9 +17,19 @@ function inRange(value: number, min: number | null, max: number | null) {
   return true
 }
 
+/** Accent- and case-insensitive, so "Muratpaşa" from the map equals "Muratpasa" typed by hand. */
 function eqIgnoreCase(a: string | null | undefined, b: string | null | undefined) {
-  if (!a || !b) return false
-  return a.trim().toLocaleLowerCase('tr-TR') === b.trim().toLocaleLowerCase('tr-TR')
+  const left = plainText(a)
+  return !!left && left === plainText(b)
+}
+
+/** Listing price expressed in the request's currency, or null when no rate is known. */
+function priceInCurrency(price: number, from: string, to: string, rates?: FxRates): number | null {
+  if (from === to) return price
+  const fromRate = from === 'TRY' ? 1 : rates?.[from]
+  const toRate = to === 'TRY' ? 1 : rates?.[to]
+  if (!fromRate || !toRate) return null
+  return (price * fromRate) / toRate
 }
 
 export function isActiveTalep(talep: TalepLike): boolean {
@@ -26,7 +37,7 @@ export function isActiveTalep(talep: TalepLike): boolean {
   return ['aktif', 'yeni', 'incelemede'].includes(durum)
 }
 
-export function scoreTalepWithProperty(talep: TalepLike, property: PropertyLike): ScoreResult {
+export function scoreTalepWithProperty(talep: TalepLike, property: PropertyLike, rates?: FxRates): ScoreResult {
   const parts: ScorePart[] = []
   if (hasCoordinates(talep.lat, talep.lng) && typeof talep.radiusKm === 'number' && talep.radiusKm > 0) {
     const distance = hasCoordinates(property.latitude, property.longitude) ? distanceKm(talep.lat!, talep.lng!, property.latitude!, property.longitude!) : null
@@ -49,11 +60,16 @@ export function scoreTalepWithProperty(talep: TalepLike, property: PropertyLike)
   })
 
   if (!typeMatch) return { score: 0, parts }
-  if ((talep.butceMin || talep.butceMax) && (talep.paraBirimi || 'TRY') !== property.currency) {
-    parts.push({ key: 'currency', label: 'Para birimi', score: 0, matched: false, reason: 'Bütçe ve ilan farklı para biriminde; doğrudan karşılaştırılamaz.' })
+  const hasBudget = !!(talep.butceMin || talep.butceMax)
+  const talepCurrency = talep.paraBirimi || 'TRY'
+  const comparablePrice = property.price != null ? priceInCurrency(property.price, property.currency || 'TRY', talepCurrency, rates) : null
+  if (hasBudget && property.price != null && comparablePrice === null) {
+    parts.push({ key: 'currency', label: 'Para birimi', score: 0, matched: false, reason: 'Bütçe ve ilan farklı para biriminde; güncel kur bulunamadığı için karşılaştırılamadı.' })
     return { score: 0, parts }
   }
-  const kategoriMatch = eqIgnoreCase(talep.kategori, property.propertyType)
+  // A request says "Konut"; a listing says "Villa". Both are compared by main category.
+  const talepCategory = categoryOf(talep.kategori)
+  const kategoriMatch = talepCategory ? talepCategory === categoryOf(property.propertyType) : eqIgnoreCase(talep.kategori, property.propertyType)
   parts.push({
     key: 'kategori',
     label: 'Kategori',
@@ -86,7 +102,7 @@ export function scoreTalepWithProperty(talep: TalepLike, property: PropertyLike)
 
   const minBudget = toNumber(talep.butceMin)
   const maxBudget = toNumber(talep.butceMax)
-  const budgetMatch = property.price != null ? inRange(property.price, minBudget, maxBudget) : false
+  const budgetMatch = comparablePrice != null ? inRange(comparablePrice, minBudget, maxBudget) : false
   parts.push({
     key: 'butce',
     label: 'Bütçe',
@@ -106,7 +122,8 @@ export function scoreTalepWithProperty(talep: TalepLike, property: PropertyLike)
 
   const odaMin = toNumber(talep.odaMin)
   const odaMax = toNumber(talep.odaMax)
-  const odaMatch = property.bedrooms != null ? inRange(property.bedrooms, odaMin, odaMax) : false
+  const propertyRooms = roomCount(property.rooms) ?? property.bedrooms
+  const odaMatch = propertyRooms != null ? inRange(propertyRooms, odaMin, odaMax) : false
   parts.push({
     key: 'oda',
     label: 'Oda',

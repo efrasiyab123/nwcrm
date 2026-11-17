@@ -1,4 +1,5 @@
 import SalesWorkspace from '@/components/crm/SalesWorkspace'
+import { listingKindLabel, propertyTypeLabel } from '@/lib/property-taxonomy'
 import MeetingTimeline from '@/components/crm/MeetingTimeline'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
 import Link from 'next/link'
@@ -35,22 +36,16 @@ type Props = {
   lienAlert?: { activeCount: number; remainingAmount: number; blockingCount: number }
 }
 
-function typeLabel(type: string | null) {
-  switch (type) {
-    case 'Kiralik':
-    case 'Rent':
-      return 'Kiralık'
-    case 'Satilik':
-    case 'Sale':
-      return 'Satılık'
-    case 'Gunluk Kiralik':
-      return 'Günlük Kiralık'
-    case 'Devren':
-      return 'Devren'
-    default:
-      return type || 'İlan'
-  }
-}
+/** Extra fields a customer may see on the presentation page; everything else stays internal. */
+const PUBLIC_EXTRA_KEYS = [
+  'adaNo', 'parselNo', 'paftaNo', 'permitStatus', 'hasEnergyCert', 'energyClass', 'tenantStatus', 'ownershipStatus',
+  'wcCount', 'balconyCount', 'furnished', 'usageStatus', 'inSite', 'siteName', 'dues', 'creditEligible', 'swapAllowed',
+  'zoningStatus', 'landDeedStatus', 'kaks', 'taks', 'gabari', 'roadFrontage', 'katKarsiligi',
+  'frontageWidth', 'ceilingHeight', 'storageArea', 'sectionCount', 'roomCapacity', 'tourismLicense',
+  'closedArea', 'openArea', 'powerKva', 'floorLoad',
+]
+
+const typeLabel = (type: string | null) => listingKindLabel(type) || 'İlan'
 
 export default function PropertyDetailView({ property, presentation = true, canEdit = false, canDelete = false, latestInspection = null, lienAlert }: Props) {
   const location = [property.address, property.neighborhood, property.district, property.city].filter(Boolean).join(', ') || 'Konum girilmedi'
@@ -70,14 +65,15 @@ export default function PropertyDetailView({ property, presentation = true, canE
 
   const detailItems: { key: string; label: string; value: unknown }[] = [
     { key: 'listingType', label: 'İlan türü', value: typeLabel(property.type) },
-    { key: 'propertyType', label: 'Gayrimenkul tipi', value: property.propertyType },
+    { key: 'propertyType', label: 'Gayrimenkul tipi', value: propertyTypeLabel(property.propertyType) },
     { key: 'status', label: 'Durum', value: property.status },
     {
       key: 'publishOnWebsite',
       label: 'Web sitesinde yayın',
       value: property.publishOnWebsite === false ? 'Hayır (yalnızca CRM)' : 'Evet',
     },
-    { key: 'bedrooms', label: 'Oda', value: property.bedrooms },
+    { key: 'rooms', label: 'Oda + Salon', value: property.rooms },
+    { key: 'bedrooms', label: 'Oda sayısı', value: property.rooms ? null : property.bedrooms },
     { key: 'bathrooms', label: 'Banyo', value: property.bathrooms },
     { key: 'sqftGross', label: 'm² (Brüt)', value: property.sqftGross != null ? Math.round(property.sqftGross) : null },
     { key: 'sqftNet', label: 'm² (Net)', value: property.sqftNet },
@@ -99,9 +95,9 @@ export default function PropertyDetailView({ property, presentation = true, canE
     { key: 'commissionRate', label: 'Komisyon oranı (%)', value: property.commissionRate },
     { key: 'commissionAmount', label: 'Komisyon tutarı', value: property.commissionAmount },
     { key: 'financialNote', label: 'Finansal not', value: property.financialNote },
-    { key: 'ownerName', label: 'Malik adı', value: property.ownerName },
-    { key: 'ownerPhone', label: 'Malik telefon', value: property.ownerPhone },
-    { key: 'ownerEmail', label: 'Malik e-posta', value: property.ownerEmail },
+    { key: 'ownerName', label: 'Mülk sahibi', value: property.ownerName },
+    { key: 'ownerPhone', label: 'Mülk sahibi telefon', value: property.ownerPhone },
+    { key: 'ownerEmail', label: 'Mülk sahibi e-posta', value: property.ownerEmail },
   ]
 
   const extraLabels: Record<string, string> = {
@@ -147,6 +143,35 @@ export default function PropertyDetailView({ property, presentation = true, canE
     duesDebt: 'Site/Aidat Borcu',
     valuationStatus: 'Eksper Raporu Var mı',
     valuationAmount: 'Değerleme Tutarı',
+    wcCount: 'WC Sayısı',
+    balconyCount: 'Balkon Sayısı',
+    furnished: 'Eşyalı',
+    usageStatus: 'Kullanım Durumu',
+    inSite: 'Site İçinde',
+    siteName: 'Site Adı',
+    dues: 'Aidat',
+    creditEligible: 'Krediye Uygun',
+    swapAllowed: 'Takas',
+    zoningStatus: 'İmar Durumu',
+    landDeedStatus: 'Arsa Tapu Durumu',
+    kaks: 'Emsal (KAKS)',
+    taks: 'TAKS',
+    gabari: 'Gabari / Kat İzni',
+    roadFrontage: 'Yola Cephe (m)',
+    pricePerSqm: 'm² Birim Fiyatı',
+    katKarsiligi: 'Kat Karşılığı',
+    frontageWidth: 'Cephe Genişliği (m)',
+    ceilingHeight: 'Tavan Yüksekliği (m)',
+    storageArea: 'Depo Alanı (m²)',
+    sectionCount: 'Bölüm / Oda Sayısı',
+    monthlyRentIncome: 'Aylık Kira Getirisi',
+    transferFee: 'Devir Bedeli',
+    roomCapacity: 'Oda / Yatak Kapasitesi',
+    tourismLicense: 'Tesis Belgesi',
+    closedArea: 'Kapalı Alan (m²)',
+    openArea: 'Açık Alan (m²)',
+    powerKva: 'Elektrik Gücü (kVA)',
+    floorLoad: 'Zemin Taşıma (ton/m²)',
     soldTo: 'Satılan Kişi',
     soldAt: 'Satış Tarihi',
     soldToCustomerId: 'Satın Alan Müşteri ID',
@@ -165,6 +190,8 @@ export default function PropertyDetailView({ property, presentation = true, canE
     'featuresExterior',
     'featuresNeighborhood',
     'featuresRestrictions',
+    'featuresLand',
+    'featuresIndustrial',
   ])
 
   const featuresFromExtra: { label: string; values: string[] }[] = [
@@ -174,6 +201,8 @@ export default function PropertyDetailView({ property, presentation = true, canE
     { label: 'Engelli Uygunluk', values: Array.isArray(extra.featuresAccessibility) ? (extra.featuresAccessibility as string[]) : [] },
     { label: 'Dış Özellikler', values: Array.isArray(extra.featuresExterior) ? (extra.featuresExterior as string[]) : [] },
     { label: 'Muhit', values: Array.isArray(extra.featuresNeighborhood) ? (extra.featuresNeighborhood as string[]) : [] },
+    { label: 'Altyapı', values: Array.isArray(extra.featuresLand) ? (extra.featuresLand as string[]) : [] },
+    { label: 'Sanayi Özellikleri', values: Array.isArray(extra.featuresIndustrial) ? (extra.featuresIndustrial as string[]) : [] },
     { label: 'Kısıtlama/Şerhler', values: Array.isArray(extra.featuresRestrictions) ? (extra.featuresRestrictions as string[]) : [] },
   ]
 
@@ -258,7 +287,7 @@ export default function PropertyDetailView({ property, presentation = true, canE
             <Row className="align-items-center text-center g-2">
               <Col xl={2} lg={3} md={6} xs={6} className="border-end">
                 <p className="text-muted mb-0 fs-15 fw-medium d-flex align-items-center justify-content-center gap-1">
-                  <IconifyIcon icon="solar:bed-broken" className="fs-18 text-primary" /> {property.bedrooms ?? '-'} Oda
+                  <IconifyIcon icon="solar:bed-broken" className="fs-18 text-primary" /> {property.rooms || (property.bedrooms != null ? `${property.bedrooms} Oda` : '- Oda')}
                 </p>
               </Col>
               <Col xl={2} lg={3} md={6} xs={6} className="border-end">
@@ -279,7 +308,7 @@ export default function PropertyDetailView({ property, presentation = true, canE
               </Col>
               <Col xl={2} lg={3} md={6} xs={6}>
                 <p className="text-muted mb-0 fs-15 fw-medium d-flex align-items-center justify-content-center gap-1">
-                  <IconifyIcon icon="solar:home-2-bold-duotone" className="fs-18 text-primary" /> {property.propertyType || '-'}
+                  <IconifyIcon icon="solar:home-2-bold-duotone" className="fs-18 text-primary" /> {propertyTypeLabel(property.propertyType) || '-'}
                 </p>
               </Col>
             </Row>
@@ -376,7 +405,7 @@ export default function PropertyDetailView({ property, presentation = true, canE
                   if (val == null || skippedExtraKeys.has(key)) return null
                   if (
                     presentation &&
-                    !['adaNo', 'parselNo', 'paftaNo', 'permitStatus', 'hasEnergyCert', 'energyClass', 'tenantStatus', 'ownershipStatus'].includes(key)
+                    !PUBLIC_EXTRA_KEYS.includes(key)
                   )
                     return null
                   const v = formatDetailValue(val)
@@ -452,7 +481,7 @@ export default function PropertyDetailView({ property, presentation = true, canE
               <CardBody>
                 <h5 className="text-dark fw-medium mb-3">Resmi Belgeler / Dosyalar</h5>
                 {property.documents.length === 0 ? (
-                  <div className="text-muted">Yuklenmis belge bulunmuyor.</div>
+                  <div className="text-muted">Yüklenmiş belge bulunmuyor.</div>
                 ) : (
                   <div className="d-flex flex-column gap-2">
                     {property.documents.map((doc) => (
@@ -462,7 +491,7 @@ export default function PropertyDetailView({ property, presentation = true, canE
                           {doc.description ? <div className="text-muted small">{doc.description}</div> : null}
                         </div>
                         <a href={doc.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline-primary">
-                          Goruntule
+                          Görüntüle
                         </a>
                       </div>
                     ))}

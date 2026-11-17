@@ -1,8 +1,7 @@
 import { redirect } from 'next/navigation'
 
 const LegacyMaliklerPage = () => {
-  redirect('/owners/list-view')
+  redirect('/customers/list-view?rol=OWNER')
 }
 
 export default LegacyMaliklerPage
-

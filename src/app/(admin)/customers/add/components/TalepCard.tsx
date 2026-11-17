@@ -211,8 +211,10 @@ export default function TalepCard({ index, talep, onChange, onRemove, canRemove,
               <Form.Label>Kategori</Form.Label>
               <Form.Select value={talep.kategori} onChange={(e) => update({ kategori: e.target.value })}>
                 <option value="Konut">Konut</option>
-                <option value="Ticari">Ticari</option>
-                <option value="Arsa">Arsa</option>
+                <option value="Ticari">İş Yeri (Ticari)</option>
+                <option value="Arsa">Arsa / Tarla</option>
+                <option value="Turistik">Turistik Tesis</option>
+                <option value="Devremulk">Devremülk</option>
               </Form.Select>
             </Form.Group>
           </Col>

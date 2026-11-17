@@ -43,7 +43,12 @@ export async function uploadPhotoSequence(
   }
 }
 
-export function uploadFilesWithProgress(files: File[], onProgress: (percent: number) => void): Promise<{ files: UploadedFile[] }> {
+/** `privateDocument` stores the files encrypted and limits who may open them (deeds, ID copies, contracts). */
+export function uploadFilesWithProgress(
+  files: File[],
+  onProgress: (percent: number) => void,
+  options: { privateDocument?: boolean } = {},
+): Promise<{ files: UploadedFile[] }> {
   return new Promise((resolve, reject) => {
     if (!files.length) {
       reject(new Error('Dosya seçilmedi'))
@@ -51,6 +56,7 @@ export function uploadFilesWithProgress(files: File[], onProgress: (percent: num
     }
     const formData = new FormData()
     files.forEach((f) => formData.append('files', f))
+    if (options.privateDocument) formData.append('private', '1')
 
     const xhr = new XMLHttpRequest()
     xhr.upload.addEventListener('progress', (e) => {

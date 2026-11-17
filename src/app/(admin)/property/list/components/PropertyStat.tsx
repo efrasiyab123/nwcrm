@@ -8,9 +8,9 @@ const PropertyStat = async () => {
   const scope = await serverRecordScope()
   const visibility: Prisma.PropertyWhereInput = scope.all ? {} : { OR: [{ portfolioAdvisorId: scope.id }, { uploadedById: scope.id }] }
   const metrics: { title: string; filter: string; note: string; where: Prisma.PropertyWhereInput }[] = [
-    { title: 'Toplam portföy', filter: 'all', note: 'Arşiv dışındaki ilanlar', where: { deletedAt: null } },
-    { title: 'Satılık ilanlar', filter: 'sale', note: 'Satılık portföyün', where: { deletedAt: null, type: { in: ['Sale', 'Satilik'] } } },
-    { title: 'Kiralık ilanlar', filter: 'rent', note: 'Kiralık portföyün', where: { deletedAt: null, type: { in: ['Rent', 'Kiralik'] } } },
+    { title: 'Toplam portföy', filter: 'all', note: 'Arşiv dışındaki ilanlar', where: { deletedAt: null, status: { not: 'Sold' } } },
+    { title: 'Satılık ilanlar', filter: 'sale', note: 'Satılık portföyün', where: { deletedAt: null, status: { not: 'Sold' }, type: { in: ['Sale', 'Satilik'] } } },
+    { title: 'Kiralık ilanlar', filter: 'rent', note: 'Kiralık portföyün', where: { deletedAt: null, status: { not: 'Sold' }, type: { in: ['Rent', 'Kiralik'] } } },
     { title: 'Arşiv', filter: 'sold', note: 'Satılan ve arşivlenen ilanlar', where: { OR: [{ status: 'Sold' }, { deletedAt: { not: null } }] } },
   ]
   let counts: number[] | null = null

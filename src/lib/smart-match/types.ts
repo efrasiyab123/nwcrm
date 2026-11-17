@@ -36,7 +36,11 @@ export type PropertyLike = {
   sqftGross: number | null
   bedrooms: number | null
   bathrooms: number | null
+  rooms?: string | null
 }
+
+/** TRY value of one unit of each currency, e.g. { TRY: 1, USD: 41.2, EUR: 44.8 }. */
+export type FxRates = Record<string, number>
 
 export type ScorePart = {
   key: string

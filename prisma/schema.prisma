@@ -148,6 +148,9 @@ model Property {
   portfolioAdvisorId String?
   portfolioAdvisor User? @relation("PortfolioAdvisor", fields: [portfolioAdvisorId], references: [id], onDelete: SetNull)
   ownerCustomerId String?
+  // The owner is an ordinary customer (role OWNER); deleting the customer only clears the link.
+  ownerCustomer Customer? @relation("PropertyOwner", fields: [ownerCustomerId], references: [id], onDelete: SetNull)
+  @@index([ownerCustomerId])
   crmDeals CrmDeal[]
   crmTasks CrmTask[]
   @@index([portfolioAdvisorId])
@@ -198,7 +201,7 @@ model Property {
 
   // Financial
   price            Float?
-  currency         String  @default("USD")
+  currency         String  @default("TRY")
   commissionRate   Float?
   commissionAmount Float?
   financialNote    String?
@@ -1520,6 +1523,8 @@ model StoredMedia {
   mimeType     String
   size         Int
   content      Bytes
+  // Set for encrypted private documents (mediaKey starts with "doc_"): the user who uploaded it.
+  ownerUserId  String?
   createdAt    DateTime @default(now())
 
   @@index([createdAt])
@@ -1553,6 +1558,7 @@ model Customer {
   roles String[] @default([])
   meetings CrmMeeting[]
   propertyOffers CustomerPropertyOffer[]
+  ownedProperties Property[] @relation("PropertyOwner")
   advisorId String?
   advisor User? @relation("CustomerAdvisor", fields: [advisorId], references: [id], onDelete: SetNull)
   @@index([advisorId])
@@ -2866,6 +2872,8 @@ model CustomerPropertyOffer {
   description String @default("")
   notes String @default("")
   photos String[] @default([])
+  latitude Float?
+  longitude Float?
   status String @default("NEW")
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt

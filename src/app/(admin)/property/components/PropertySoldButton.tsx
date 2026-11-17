@@ -57,7 +57,7 @@ export default function PropertySoldButton({
       } catch {
         if (!mounted) return
         setCustomers([])
-        toast.error('Musteri listesi alinamadi.')
+        toast.error('Müşteri listesi alınamadı.')
       } finally {
         if (mounted) setLoadingCustomers(false)
       }
@@ -77,18 +77,19 @@ export default function PropertySoldButton({
       let contractOriginalName: string | undefined
       if (contractFile) {
         if (contractFile.type !== 'application/pdf') {
-          toast.error('Satis sozlesmesi PDF olmalidir.')
+          toast.error('Satış sözleşmesi PDF olmalıdır.')
           return
         }
         const fd = new FormData()
         fd.append('file', contractFile)
+        fd.append('private', '1') // sözleşme şifreli ve erişimi kısıtlı saklanır
         const uploadRes = await fetch('/api/upload', { method: 'POST', body: fd })
         const uploadData = (await uploadRes.json().catch(() => ({}))) as {
           files?: Array<{ url: string; originalName: string }>
           error?: string
         }
         if (!uploadRes.ok || !uploadData.files?.[0]?.url) {
-          toast.error(uploadData.error || 'PDF yuklenemedi.')
+          toast.error(uploadData.error || 'PDF yüklenemedi.')
           return
         }
         contractUrl = uploadData.files[0].url
@@ -110,10 +111,10 @@ export default function PropertySoldButton({
       })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
-        toast.error((data as { error?: string }).error || 'Satildi olarak isaretlenemedi')
+        toast.error((data as { error?: string }).error || 'Satıldı olarak işaretlenemedi')
         return
       }
-      toast.success('Ilan satildi olarak arsive alindi.')
+      toast.success('İlan satıldı olarak arşive alındı.')
       setShowModal(false)
       setSelectedCustomerId('')
       setContractFile(null)
@@ -122,7 +123,7 @@ export default function PropertySoldButton({
       onSold?.()
       router.refresh()
     } catch {
-      toast.error('Bir hata olustu.')
+      toast.error('Bir hata oluştu.')
     } finally {
       setLoading(false)
     }
@@ -136,7 +137,7 @@ export default function PropertySoldButton({
         className={className}
         onClick={() => setShowModal(true)}
         disabled={loading}
-        title="Satildi olarak isaretle"
+        title="Satıldı olarak işaretle"
       >
         <IconifyIcon icon="solar:check-circle-broken" className="align-middle fs-18" />
       </Button>
@@ -147,15 +148,15 @@ export default function PropertySoldButton({
         </Modal.Header>
         <Modal.Body>
           <Form.Group className="mb-3">
-            <Form.Label>Arsiv Nedeni</Form.Label>
+            <Form.Label>Arşiv nedeni</Form.Label>
             <Form.Select
               value={archiveReason}
               onChange={(e) => setArchiveReason(e.target.value as ArchiveReason)}
               disabled={loading}
             >
-              <option value="SOLD">Satildi</option>
-              <option value="OWNER_WITHDREW">Mulk sahibi satmaktan vazgecti</option>
-              <option value="SOLD_BY_OTHER">Baskasi (diger emlakci) satti</option>
+              <option value="SOLD">Satıldı</option>
+              <option value="OWNER_WITHDREW">Mülk sahibi satmaktan vazgeçti</option>
+              <option value="SOLD_BY_OTHER">Başkası (diğer emlakçı) sattı</option>
             </Form.Select>
           </Form.Group>
           {archiveReason === "SOLD" && <p>Alıcıyı, satışı yapan danışmanı ve komisyon paylaşımını satış merkezinde kaydedin.</p>}
@@ -177,18 +178,18 @@ export default function PropertySoldButton({
             </Form.Select>
           </Form.Group>
           <Form.Group className="mb-3">
-            <Form.Label>Not (opsiyonel)</Form.Label>
+            <Form.Label>Not (isteğe bağlı)</Form.Label>
             <Form.Control
               as="textarea"
               rows={2}
               value={archiveNote}
               onChange={(e) => setArchiveNote(e.target.value)}
               disabled={loading}
-              placeholder="Orn: Malik fiyat yukselttigi icin vazgecti."
+              placeholder="Örn: Mülk sahibi fiyatı yükselttiği için vazgeçti."
             />
           </Form.Group>
           <Form.Group>
-            <Form.Label>Satis sozlesmesi (PDF, opsiyonel)</Form.Label>
+            <Form.Label>Satış sözleşmesi (PDF, isteğe bağlı)</Form.Label>
             <Form.Control
               type="file"
               accept="application/pdf,.pdf"

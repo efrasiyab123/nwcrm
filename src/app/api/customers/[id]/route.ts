@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
 import { logPersonnelAction } from '@/lib/personnel-action-log'
+import { findCustomerByPhone } from '@/lib/customer-phone'
 
 export async function GET(
   _req: NextRequest,
@@ -58,8 +59,10 @@ export async function PATCH(
     if (adSoyad !== undefined && (typeof adSoyad !== 'string' || !adSoyad.trim())) {
       return NextResponse.json({ error: 'Ad soyad gerekli' }, { status: 400 })
     }
-    if (telefon !== undefined && (typeof telefon !== 'string' || !telefon.trim())) {
-      return NextResponse.json({ error: 'Telefon gerekli' }, { status: 400 })
+    // A changed phone number must not collide with another customer; an empty one is allowed.
+    if (typeof telefon === 'string' && telefon.trim() && telefon.trim() !== existing.telefon) {
+      const duplicate = await findCustomerByPhone(prisma, telefon, id)
+      if (duplicate) return NextResponse.json({ error: 'Bu telefon numarası başka bir müşteride kayıtlı. Önce o kaydı kontrol edin.' }, { status: 409 })
     }
 
     const customer = await prisma.customer.update({
@@ -72,7 +75,7 @@ export async function PATCH(
         vergiNo: body.vergiNo === undefined ? undefined : typeof vergiNo === 'string' ? vergiNo.trim() || null : null,
         vergiDairesi: body.vergiDairesi === undefined ? undefined : typeof vergiDairesi === 'string' ? vergiDairesi.trim() || null : null,
         durum: body.durum === undefined ? undefined : typeof durum === 'string' ? durum : 'Aktif',
-        telefon: body.telefon === undefined ? undefined : String(telefon).trim(),
+        telefon: body.telefon === undefined ? undefined : typeof telefon === 'string' ? telefon.trim() : '',
         telefon2: body.telefon2 === undefined ? undefined : typeof telefon2 === 'string' ? telefon2.trim() || null : null,
         email: body.email === undefined ? undefined : typeof email === 'string' ? email.trim() : '',
         ulke: body.ulke === undefined ? undefined : typeof ulke === 'string' ? ulke.trim() || null : null,

@@ -31,7 +31,7 @@ const PropertyAddWrapper = () => {
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('copyFrom')
     if (!id) { setCopyLoading(false); return }
-    fetch(`/api/properties/${encodeURIComponent(id)}`).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'İlan yüklenemedi'); setCopied({...p, title: `${p.title} — Yeni ilan`, status: 'Draft', publishOnWebsite: false, mainimage: null, images: [], promoVideo: null, ownerCustomerId: null, ownerName: null, ownerPhone: null, ownerEmail: null, legalNotes: null, financialNote: null, extra: null}) }).catch(e=>setCopyError(e.message)).finally(()=>setCopyLoading(false))
+    fetch(`/api/properties/${encodeURIComponent(id)}`).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'İlan yüklenemedi'); setCopied({...p, title: `${p.title} — Yeni ilan`, status: 'Draft', publishOnWebsite: false, mainimage: null, images: [], promoVideo: null, ownerCustomerId: null, ownerName: null, ownerPhone: null, ownerEmail: null, legalNotes: null, financialNote: null, documents: [], extra: null}) }).catch(e=>setCopyError(e.message)).finally(()=>setCopyLoading(false))
   }, [])
   const [preview, setPreview] = useState<FormValues>({})
 

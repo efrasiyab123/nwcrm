@@ -1,5 +1,4 @@
 'use client'
-import ChoicesFormInput from '@/components/from/ChoicesFormInput'
 import TextAreaFormInput from '@/components/from/TextAreaFormInput'
 import TextFormInput from '@/components/from/TextFormInput'
 import IconifyIcon from '@/components/wrappers/IconifyIcon'
@@ -18,6 +17,9 @@ import QuickPropertyOwner from './QuickPropertyOwner'
 import PropertyImageUpload from './PropertyImageUpload'
 import PropertyPromoVideoUpload from './PropertyPromoVideoUpload'
 import PropertyFloorPlanUpload from './PropertyFloorPlanUpload'
+import PropertyDetailFields from './PropertyDetailFields'
+import PropertyDocumentsUpload, { type PropertyDocumentItem } from './PropertyDocumentsUpload'
+import { HEATING_TYPES, LISTING_KINDS, PROPERTY_CATEGORIES, ROOM_OPTIONS, canonicalListingKind, canonicalPropertyType, categoryOf, roomCount } from '@/lib/property-taxonomy'
 
 /** Web sitesindeki "Yakında neler var?" bölümü için sabit yer listesi. */
 const NEARBY_PLACES = ['Okul', 'Hastane', 'Market', 'AVM', 'Toplu taşıma', 'Cami', 'Park', 'Üniversite'] as const
@@ -41,6 +43,9 @@ export type PropertyForForm = {
   bedrooms: number | null
   bathrooms: number | null
   sqftGross: number | null
+  sqftNet?: number | null
+  rooms?: string | null
+  documents?: { title: string; url: string }[]
   floor: number | null
   buildingAge: number | null
   totalFloors: number | null
@@ -82,6 +87,8 @@ type FormValues = {
   bedrooms?: number | null
   bathrooms?: number | null
   sqftGross?: number | null
+  sqftNet?: number | null
+  rooms?: string
   floor?: number | null
   buildingAge?: number | null
   totalFloors?: number | null
@@ -152,6 +159,38 @@ type FormValues = {
   featuresExterior?: string[]
   featuresNeighborhood?: string[]
   featuresRestrictions?: string[]
+  featuresLand?: string[]
+  featuresIndustrial?: string[]
+  // Stored in `extra`: details that only some property kinds have.
+  wcCount?: string
+  balconyCount?: string
+  furnished?: string
+  usageStatus?: string
+  inSite?: string
+  siteName?: string
+  dues?: string
+  creditEligible?: string
+  swapAllowed?: string
+  zoningStatus?: string
+  landDeedStatus?: string
+  kaks?: string
+  taks?: string
+  gabari?: string
+  roadFrontage?: string
+  pricePerSqm?: string
+  katKarsiligi?: string
+  frontageWidth?: string
+  ceilingHeight?: string
+  storageArea?: string
+  sectionCount?: string
+  monthlyRentIncome?: string
+  transferFee?: string
+  roomCapacity?: string
+  tourismLicense?: string
+  closedArea?: string
+  openArea?: string
+  powerKva?: string
+  floorLoad?: string
   coverPhotoName?: string
   extra?: Record<string, unknown>
 }
@@ -162,6 +201,11 @@ function toImageFilename(url: string): string {
   const noQuery = value.split('?')[0].split('#')[0]
   if (noQuery.startsWith('/')) return noQuery.split('/').pop() ?? noQuery
   return noQuery
+}
+
+/** A stored value the list does not contain stays selectable, so saving never changes it silently. */
+function legacyOption(value: string | undefined | null, known: readonly string[]) {
+  return value && !known.includes(value) ? <option value={value}>{value}</option> : null
 }
 
 type InspectionSummary = {
@@ -217,6 +261,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
     return typeof v === 'string' && v.trim() ? v : null
   })
   const [ownerCustomerId, setOwnerCustomerId] = useState<string | null>(initialData?.ownerCustomerId || null)
+  const [documents, setDocuments] = useState<PropertyDocumentItem[]>(() => (initialData?.documents ?? []).map((d) => ({ title: d.title, url: d.url })))
+  const [documentsUploading, setDocumentsUploading] = useState(false)
   const [mapLoading, setMapLoading] = useState(false)
 
   // ✅ "Seçince detay aç" mantığı için küçük state'ler
@@ -236,22 +282,25 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
 
   const defaultValuesFromData = useMemo((): Partial<FormValues> => {
     if (!initialData) {
-      return { status: 'Active', type: 'Sale', propertyType: 'Daire', currency: 'TRY', publishOnWebsite: true }
+      return { status: 'Active', type: 'Satilik', propertyType: 'Daire', currency: 'TRY', publishOnWebsite: true }
     }
     const extra = (initialData.extra ?? {}) as Record<string, unknown>
     return {
+      ...extra,
       name: initialData.title,
       description: initialData.description ?? '',
       agentComment: initialData.agentComment ?? '',
       publishOnWebsite: initialData.publishOnWebsite !== false,
       zipCode: initialData.zipCode ?? '',
-      propertyType: initialData.propertyType ?? 'Daire',
-      type: initialData.type ?? 'Sale',
+      propertyType: canonicalPropertyType(initialData.propertyType) || 'Daire',
+      type: canonicalListingKind(initialData.type),
       status: initialData.status ?? 'Active',
       price: initialData.price,
       bedrooms: initialData.bedrooms,
       bathrooms: initialData.bathrooms,
       sqftGross: initialData.sqftGross,
+      sqftNet: initialData.sqftNet ?? null,
+      rooms: initialData.rooms ?? '',
       floor: initialData.floor,
       buildingAge: initialData.buildingAge,
       totalFloors: initialData.totalFloors,
@@ -272,8 +321,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
       commissionRate: initialData.commissionRate,
       commissionAmount: initialData.commissionAmount,
       financialNote: initialData.financialNote ?? undefined,
-      currency: initialData.currency ?? 'USD',
-      ...extra,
+      currency: initialData.currency ?? 'TRY',
     }
   }, [initialData])
 
@@ -292,16 +340,20 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
   })
 
   const [photosUploading, setPhotosUploading] = useState(false)
+  const watchedType = watch('propertyType')
+  const category = categoryOf(watchedType)
+  // Land has no rooms, floors or heating; those inputs are hidden for it.
+  const isBuilding = category !== 'Arsa'
   const preview = watch()
   useEffect(() => { if (!isEdit && draftKey) setDraftAvailable(!!sessionStorage.getItem(draftKey)) }, [draftKey, isEdit])
   const saveDraft = () => {
     if (!draftKey) return
-    try { sessionStorage.setItem(draftKey, JSON.stringify({ values: getValues(), imageUrls, coverFileName, promoVideo, floorPlan, ownerCustomerId, mapPosition, hasLien, tenantStatus, hasEnergyCert })); setDraftAvailable(true); toast.success('Taslak bu tarayıcı sekmesinde saklandı.') } catch { toast.error('Taslak saklanamadı.') }
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ values: getValues(), imageUrls, coverFileName, promoVideo, floorPlan, ownerCustomerId, mapPosition, hasLien, tenantStatus, hasEnergyCert, documents })); setDraftAvailable(true); toast.success('Taslak bu tarayıcı sekmesinde saklandı.') } catch { toast.error('Taslak saklanamadı.') }
   }
   const restoreDraft = () => {
-    try { const d = JSON.parse(sessionStorage.getItem(draftKey) || '{}'); if (!d.values) return; reset(d.values); setImageUrls(d.imageUrls || []); setCoverFileName(d.coverFileName || null); setPromoVideo(d.promoVideo || null); setFloorPlan(d.floorPlan || null); setOwnerCustomerId(d.ownerCustomerId || null); setMapPosition(d.mapPosition || null); setHasLien(d.hasLien === 'Var' ? 'Var' : 'Yok'); setTenantStatus(d.tenantStatus === 'Kiracili' ? 'Kiracili' : 'Bos'); setHasEnergyCert(d.hasEnergyCert === 'Var' ? 'Var' : 'Yok'); setDraftRestored(true) } catch { toast.error('Taslak açılamadı.') }
+    try { const d = JSON.parse(sessionStorage.getItem(draftKey) || '{}'); if (!d.values) return; reset(d.values); setImageUrls(d.imageUrls || []); setCoverFileName(d.coverFileName || null); setPromoVideo(d.promoVideo || null); setFloorPlan(d.floorPlan || null); setOwnerCustomerId(d.ownerCustomerId || null); setDocuments(Array.isArray(d.documents) ? d.documents : []); setMapPosition(d.mapPosition || null); setHasLien(d.hasLien === 'Var' ? 'Var' : 'Yok'); setTenantStatus(d.tenantStatus === 'Kiracili' ? 'Kiracili' : 'Bos'); setHasEnergyCert(d.hasEnergyCert === 'Var' ? 'Var' : 'Yok'); setDraftRestored(true) } catch { toast.error('Taslak açılamadı.') }
   }
-  const mapCenter = mapPosition ?? { lat: 41.015137, lng: 28.97953 }
+  const mapCenter = mapPosition ?? { lat: 37.8746, lng: 32.4932 } // Konya; taleplerin varsayılan şehriyle aynı
 
   // Önizleme kartı için sadece gerekli alanlar değişince parent'ı güncelle (preview objesi her render'da yeni referans olduğu için doğrudan bağımlılık kullanılmaz)
   useEffect(() => {
@@ -326,6 +378,11 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
     coverFileName,
     imageUrls,
   ])
+
+  const roomsValue = watch('rooms')
+  useEffect(() => {
+    if (roomsValue) setValue('bedrooms', roomCount(roomsValue), { shouldDirty: true })
+  }, [roomsValue, setValue])
 
   useEffect(() => {
     setValue('coverPhotoName', coverFileName ?? undefined, { shouldDirty: true })
@@ -410,6 +467,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
               bedrooms,
               bathrooms,
               sqftGross,
+              sqftNet,
+              rooms,
               floor,
               buildingAge,
               totalFloors,
@@ -451,6 +510,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
               bedrooms,
               bathrooms,
               sqftGross,
+              sqftNet,
+              rooms,
               floor,
               buildingAge,
               totalFloors,
@@ -476,6 +537,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
               imageUrls: imageUrlList,
               promoVideo: promoVideo || null,
               ownerCustomerId,
+              documents,
               extra: {
                 ...rest,
                 coverPhotoName: coverName,
@@ -537,6 +599,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                 setPromoVideo(null)
                 setFloorPlan(null)
                 setOwnerCustomerId(null)
+                setDocuments([])
               }
             }
           } catch (err) {
@@ -544,8 +607,6 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
             toast.error('Beklenmeyen bir hata oluştu.')
           }
         })}>
-        <input type="hidden" {...register('propertyType')} />
-        <input type="hidden" {...register('type')} />
         <input type="hidden" {...register('status')} />
         <input type="hidden" {...register('price')} />
         <input type="hidden" {...register('address')} />
@@ -553,7 +614,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
         <input type="hidden" {...register('longitude')} />
         <input type="hidden" {...register('coverPhotoName')} />
 
-        <div className="border rounded p-3 mb-3"><div className="d-flex flex-wrap gap-2 mb-2">{[['listing-general','1. Temel Bilgiler'],['listing-location','2. Konum'],['listing-photos','3. Fotoğraflar'],['listing-owner','4. Malik'],['listing-review','5. Yayın Kontrolü']].map(([id,label])=><a className="btn btn-sm btn-outline-primary" key={id} href={`#${id}`}>{label}</a>)}</div>{!isEdit && <div className="d-flex gap-2"><Button type="button" size="sm" variant="outline-secondary" onClick={saveDraft}>Taslağı Sakla</Button>{draftAvailable && !draftRestored && <Button type="button" size="sm" variant="outline-primary" onClick={restoreDraft}>Kayıtlı Taslağı Aç</Button>}</div>}</div>
+        <div className="border rounded p-3 mb-3"><div className="d-flex flex-wrap gap-2 mb-2">{[['listing-general','1. Temel Bilgiler'],['listing-location','2. Konum'],['listing-photos','3. Fotoğraflar'],['listing-owner','4. Mülk Sahibi'],['listing-review','5. Yayın Kontrolü']].map(([id,label])=><a className="btn btn-sm btn-outline-primary" key={id} href={`#${id}`}>{label}</a>)}</div>{!isEdit && <div className="d-flex gap-2"><Button type="button" size="sm" variant="outline-secondary" onClick={saveDraft}>Taslağı Sakla</Button>{draftAvailable && !draftRestored && <Button type="button" size="sm" variant="outline-primary" onClick={restoreDraft}>Kayıtlı Taslağı Aç</Button>}</div>}</div>
         <div id="listing-photos" />
         <PropertyImageUpload
           onUploadingChange={setPhotosUploading}
@@ -638,37 +699,18 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                 <label htmlFor="property-categories" className="form-label">
                   Gayrimenkul Kategorileri
                 </label>
-                <ChoicesFormInput
-                  className="form-control"
-                  id="property-categories"
-                  data-choices
-                  data-choices-groups
-                  data-placeholder="Kategori Seçiniz"
-                  onChange={(value) => setValue('propertyType', value, { shouldDirty: true })}>
-                  {/* Genel */}
-                  <option value="Daire">Daire</option>
-                  <option value="Arsa">Arsa</option>
-                  <option value="Villa">Villa</option>
-                  <option value="Rezidans">Rezidans</option>
-                  <option value="Penthouse">Penthouse</option>
-                  <option value="Bungalov">Bungalov</option>
-
-                  {/* Türkiye’de çok kullanılanlar */}
-                  <option value="Mustakil Ev">Müstakil Ev</option>
-                  <option value="Dublex">Dubleks</option>
-                  <option value="Triplex">Tripleks</option>
-                  <option value="Bahceli Ev">Bahçeli Ev</option>
-                  <option value="Yali">Yalı</option>
-                  <option value="Yali Dairesi">Yalı Dairesi</option>
-                  <option value="Kosk">Köşk</option>
-                  <option value="Yazlik">Yazlık</option>
-                  <option value="Loft">Loft</option>
-
-                  {/* Ticari */}
-                  <option value="Ofis">Ofis</option>
-                  <option value="Dukkan">Dükkan</option>
-                  <option value="Magaza">Mağaza</option>
-                </ChoicesFormInput>
+                <Form.Select id="property-categories" {...register('propertyType')}>
+                  {legacyOption(watchedType, PROPERTY_CATEGORIES.flatMap((c) => c.types.map((t) => t.value)))}
+                  {PROPERTY_CATEGORIES.map((category) => (
+                    <optgroup key={category.key} label={category.label}>
+                      {category.types.map((t) => (
+                        <option key={t.value} value={t.value}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </Form.Select>
               </Col>
 
               <Col lg={4}>
@@ -704,67 +746,164 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                   İlan Türü
                 </label>
 
-                <ChoicesFormInput
-                  className="form-control"
-                  id="property-for"
-                  data-choices
-                  data-choices-groups
-                  data-placeholder="İlan Türü Seçiniz"
-                  onChange={(value) => setValue('type', value, { shouldDirty: true })}>
-                  <option value="Satilik">Satılık</option>
-                  <option value="Kiralik">Kiralık</option>
-                  <option value="Gunluk Kiralik">Günlük Kiralık</option>
-                  <option value="Devren">Devren</option>
-                  <option value="Diger">Diğer</option>
-                </ChoicesFormInput>
+                <Form.Select id="property-for" {...register('type')}>
+                  {legacyOption(watch('type'), LISTING_KINDS.map((k) => k.value))}
+                  {LISTING_KINDS.map((k) => (
+                    <option key={k.value} value={k.value}>
+                      {k.label}
+                    </option>
+                  ))}
+                </Form.Select>
               </Col>
 
-              <Col lg={4}>
-                <label htmlFor="property-bedroom" className="form-label">
-                  Yatak Odası
-                </label>
-                <div className="input-group mb-3">
-                  <span className="input-group-text fs-20">
-                    <IconifyIcon icon="solar:bed-broken" className="align-middle" />
-                  </span>
-                  <input type="number" id="property-bedroom" className="form-control" {...register('bedrooms', { valueAsNumber: true })} />
-                </div>
-              </Col>
-
-              <Col lg={4}>
-                <label htmlFor="property-bathroom" className="form-label">
-                  Banyo
-                </label>
-                <div className="input-group mb-3">
-                  <span className="input-group-text fs-20">
-                    <IconifyIcon icon="solar:bath-broken" className="align-middle" />
-                  </span>
-                  <input type="number" id="property-bathroom" className="form-control" {...register('bathrooms', { valueAsNumber: true })} />
-                </div>
-              </Col>
-
-              <Col lg={4}>
+              {isBuilding && (
+                <Col lg={3} md={6}>
+                  <label htmlFor="property-rooms" className="form-label">
+                    Oda + Salon
+                  </label>
+                  <Form.Select id="property-rooms" className="mb-3" {...register('rooms')}>
+                    <option value="">Seçiniz</option>
+                    {legacyOption(roomsValue, ROOM_OPTIONS)}
+                    {ROOM_OPTIONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </Form.Select>
+                </Col>
+              )}
+              {isBuilding && (
+                <Col lg={3} md={6}>
+                  <label htmlFor="property-bathroom" className="form-label">
+                    Banyo
+                  </label>
+                  <input type="number" min={0} id="property-bathroom" className="form-control mb-3" {...register('bathrooms', { valueAsNumber: true })} />
+                </Col>
+              )}
+              <Col lg={3} md={6}>
                 <label htmlFor="property-square-foot" className="form-label">
-                  M2
+                  {isBuilding ? 'Brüt m²' : 'Alan (m²)'}
                 </label>
-                <div className="input-group mb-3">
-                  <span className="input-group-text fs-20">
-                    <IconifyIcon icon="solar:scale-broken" className="align-middle" />
-                  </span>
-                  <input type="number" id="property-square-foot" className="form-control" {...register('sqftGross', { valueAsNumber: true })} />
-                </div>
+                <input type="number" min={0} id="property-square-foot" className="form-control mb-3" {...register('sqftGross', { valueAsNumber: true })} />
               </Col>
-
-              <Col lg={4}>
-                <label htmlFor="property-floor" className="form-label">
-                  Kat
+              {isBuilding && (
+                <>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-net" className="form-label">
+                      Net m²
+                    </label>
+                    <input type="number" min={0} id="property-net" className="form-control mb-3" {...register('sqftNet', { valueAsNumber: true })} />
+                  </Col>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-floor" className="form-label">
+                      Bulunduğu kat
+                    </label>
+                    <input type="number" id="property-floor" className="form-control mb-3" placeholder="Zemin: 0, bodrum: -1" {...register('floor', { valueAsNumber: true })} />
+                  </Col>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-total-floors" className="form-label">
+                      Binanın kat sayısı
+                    </label>
+                    <input type="number" min={0} id="property-total-floors" className="form-control mb-3" {...register('totalFloors', { valueAsNumber: true })} />
+                  </Col>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-age" className="form-label">
+                      Bina yaşı
+                    </label>
+                    <input type="number" min={0} id="property-age" className="form-control mb-3" placeholder="Sıfır bina: 0" {...register('buildingAge', { valueAsNumber: true })} />
+                  </Col>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-heating" className="form-label">
+                      Isıtma
+                    </label>
+                    <Form.Select id="property-heating" className="mb-3" {...register('heating')}>
+                      <option value="">Seçiniz</option>
+                      {legacyOption(watch('heating'), HEATING_TYPES)}
+                      {HEATING_TYPES.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Col>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-wc" className="form-label">
+                      WC sayısı
+                    </label>
+                    <input id="property-wc" className="form-control mb-3" inputMode="numeric" {...register('wcCount')} />
+                  </Col>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-balcony" className="form-label">
+                      Balkon sayısı
+                    </label>
+                    <input id="property-balcony" className="form-control mb-3" inputMode="numeric" {...register('balconyCount')} />
+                  </Col>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-furnished" className="form-label">
+                      Eşyalı
+                    </label>
+                    <Form.Select id="property-furnished" className="mb-3" {...register('furnished')}>
+                      <option value="">Seçiniz</option>
+                      <option>Evet</option>
+                      <option>Hayır</option>
+                      <option>Kısmen</option>
+                    </Form.Select>
+                  </Col>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-usage" className="form-label">
+                      Kullanım durumu
+                    </label>
+                    <Form.Select id="property-usage" className="mb-3" {...register('usageStatus')}>
+                      <option value="">Seçiniz</option>
+                      <option>Boş</option>
+                      <option>Kiracılı</option>
+                      <option>Mülk sahibi oturuyor</option>
+                      <option>İnşaat halinde</option>
+                    </Form.Select>
+                  </Col>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-site" className="form-label">
+                      Site içinde
+                    </label>
+                    <Form.Select id="property-site" className="mb-3" {...register('inSite')}>
+                      <option value="">Seçiniz</option>
+                      <option>Evet</option>
+                      <option>Hayır</option>
+                    </Form.Select>
+                  </Col>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-site-name" className="form-label">
+                      Site adı
+                    </label>
+                    <input id="property-site-name" className="form-control mb-3" {...register('siteName')} />
+                  </Col>
+                  <Col lg={3} md={6}>
+                    <label htmlFor="property-dues" className="form-label">
+                      Aidat
+                    </label>
+                    <input id="property-dues" className="form-control mb-3" placeholder="Örn: 1.500 TL" {...register('dues')} />
+                  </Col>
+                </>
+              )}
+              <Col lg={3} md={6}>
+                <label htmlFor="property-credit" className="form-label">
+                  Krediye uygun
                 </label>
-                <div className="input-group mb-3">
-                  <span className="input-group-text fs-20">
-                    <IconifyIcon icon="solar:double-alt-arrow-up-broken" className="align-middle" />
-                  </span>
-                  <input type="number" id="property-floor" className="form-control" {...register('floor', { valueAsNumber: true })} />
-                </div>
+                <Form.Select id="property-credit" className="mb-3" {...register('creditEligible')}>
+                  <option value="">Seçiniz</option>
+                  <option>Evet</option>
+                  <option>Hayır</option>
+                </Form.Select>
+              </Col>
+              <Col lg={3} md={6}>
+                <label htmlFor="property-swap" className="form-label">
+                  Takas
+                </label>
+                <Form.Select id="property-swap" className="mb-3" {...register('swapAllowed')}>
+                  <option value="">Seçiniz</option>
+                  <option>Evet</option>
+                  <option>Hayır</option>
+                </Form.Select>
               </Col>
 
               <Col lg={12}>
@@ -922,108 +1061,18 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
         </Card>
 
         {/* Detaylı Özellikler */}
-        <Card>
-          <CardHeader>
-            <CardTitle as={'h4'}>Detaylı Özellikler</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <Row className="g-4">
-              <Col lg={3}>
-                <div className="text-primary fw-semibold mb-2">Cephe</div>
-                {['Batı', 'Doğu', 'Güney', 'Kuzey'].map((x) => (
-                  <div className="form-check" key={x}>
-                    <input className="form-check-input" type="checkbox" id={`cephe-${toId(x)}`} value={x} {...register('featuresFacade')} />
-                    <label className="form-check-label" htmlFor={`cephe-${toId(x)}`}>
-                      {x}
-                    </label>
-                  </div>
-                ))}
-
-                <div className="text-primary fw-semibold mt-4 mb-2">Manzara</div>
-                {['Deniz', 'Doğa', 'Şehir'].map((x) => (
-                  <div className="form-check" key={x}>
-                    <input className="form-check-input" type="checkbox" id={`manzara-${toId(x)}`} value={x} {...register('featuresView')} />
-                    <label className="form-check-label" htmlFor={`manzara-${toId(x)}`}>
-                      {x}
-                    </label>
-                  </div>
-                ))}
-              </Col>
-
-              <Col lg={3}>
-                <div className="text-primary fw-semibold mb-2">İç Özellikler</div>
-                {[
-                  'ADSL',
-                  'Akıllı Ev',
-                  'Alarm',
-                  'Ebeveyn Banyosu',
-                  'Ankastre Fırın',
-                  'Balkon',
-                  'Çelik Kapı',
-                  'Duşakabin',
-                  'Giyinme Odası',
-                  'Klima',
-                  'Yerden Isıtma',
-                  'Doğalgaz',
-                ].map((x) => (
-                  <div className="form-check" key={x}>
-                    <input className="form-check-input" type="checkbox" id={`ic-${toId(x)}`} value={x} {...register('featuresInterior')} />
-                    <label className="form-check-label" htmlFor={`ic-${toId(x)}`}>
-                      {x}
-                    </label>
-                  </div>
-                ))}
-
-                <div className="text-primary fw-semibold mt-4 mb-2">Engelli Uygunluk</div>
-                {['Araç Park Yeri', 'Uygun Asansör'].map((x) => (
-                  <div className="form-check" key={x}>
-                    <input className="form-check-input" type="checkbox" id={`engelli-${toId(x)}`} value={x} {...register('featuresAccessibility')} />
-                    <label className="form-check-label" htmlFor={`engelli-${toId(x)}`}>
-                      {x}
-                    </label>
-                  </div>
-                ))}
-              </Col>
-
-              <Col lg={3}>
-                <div className="text-primary fw-semibold mb-2">Dış Özellikler</div>
-                {['24 Saat Güvenlik', 'Asansör', 'Isı Yalıtımı', 'Jeneratör', 'Açık Otopark', 'Kapalı Otopark', 'Açık Havuz', 'Kapalı Havuz'].map(
-                  (x) => (
-                    <div className="form-check" key={x}>
-                      <input className="form-check-input" type="checkbox" id={`dis-${toId(x)}`} value={x} {...register('featuresExterior')} />
-                      <label className="form-check-label" htmlFor={`dis-${toId(x)}`}>
-                        {x}
-                      </label>
-                    </div>
-                  ),
-                )}
-              </Col>
-
-              <Col lg={3}>
-                <div className="text-primary fw-semibold mb-2">Muhit</div>
-                {['AVM', 'Hastane', 'Okul', 'Metro'].map((x) => (
-                  <div className="form-check" key={x}>
-                    <input className="form-check-input" type="checkbox" id={`muhit-${toId(x)}`} value={x} {...register('featuresNeighborhood')} />
-                    <label className="form-check-label" htmlFor={`muhit-${toId(x)}`}>
-                      {x}
-                    </label>
-                  </div>
-                ))}
-              </Col>
-            </Row>
-          </CardBody>
-        </Card>
+        <PropertyDetailFields register={register} category={category} propertyType={watchedType || ''} />
 
         {/* Malik ve Resmi Hukuki Süreçler */}
         <Card>
           <CardHeader>
-            <CardTitle id="listing-owner" as={'h4'}>Malik ve Resmi Hukuki Süreçler</CardTitle>
+            <CardTitle id="listing-owner" as={'h4'}>Mülk Sahibi ve Resmi Hukuki Süreçler</CardTitle>
           </CardHeader>
           <CardBody>
             <Row className="g-3">
               <Col lg={8}>
                 <label htmlFor="mulk-sahibi" className="form-label">
-                  Mülk Sahibi Seçimi
+                  Mülk sahibi (müşteri kaydı)
                 </label>
                 <input
                   id="mulk-sahibi"
@@ -1390,34 +1439,8 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
         </Card>
 
         {/* Resmi Belgeler */}
-        <Card>
-          <CardHeader>
-            <CardTitle as={'h4'}>Resmi Belgeler</CardTitle>
-          </CardHeader>
-          <CardBody>
-            <div className="alert alert-warning mb-3">Belgeler şifreli saklanır ve sadece yetkili personel görür.</div>
-            <Row className="g-3">
-              <Col lg={3}>
-                <label className="form-label fw-semibold">Tapu Senedi</label>
-                <input type="file" className="form-control" />
-              </Col>
-              <Col lg={3}>
-                <label className="form-label fw-semibold">Kimlik Fotokopisi</label>
-                <input type="file" className="form-control" />
-              </Col>
-              <Col lg={3}>
-                <label className="form-label fw-semibold">Yetki Belgesi</label>
-                <input type="file" className="form-control" />
-              </Col>
-              <Col lg={3}>
-                <label className="form-label fw-semibold">Diğer (İmar/Plan)</label>
-                <input type="file" className="form-control" />
-              </Col>
-            </Row>
-          </CardBody>
-        </Card>
+        <PropertyDocumentsUpload documents={documents} onChange={setDocuments} onUploadingChange={setDocumentsUploading} />
 
-        {/* Finansal Veriler */}
         <Card>
           <CardHeader>
             <CardTitle as={'h4'}>Finansal Veriler</CardTitle>
@@ -1582,12 +1605,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
                 <input id="degerleme-tutar" className="form-control" {...register('valuationAmount')} />
               </Col>
 
-              <Col lg={4}>
-                <label htmlFor="rapor-pdf" className="form-label">
-                  Rapor (PDF)
-                </label>
-                <input id="rapor-pdf" type="file" className="form-control" />
-              </Col>
+              <Col lg={4} className="d-flex align-items-end text-muted small">Eksper raporunu “Resmi Belgeler” bölümünden “Eksper Raporu” türüyle yükleyin.</Col>
             </Row>
           </CardBody>
         </Card>
@@ -1596,7 +1614,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
         <div className="mb-3 rounded">
           <Row className="justify-content-end g-2">
             <Col lg={2}>
-              <Button variant="outline-primary" type="submit" className="w-100" disabled={isSubmitting || photosUploading}>
+              <Button variant="outline-primary" type="submit" className="w-100" disabled={isSubmitting || photosUploading || documentsUploading}>
                 {photosUploading ? 'Fotoğraflar yükleniyor…' : isSubmitting ? 'Kaydediliyor...' : isEdit ? 'Kaydet' : 'İlan Ekle'}
               </Button>
             </Col>

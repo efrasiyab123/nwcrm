@@ -6,7 +6,8 @@ import { prisma } from '@/lib/db'
 import Link from 'next/link'
 import { Card, CardBody, Col, Row } from 'react-bootstrap'
 import CustomerDetailContent from './components/CustomerDetailContent'
-import CustomerProfileHub, { type HubOffer, type HubTalep, type HubTask } from './components/CustomerProfileHub'
+import CustomerProfileHub, { type HubListing, type HubOffer, type HubTalep, type HubTask } from './components/CustomerProfileHub'
+import { listingKindLabel, propertyTypeLabel } from '@/lib/property-taxonomy'
 import type { TimelineEntry } from '../add/types/talep'
 import { Metadata } from 'next'
 
@@ -80,7 +81,7 @@ async function profileHub(customer: { id: string; adSoyad: string; telefon: stri
   const talepler = (Array.isArray(customer.talepler) ? customer.talepler : [])
     .filter((t): t is HubTalep => !!t && typeof t === 'object' && typeof (t as { id?: unknown }).id === 'string')
   const timeline = (Array.isArray(customer.timeline) ? customer.timeline : []) as TimelineEntry[]
-  const [offers, taskRows, matches, showings] = await Promise.all([
+  const [offers, taskRows, matches, showings, ownedListings] = await Promise.all([
     prisma.customerPropertyOffer.findMany({
       where: { customerId: customer.id, status: { not: 'ARCHIVED' } },
       orderBy: { createdAt: 'desc' },
@@ -96,7 +97,21 @@ async function profileHub(customer: { id: string; adSoyad: string; telefon: stri
     prisma.showingCertificate
       .findMany({ where: { customerId: customer.id }, orderBy: { showingAt: 'desc' }, take: 10, select: { id: true, number: true, showingAt: true } })
       .catch(() => []),
+    prisma.property.findMany({
+      where: { ownerCustomerId: customer.id },
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+      select: { id: true, title: true, type: true, propertyType: true, city: true, district: true, price: true, currency: true, deletedAt: true, status: true },
+    }),
   ])
+  const listings: HubListing[] = ownedListings.map((l) => ({
+    id: l.id,
+    title: l.title,
+    kind: [listingKindLabel(l.type), propertyTypeLabel(l.propertyType)].filter(Boolean).join(' '),
+    place: [l.district, l.city].filter(Boolean).join(', '),
+    price: l.price == null ? '' : `${Number(l.price).toLocaleString('tr-TR')} ${l.currency === 'TRY' || !l.currency ? 'TL' : l.currency}`,
+    archived: l.deletedAt != null || l.status === 'Sold',
+  }))
   const tasks: HubTask[] = taskRows
     .map((row) => ({ id: row.id, data: (row.data || {}) as { title?: string; dueDate?: string; status?: string; taskType?: string } }))
     .filter((t) => OPEN_TASK(t.data.status))
@@ -114,6 +129,7 @@ async function profileHub(customer: { id: string; adSoyad: string; telefon: stri
       talepler={talepler}
       timeline={timeline}
       offers={hubOffers}
+      listings={listings}
       tasks={tasks}
       opening={opening}
       showings={showings.map((s) => ({ id: s.id, number: s.number, showingAt: s.showingAt.toISOString() }))}

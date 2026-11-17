@@ -7,7 +7,12 @@ export function buildCustomerListWhere(
   const adSoyad = typeof params.adSoyad === 'string' ? params.adSoyad.trim() : ''
   if (adSoyad) where.adSoyad = { contains: adSoyad, mode: 'insensitive' }
   const tip = typeof params.tip === 'string' ? params.tip.trim() : ''
-  if (tip) where.tip = tip
+  // "Kişi" was the label once sent by the filter; records store "Kisi".
+  if (tip) where.tip = tip === 'Kişi' ? 'Kisi' : tip
+  const rol = typeof params.rol === 'string' ? params.rol.trim().toUpperCase() : ''
+  // Owners created before the merge carry tip "Malik" instead of the role.
+  if (rol === 'OWNER') where.OR = [{ roles: { has: 'OWNER' } }, { tip: 'Malik' }]
+  else if (['BUYER', 'TENANT', 'INVESTOR'].includes(rol)) where.roles = { has: rol }
   const durum = typeof params.durum === 'string' ? params.durum.trim() : ''
   if (durum) where.durum = durum
   const sehir = typeof params.sehir === 'string' ? params.sehir.trim() : ''

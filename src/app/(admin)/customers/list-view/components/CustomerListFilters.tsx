@@ -8,8 +8,16 @@ import IconifyIcon from '@/components/wrappers/IconifyIcon'
 
 const TIP_OPTIONS = [
   { value: '', label: 'Tümü' },
-  { value: 'Kişi', label: 'Kişi' },
+  { value: 'Kisi', label: 'Kişi' },
   { value: 'Firma', label: 'Firma' },
+]
+
+const ROL_OPTIONS = [
+  { value: '', label: 'Tümü' },
+  { value: 'BUYER', label: 'Alıcı' },
+  { value: 'TENANT', label: 'Kiracı' },
+  { value: 'OWNER', label: 'Mal sahibi' },
+  { value: 'INVESTOR', label: 'Yatırımcı' },
 ]
 
 const DURUM_OPTIONS = [
@@ -48,6 +56,7 @@ export default function CustomerListFilters() {
     setFilters({
       adSoyad: (data.get('adSoyad') as string)?.trim() ?? '',
       tip: (data.get('tip') as string) ?? '',
+      rol: (data.get('rol') as string) ?? '',
       durum: (data.get('durum') as string) ?? '',
       sehir: (data.get('sehir') as string)?.trim() ?? '',
       ilce: (data.get('ilce') as string)?.trim() ?? '',
@@ -88,6 +97,14 @@ export default function CustomerListFilters() {
               </Form.Select>
             </Col>
             <Col xs={6} md={4} lg={2}>
+              <Form.Label className="small text-muted">Rol</Form.Label>
+              <Form.Select name="rol" size="sm" defaultValue={get('rol')} key={`rol-${get('rol')}`}>
+                {ROL_OPTIONS.map((o) => (
+                  <option key={o.value || 'all'} value={o.value}>{o.label}</option>
+                ))}
+              </Form.Select>
+            </Col>
+            <Col xs={6} md={4} lg={2}>
               <Form.Label className="small text-muted">Durum</Form.Label>
               <Form.Select name="durum" size="sm" defaultValue={get('durum')}>
                 {DURUM_OPTIONS.map((o) => (
@@ -95,7 +112,7 @@ export default function CustomerListFilters() {
                 ))}
               </Form.Select>
             </Col>
-            <Col xs={12} md={6} lg={4}>
+            <Col xs={12} md={6} lg={2}>
               <Form.Label className="small text-muted">Şehir</Form.Label>
               <Form.Control
                 type="text"

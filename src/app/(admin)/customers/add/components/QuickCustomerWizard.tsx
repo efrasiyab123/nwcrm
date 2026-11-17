@@ -11,7 +11,7 @@ import IconifyIcon from '@/components/wrappers/IconifyIcon'
 
 const INTENTS = [
   { key: 'talep', label: 'Ev / yer arıyor', hint: 'Alıcı veya kiracı', icon: 'solar:magnifer-linear' },
-  { key: 'mulk', label: 'Mülkünü satıyor / kiraya veriyor', hint: 'Malik', icon: 'solar:home-add-linear' },
+  { key: 'mulk', label: 'Mülkünü satıyor / kiraya veriyor', hint: 'Mal sahibi', icon: 'solar:home-add-linear' },
   { key: 'takas', label: 'Takas istiyor', hint: 'Mülkünü verip başka yer arıyor', icon: 'solar:transfer-horizontal-linear' },
   { key: 'bilgi', label: 'Sadece kişiyi kaydet', hint: 'İhtiyacını sonra eklerim', icon: 'solar:user-plus-linear' },
 ] as const
@@ -33,7 +33,9 @@ export default function QuickCustomerWizard() {
   async function save(e: React.FormEvent) {
     e.preventDefault()
     if (!adSoyad.trim()) return setError('Ad soyad yazın.')
-    if (telefon.replace(/\D/g, '').length < 10) return setError('Geçerli bir telefon numarası yazın.')
+    // Telefon zorunlu değil; yazıldıysa eksik rakamlı olmasın.
+    const digits = telefon.replace(/\D/g, '')
+    if (digits && digits.length < 10) return setError('Telefon numarası eksik görünüyor. Düzeltin ya da boş bırakın.')
     setBusy(true)
     setError('')
     try {
@@ -68,7 +70,7 @@ export default function QuickCustomerWizard() {
               </Col>
               <Col md={6}>
                 <Form.Group controlId={`${formId}-phone`}>
-                  <Form.Label>Telefon *</Form.Label>
+                  <Form.Label>Telefon</Form.Label>
                   <Form.Control type="tel" inputMode="tel" value={telefon} maxLength={30} placeholder="0532 000 00 00" onChange={(e) => { setTelefon(e.target.value); setError('') }} />
                 </Form.Group>
               </Col>
@@ -78,6 +80,13 @@ export default function QuickCustomerWizard() {
                   <Form.Control type="email" value={email} maxLength={200} onChange={(e) => setEmail(e.target.value)} />
                 </Form.Group>
               </Col>
+              {(!telefon.trim() || !email.trim()) && (
+                <Col xs={12}>
+                  <div className="alert alert-warning py-2 mb-0 small">
+                    Hatırlatma: {[!telefon.trim() && 'telefon', !email.trim() && 'e-posta'].filter(Boolean).join(' ve ')} girilmedi. Kayıt yine de yapılır; müşteri kartından sonradan ekleyebilirsiniz.
+                  </div>
+                </Col>
+              )}
               <Col md={6}>
                 <Form.Group controlId={`${formId}-source`}>
                   <Form.Label>Nereden geldi?</Form.Label>

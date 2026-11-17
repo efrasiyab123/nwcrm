@@ -32,6 +32,7 @@ export default async function PropertyEditPage({ params }: Props) {
       where: { id },
       include: {
         images: { orderBy: { id: 'asc' } },
+        documents: true,
         fieldInspections: {
           orderBy: { createdAt: 'desc' },
           take: 1,
@@ -60,7 +61,7 @@ export default async function PropertyEditPage({ params }: Props) {
       <>
         <PageTitle title="İlan Düzenle" subName="Emlak" />
         <div className="alert alert-warning" role="alert">
-          Veritabani baglantisi zaman asimina ugradi. Lutfen baglantiyi kontrol edip sayfayi yenileyin.
+          Veritabanı bağlantısı zaman aşımına uğradı. Lütfen bağlantıyı kontrol edip sayfayı yenileyin.
         </div>
       </>
     )
@@ -86,6 +87,9 @@ export default async function PropertyEditPage({ params }: Props) {
     bedrooms: property.bedrooms,
     bathrooms: property.bathrooms,
     sqftGross: property.sqftGross,
+    sqftNet: property.sqftNet,
+    rooms: property.rooms,
+    documents: (property.documents ?? []).map((d: { title: string; url: string }) => ({ title: d.title, url: d.url })),
     floor: property.floor,
     buildingAge: property.buildingAge,
     totalFloors: property.totalFloors,

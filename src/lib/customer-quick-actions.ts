@@ -7,7 +7,7 @@ import { defaultTalep, normalizeTalep, type TalepItem } from '@/app/(admin)/cust
 export const MAX_TALEP = 5
 export const REMINDER_TASK_TYPES = ['Musteri Aramasi', 'Ev Gosterme', 'Saha Ziyareti', 'Sozlesme Hazirlama', 'Diger'] as const
 export const TALEP_ISLEM_TIPLERI = ['Satılık', 'Kiralık', 'Günlük Kiralık', 'Devren'] as const
-export const TALEP_KATEGORILERI = ['Konut', 'Ticari', 'Arsa'] as const
+export const TALEP_KATEGORILERI = ['Konut', 'Ticari', 'Arsa', 'Turistik', 'Devremulk'] as const
 
 /** A request may point at the property the customer offers in exchange (takas). */
 export type QuickTalep = TalepItem & { takasTeklifId?: string }

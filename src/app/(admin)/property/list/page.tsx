@@ -1,28 +1,28 @@
 import PageTitle from '@/components/PageTitle'
 import PropertyList from './components/PropertyList'
 import PropertyStat from './components/PropertyStat'
+import PropertiesFilter from '../grid/components/PropertiesFilter'
+import { Row } from 'react-bootstrap'
+import { Suspense } from 'react'
 import { Metadata } from 'next'
 export const dynamic = 'force-dynamic'
 
-
 export const metadata: Metadata = { title: 'İlan Listesi' }
 
-type FilterMode = 'all' | 'sale' | 'rent' | 'sold'
-
-type Props = {
-  searchParams: Promise<{ filter?: string }>
-}
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
 const PropertyListPage = async ({ searchParams }: Props) => {
-  const sp = await searchParams
-  const rawFilter = (sp?.filter || '').toLowerCase()
-  const filter: FilterMode = ['all', 'sale', 'rent', 'sold'].includes(rawFilter) ? (rawFilter as FilterMode) : 'all'
-
+  const raw = (await searchParams) ?? {}
   return (
     <>
       <PageTitle title="İlan Listesi" subName="Emlak" />
       <PropertyStat />
-      <PropertyList filter={filter} />
+      <Row>
+        <Suspense fallback={null}>
+          <PropertiesFilter basePath="/property/list" />
+        </Suspense>
+      </Row>
+      <PropertyList raw={raw} />
     </>
   )
 }

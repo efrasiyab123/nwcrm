@@ -1,5 +1,6 @@
 import { isActiveTalep, scoreTalepWithProperty } from './smart-match/scoring'
 import type { PropertyLike, TalepLike } from './smart-match/types'
+import { categoryOf, roomCount } from './property-taxonomy'
 
 // Exchange (takas) matching on top of the smart-match rules:
 // - buyers: other customers whose request fits the property an exchanger gives,
@@ -24,18 +25,11 @@ export type ExchangeCustomer = { id: string; name: string; talepler: Array<Talep
 export type ExchangeLink = { customerId: string; talep: TalepLike & { takasTeklifId?: string }; offer: OfferLike }
 
 /** "3+1" → 3 bedrooms; "Stüdyo" / "1+0" → 1. */
-export function roomsFromText(rooms: string): number | null {
-  const m = rooms.match(/(\d+)\s*\+\s*(\d+)/)
-  if (m) return Math.max(1, Number(m[1]))
-  const n = Number(rooms.replace(/[^\d]/g, ''))
-  return Number.isFinite(n) && n > 0 ? n : /stüdyo|studio/i.test(rooms) ? 1 : null
-}
+export const roomsFromText = (rooms: string): number | null => roomCount(rooms)
 
 /** Offer subtypes map to the request categories used by the scoring rules. */
 export function offerCategory(propertyType: string) {
-  if (['Arsa', 'Tarla'].includes(propertyType)) return 'Arsa'
-  if (['İş yeri', 'Dükkan', 'Ofis', 'Depo', 'Bina'].includes(propertyType)) return 'Ticari'
-  return 'Konut'
+  return categoryOf(propertyType) ?? 'Konut'
 }
 
 export function offerAsProperty(o: OfferLike): PropertyLike {

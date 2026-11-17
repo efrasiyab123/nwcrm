@@ -5,6 +5,7 @@ import { HQ_OFFICE_ID, withCustomerOffice } from '@/lib/office-scope'
 import { isActiveTalep, scoreTalepWithProperty } from '@/lib/smart-match/scoring'
 import type { TalepLike } from '@/lib/smart-match/types'
 import { talepSummary } from '@/lib/talep-summary'
+import { loadMatchRates } from '@/lib/smart-match/rates'
 
 const MIN_SCORE = 50
 
@@ -31,6 +32,7 @@ export async function GET(req: NextRequest) {
       ? customers.map((c) => c.id)
       : (await prisma.customer.findMany({ where: withCustomerOffice(member, { id: { in: customers.map((c) => c.id) } }), select: { id: true } })).map((c) => c.id),
   )
+  const rates = await loadMatchRates()
   const mine: Array<Record<string, unknown> & { score: number }> = []
   let otherOffices = 0
   for (const c of customers) {
@@ -38,7 +40,7 @@ export async function GET(req: NextRequest) {
     let best: { talep: TalepLike; score: number; reasons: string[] } | null = null
     for (const t of talepler) {
       if (!t || typeof t !== 'object' || !isActiveTalep(t)) continue
-      const result = scoreTalepWithProperty(t, property)
+      const result = scoreTalepWithProperty(t, property, rates)
       if (result.score >= MIN_SCORE && (!best || result.score > best.score))
         best = { talep: t, score: result.score, reasons: result.parts.filter((x) => x.matched).map((x) => x.label) }
     }

@@ -3,6 +3,8 @@ import { mkdir, writeFile } from 'fs/promises'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import { prisma } from '@/lib/db'
+import { currentAccess } from '@/lib/access-control'
+import { PRIVATE_MEDIA_PREFIX, encryptPrivateMedia } from '@/lib/private-media'
 
 export const maxDuration = 600
 export const dynamic = 'force-dynamic'
@@ -117,6 +119,10 @@ async function prepareStoredImage(
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData()
+    // Private documents (deeds, ID copies, contracts) are encrypted and tied to the uploader.
+    const isPrivate = formData.get('private') === '1'
+    const uploader = isPrivate ? await currentAccess(req) : null
+    if (isPrivate && !uploader) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
     const multi = formData.getAll('files').filter((f): f is File => f instanceof File)
     const single = formData.get('file')
     const files = [...multi, ...(single instanceof File ? [single] : [])]
@@ -184,6 +190,22 @@ export async function POST(req: NextRequest) {
         )
       }
 
+      if (isPrivate && uploader) {
+        const privateName = `${PRIVATE_MEDIA_PREFIX}${randomUUID()}${safeExt}`
+        await prisma.storedMedia.create({
+          data: {
+            mediaKey: privateName,
+            originalName: file.name,
+            mimeType: mimeOut || 'application/octet-stream',
+            size: content.length,
+            content: encryptPrivateMedia(content, privateName),
+            ownerUserId: uploader.id,
+          },
+        })
+        // No disk fallback here: an unencrypted copy under /public would defeat the purpose.
+        results.push({ originalName: file.name, url: `/api/media/${encodeURIComponent(privateName)}`, name: privateName })
+        continue
+      }
       const name = `db_${randomUUID()}${safeExt}`
       try {
         await prisma.storedMedia.create({

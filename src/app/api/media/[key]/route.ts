@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto'
 import { currentAccess } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
+import { allRecords } from '@/lib/access-control'
+import { ownsOfficeRecord } from '@/lib/office-scope'
+import { decryptPrivateMedia, isPrivateMediaKey } from '@/lib/private-media'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ key: string }> }) {
   try {
@@ -10,6 +13,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
     const mediaKey = decodeURIComponent(key)
 
     const actor = await currentAccess(req)
+    if (isPrivateMediaKey(mediaKey)) return privateDocument(mediaKey, actor)
     const attachment = await prisma.assistantAttachment.findUnique({ where: { mediaKey }, select: { propertyId: true, conversation: { select: { userId: true } } } })
     if (attachment && !attachment.propertyId && actor?.id !== attachment.conversation.userId) return NextResponse.json({ error: 'Dosya erişimi yok' }, { status: 403 })
     if (!actor) {
@@ -46,7 +50,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
     })
 
     if (!media) {
-      return NextResponse.json({ error: 'Dosya bulunamadi' }, { status: 404 })
+      return NextResponse.json({ error: 'Dosya bulunamadı' }, { status: 404 })
     }
 
     const requestedWidth = req.nextUrl.searchParams.get('w')
@@ -77,6 +81,40 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
     })
   } catch (error) {
     console.error('Get media error:', error)
-    return NextResponse.json({ error: 'Dosya okunamadi' }, { status: 500 })
+    return NextResponse.json({ error: 'Dosya okunamadı' }, { status: 500 })
   }
+}
+
+/**
+ * Encrypted documents: only the uploader, the listing's uploader / portfolio advisor and the
+ * managers of the office that owns the listing may open them. Never cached by the browser.
+ */
+async function privateDocument(mediaKey: string, actor: Awaited<ReturnType<typeof currentAccess>>) {
+  if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
+  const media = await prisma.storedMedia.findUnique({ where: { mediaKey }, select: { mimeType: true, originalName: true, ownerUserId: true, content: true } })
+  if (!media) return NextResponse.json({ error: 'Dosya bulunamadı' }, { status: 404 })
+  let allowed = media.ownerUserId === actor.id
+  if (!allowed) {
+    const attached = await prisma.propertyDocument.findMany({
+      where: { url: { in: [mediaKey, `/api/media/${mediaKey}`, `/api/media/${encodeURIComponent(mediaKey)}`] } },
+      select: { property: { select: { officeId: true, uploadedById: true, portfolioAdvisorId: true } } },
+    })
+    allowed = attached.some(
+      ({ property }) =>
+        ownsOfficeRecord(actor, property.officeId) && (allRecords(actor.role) || property.uploadedById === actor.id || property.portfolioAdvisorId === actor.id),
+    )
+  }
+  if (!allowed) return NextResponse.json({ error: 'Bu belgeyi görme yetkiniz yok' }, { status: 403 })
+  const content = decryptPrivateMedia(media.content, mediaKey)
+  const fileName = (media.originalName || mediaKey).replace(/[^\w.\- ]+/g, '_')
+  return new NextResponse(new Uint8Array(content), {
+    status: 200,
+    headers: {
+      'Content-Type': media.mimeType || 'application/octet-stream',
+      'Content-Length': String(content.length),
+      'Content-Disposition': `inline; filename="${fileName}"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
 }

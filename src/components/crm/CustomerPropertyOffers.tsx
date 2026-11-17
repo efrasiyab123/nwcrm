@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { Alert, Badge, Button, Card, Form, Modal } from 'react-bootstrap'
 import { OFFER_STATUSES, type OfferInput } from '@/lib/customer-property-offers'
 import PropertyOfferFields, { Field, OfferPhotos, emptyOfferDraft, offerPayload, type OfferDraft } from './PropertyOfferFields'
+import PropertyResultsMap, { type MapPoint } from '@/app/(admin)/property/components/PropertyResultsMap'
+import { propertyTypeLabel } from '@/lib/property-taxonomy'
 
 type CustomerOption = { id: string; adSoyad: string }
 type Offer = OfferInput & {
@@ -104,6 +106,23 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
     [formError, setFormError] = useState(''),
     [success, setSuccess] = useState('')
   const formId = useId()
+  const [view, setView] = useState<'list' | 'map'>('list'),
+    [points, setPoints] = useState<MapPoint[]>([]),
+    [mapNote, setMapNote] = useState('')
+  useEffect(() => {
+    if (view !== 'map') return
+    const controller = new AbortController()
+    const p = new URLSearchParams({ q: search, status, map: '1', ...(customerId ? { customerId } : {}) })
+    request(`/api/crm/property-offers?${p}`, { signal: controller.signal })
+      .then((d: { points: Array<{ id: string; title: string; latitude: number; longitude: number; customerId: string }>; located: number; total: number }) => {
+        setPoints(d.points.map((o) => ({ id: o.id, title: o.title, latitude: o.latitude, longitude: o.longitude, href: `/customers/details?id=${o.customerId}&section=offers` })))
+        setMapNote(d.total > d.located ? `${d.total - d.located} mülkün konumu işaretlenmediği için haritada yok. Mülkü açıp “Haritada konum seç” ile ekleyebilirsiniz.` : '')
+      })
+      .catch((e) => {
+        if (e.name !== 'AbortError') setMapNote(e.message)
+      })
+    return () => controller.abort()
+  }, [view, customerId, search, status, revision])
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
@@ -181,6 +200,14 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
               Tüm teklifler
             </Link>
           )}
+          <div className="btn-group" role="group" aria-label="Görünüm">
+            <Button variant={view === 'list' ? 'primary' : 'outline-primary'} onClick={() => setView('list')}>
+              Liste
+            </Button>
+            <Button variant={view === 'map' ? 'primary' : 'outline-primary'} onClick={() => setView('map')}>
+              Harita
+            </Button>
+          </div>
           <Button onClick={() => start()}>＋ Sunulan mülk ekle</Button>
         </div>
       </Card.Header>
@@ -219,7 +246,12 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
             </Form.Select>
           </div>
         </div>
-        {loading ? (
+        {view === 'map' ? (
+          <>
+            <PropertyResultsMap points={points} height={480} />
+            {mapNote && <p className="small text-muted mt-2 mb-0">{mapNote}</p>}
+          </>
+        ) : loading ? (
           <p role="status">Sunulan mülkler yükleniyor…</p>
         ) : error ? (
           <Alert variant="danger">
@@ -253,7 +285,7 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
                       <div className="p-3 d-flex flex-column flex-grow-1">
                         <div className="d-flex flex-wrap gap-2 mb-2">
                           <Badge bg="primary-subtle" text="primary">
-                            {o.transactionType === 'SALE' ? 'Satılık' : 'Kiralık'} · {o.propertyType}
+                            {o.transactionType === 'SALE' ? 'Satılık' : 'Kiralık'} · {propertyTypeLabel(o.propertyType)}
                           </Badge>
                           <Badge
                             bg={o.status === 'AGREED' ? 'success' : o.status === 'DECLINED' || o.status === 'ARCHIVED' ? 'secondary' : 'primary'}>

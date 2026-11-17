@@ -56,3 +56,11 @@ next-env.d.ts
 /public/uploads/
 /.analytics/
 /.tmp-*
+
+# local database backups and scratch files
+/10.02.2026 yedek
+/11.02.2026
+*yedek*
+.tmp-*
+/.cache
+/.analytics

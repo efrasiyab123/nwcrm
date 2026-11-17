@@ -25,6 +25,18 @@ export async function GET(req: NextRequest) {
         ? { OR: [{ title: contains }, { city: contains }, { district: contains }, { neighborhood: contains }, { customer: { adSoyad: contains } }] }
         : {}),
     }
+    // Map view: every matching offer that has a position, without paging.
+    if (params.get('map') === '1') {
+      const points = await prisma.customerPropertyOffer.findMany({
+        where: { AND: [where, { latitude: { not: null } }, { longitude: { not: null } }] },
+        select: { id: true, title: true, latitude: true, longitude: true, customerId: true },
+        orderBy: { createdAt: 'desc' },
+        take: 500,
+      })
+      const located = points.length
+      const total = await prisma.customerPropertyOffer.count({ where })
+      return NextResponse.json({ points, located, total })
+    }
     const [items, total] = await Promise.all([
       prisma.customerPropertyOffer.findMany({
         where,

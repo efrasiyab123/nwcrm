@@ -2,6 +2,7 @@ import { maskForeignListing } from '@/lib/office-scope'
 import { withCustomerOffice } from '@/lib/office-scope'
 import { currentAccess, canChangeProperty } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
+import { canonicalListingKind, canonicalPropertyType, roomCount } from '@/lib/property-taxonomy'
 import { prisma } from '@/lib/db'
 import { propertyVideo } from '@/lib/property-media'
 import { logPersonnelAction } from '@/lib/personnel-action-log'
@@ -13,6 +14,17 @@ function normalizeUploadRef(value: unknown): string | null {
   const noQuery = raw.split('?')[0].split('#')[0]
   const fileName = noQuery.split('/').pop()
   return fileName || null
+}
+
+
+/** Uploaded listing documents: only files stored by this application are accepted. */
+function listingDocuments(value: unknown): { title: string; url: string }[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  return value
+    .filter((d): d is { title: unknown; url: unknown } => !!d && typeof d === 'object')
+    .map((d) => ({ title: String(d.title || 'Belge').slice(0, 200), url: String(d.url || '') }))
+    .filter((d) => /^\/api\/media\/[A-Za-z0-9_.%-]+$/.test(d.url) || /^\/uploads\/[A-Za-z0-9_.%-]+$/.test(d.url))
+    .slice(0, 30)
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -55,6 +67,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       bedrooms,
       bathrooms,
       sqftGross,
+      sqftNet,
+      rooms,
       floor,
       buildingAge,
       totalFloors,
@@ -127,11 +141,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           ...(agentComment !== undefined && { agentComment: agentComment ? String(agentComment) : null }),
           ...(publishOnWebsite !== undefined && { publishOnWebsite: publishOnWebsite === true }),
           ...(zipCode !== undefined && { zipCode: zipCode ? String(zipCode) : null }),
-          ...(type !== undefined && { type: type ? String(type) : existing.type }),
-          ...(propertyType !== undefined && { propertyType: propertyType ? String(propertyType) : existing.propertyType }),
+          ...(type !== undefined && { type: type ? canonicalListingKind(String(type)) : existing.type }),
+          ...(propertyType !== undefined && { propertyType: propertyType ? canonicalPropertyType(String(propertyType)) : existing.propertyType }),
           ...(status !== undefined && { status: status ? String(status) : existing.status }),
           ...(price !== undefined && { price: price != null ? Number(price) : null }),
-          ...(bedrooms !== undefined && { bedrooms: bedrooms != null ? Number(bedrooms) : null }),
+          ...(bedrooms !== undefined && { bedrooms: bedrooms != null ? Number(bedrooms) : typeof rooms === 'string' ? roomCount(rooms) : null }),
+          ...(rooms !== undefined && { rooms: typeof rooms === 'string' && rooms.trim() ? rooms.trim() : null }),
+          ...(sqftNet !== undefined && { sqftNet: sqftNet != null && sqftNet !== '' ? Number(sqftNet) : null }),
           ...(bathrooms !== undefined && { bathrooms: bathrooms != null ? Number(bathrooms) : null }),
           ...(sqftGross !== undefined && { sqftGross: sqftGross != null ? Number(sqftGross) : null }),
           ...(floor !== undefined && { floor: floor != null ? Number(floor) : null }),
@@ -169,6 +185,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
             data: normalizedUrls.map((url) => ({ propertyId: id, url })),
           })
         }
+      }
+
+      if (ownerCustomerId) await tx.customer.updateMany({ where: { id: ownerCustomerId, NOT: { roles: { has: 'OWNER' } } }, data: { roles: { push: 'OWNER' } } })
+      const documents = listingDocuments(body.documents)
+      if (documents) {
+        await tx.propertyDocument.deleteMany({ where: { propertyId: id } })
+        if (documents.length) await tx.propertyDocument.createMany({ data: documents.map((d) => ({ ...d, propertyId: id })) })
       }
 
       return saved
@@ -316,8 +339,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         await tx.propertyDocument.create({
           data: {
             propertyId: id,
-            title: 'Satis Sozlesmesi',
-            description: body.contractOriginalName || 'Satista eklenen sozlesme',
+            title: 'Satış Sözleşmesi',
+            description: body.contractOriginalName || 'Satışta eklenen sözleşme',
             url: contractUrl,
           },
         })

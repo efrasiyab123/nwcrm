@@ -28,19 +28,13 @@ export const MENU_ITEMS: MenuItemType[] = [
     children: [
       { key: 'customer-list', label: 'Müşteriler', url: '/customers/list-view', parentKey: 'crm-customers' },
       { key: 'customer-add', label: 'Yeni Müşteri Ekle', url: '/customers/add', parentKey: 'crm-customers' },
+      { key: 'customer-owners', label: 'Mal Sahipleri', url: '/customers/list-view?rol=OWNER', parentKey: 'crm-customers' },
       { key: 'smart-match', label: 'Akıllı Eşleşme', url: '/panel/crm/akilli-eslesme', parentKey: 'crm-customers' },
       { key: 'network-demands', label: 'Ağdaki Talepler', url: '/panel/crm/ag-talepleri', parentKey: 'crm-customers' },
       { key: 'exchange-matches', label: 'Takas Eşleştirme', url: '/panel/crm/takas-eslesme', parentKey: 'crm-customers' },
       { key: 'dormant-customers', label: 'Uyuyan Müşteriler', url: '/panel/crm/uyuyan-musteriler', parentKey: 'crm-customers' },
       { key: 'bulk-assign', label: 'Toplu Atama / Temizlik', url: '/panel/crm/toplu-atama', parentKey: 'crm-customers' },
       { key: 'customer-properties', label: 'Müşterinin Sunduğu Mülkler', url: '/panel/crm/sunulan-mulkler', parentKey: 'crm-customers' },
-    ],
-  },
-  {
-    key: 'crm-owners', label: 'Malikler ve Mülkleri', icon: 'ri:key-2-line',
-    children: [
-      { key: 'owner-list', label: 'Malikler', url: '/owners/list-view', parentKey: 'crm-owners' },
-      { key: 'owner-add', label: 'Yeni Malik Ekle', url: '/owners/add', parentKey: 'crm-owners' },
     ],
   },
   {

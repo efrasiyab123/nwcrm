@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db'
 import { isActiveTalep, scoreTalepWithProperty } from './scoring'
 import type { TalepLike } from './types'
 import { getSmartMatchDelegate } from './delegate'
+import { loadMatchRates } from './rates'
 
 type RunResult = {
   total: number
@@ -17,6 +18,7 @@ function readActiveTalepler(talepler: unknown): TalepLike[] {
 
 export async function runSmartMatch(topN = 30): Promise<RunResult> {
   getSmartMatchDelegate()
+  const rates = await loadMatchRates()
   return prisma.$transaction(async tx => {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(823742)`
   const smartMatch = tx.smartMatch
@@ -51,6 +53,7 @@ export async function runSmartMatch(topN = 30): Promise<RunResult> {
         sqftGross: true,
         bedrooms: true,
         bathrooms: true,
+        rooms: true,
       },
 
     }),
@@ -67,7 +70,7 @@ export async function runSmartMatch(topN = 30): Promise<RunResult> {
       const scored = properties
         .map((property) => ({
           property,
-          result: scoreTalepWithProperty(talep, property),
+          result: scoreTalepWithProperty(talep, property, rates),
         }))
         .filter((x) => x.result.score >= 50)
         .sort((a, b) => b.result.score - a.result.score)

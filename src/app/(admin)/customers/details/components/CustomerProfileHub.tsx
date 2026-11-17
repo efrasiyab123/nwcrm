@@ -31,6 +31,8 @@ export type HubOffer = {
   status: keyof typeof OFFER_STATUSES
   photo: string | null
 }
+/** A published listing this customer owns (set as "mülk sahibi" on the listing). */
+export type HubListing = { id: string; title: string; kind: string; place: string; price: string; archived: boolean }
 export type HubTask = { id: string; title: string; dueDate: string | null; taskType: string }
 
 type Props = {
@@ -40,6 +42,7 @@ type Props = {
   talepler: HubTalep[]
   timeline: TimelineEntry[]
   offers: HubOffer[]
+  listings?: HubListing[]
   tasks: HubTask[]
   /** Active smart-match suggestions per request id. */
   matchCounts: Record<string, number>
@@ -446,7 +449,7 @@ export function QuickActionBar({ onOpen, canAddTalep }: { onOpen: (d: Dialog) =>
   )
 }
 
-export default function CustomerProfileHub({ customerId, customerName, customerPhone, talepler, timeline, offers, tasks, matchCounts, showings, opening }: Props) {
+export default function CustomerProfileHub({ customerId, customerName, customerPhone, talepler, timeline, offers, listings = [], tasks, matchCounts, showings, opening }: Props) {
   const router = useRouter()
   const [dialog, setDialog] = useState<Dialog>(() =>
     opening === 'mulk' ? { kind: 'offer' } : opening === 'talep' || opening === 'takas' ? { kind: 'talep', takas: opening === 'takas' } : null,
@@ -524,7 +527,7 @@ export default function CustomerProfileHub({ customerId, customerName, customerP
             <CardHeader className="bg-transparent border-bottom py-2 d-flex justify-content-between align-items-center">
               <CardTitle as="h6" className="mb-0 fw-semibold">
                 <IconifyIcon icon="solar:home-bold" className="me-2 text-primary" />
-                Sunduğu ({offers.length})
+                Mülkleri ({offers.length + listings.length})
               </CardTitle>
               {offers.length > 0 && (
                 <Link href={`/customers/details?id=${customerId}&section=offers`} className="small">
@@ -533,6 +536,21 @@ export default function CustomerProfileHub({ customerId, customerName, customerP
               )}
             </CardHeader>
             <CardBody className="py-2">
+              {listings.length > 0 && (
+                <ul className="list-unstyled mb-2">
+                  {listings.map((l) => (
+                    <li key={l.id} className="py-2 border-bottom small">
+                      <Link href={`/property/details/${l.id}`} className="fw-medium text-dark">
+                        {l.title}
+                      </Link>
+                      <div className="text-muted">
+                        {[l.kind, l.place, l.price].filter(Boolean).join(' · ')}
+                      </div>
+                      <Badge bg={l.archived ? 'secondary' : 'success'}>{l.archived ? 'Arşivde' : 'İlanda'}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {!offers.length ? (
                 <p className="text-muted small my-2">
                   Satmak, kiraya vermek veya takasa vermek istediği mülk yok.{' '}

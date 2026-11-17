@@ -11,8 +11,8 @@ export default function QuickPropertyOwner({ name, phone, onSelect }: { name: st
   const [error, setError] = useState('')
   const [matches, setMatches] = useState<Owner[]>([])
   async function save() {
-    if (!draft.adSoyad.trim() || !draft.telefon.trim()) {
-      setError('Ad soyad ve telefon gerekli.')
+    if (!draft.adSoyad.trim()) {
+      setError('Ad soyad gerekli.')
       return
     }
     setBusy(true)
@@ -21,7 +21,7 @@ export default function QuickPropertyOwner({ name, phone, onSelect }: { name: st
       const response = await fetch('/api/customers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...draft, tip: 'Malik', kaynak: 'İlan mülk sahibi' }),
+        body: JSON.stringify({ ...draft, tip: 'Kisi', roles: ['OWNER'], kaynak: 'İlan mülk sahibi' }),
       })
       const data = await response.json()
       if (!response.ok) {
@@ -76,7 +76,7 @@ export default function QuickPropertyOwner({ name, phone, onSelect }: { name: st
             <Form.Control autoFocus value={draft.adSoyad} disabled={busy} onChange={(e) => setDraft({ ...draft, adSoyad: e.target.value })} />
           </Form.Group>
           <Form.Group className="mb-3" controlId="quick-owner-phone">
-            <Form.Label>Telefon *</Form.Label>
+            <Form.Label>Telefon (isteğe bağlı)</Form.Label>
             <Form.Control type="tel" value={draft.telefon} disabled={busy} onChange={(e) => setDraft({ ...draft, telefon: e.target.value })} />
           </Form.Group>
           <Form.Group controlId="quick-owner-email">

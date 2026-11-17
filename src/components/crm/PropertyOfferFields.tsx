@@ -1,7 +1,13 @@
 'use client'
 import { useId, useState } from 'react'
 import { Alert, Button, Form } from 'react-bootstrap'
+import dynamic from 'next/dynamic'
 import { OFFER_TYPES, type OfferInput } from '@/lib/customer-property-offers'
+import { PROPERTY_CATEGORIES } from '@/lib/property-taxonomy'
+import { parseAddressToForm, reverseGeocode, searchAddress } from '@/lib/nominatim'
+
+const PropertyMapOSM = dynamic(() => import('@/app/(admin)/property/add/components/PropertyMapOSM'), { ssr: false })
+const KNOWN_TYPES = PROPERTY_CATEGORIES.flatMap((c) => c.types.map((t) => t.value))
 
 // The property a customer offers (to sell, rent out or give in exchange).
 // Shared by the offers list, the profile "Mülk sundu" action and the exchange (takas) step.
@@ -26,6 +32,8 @@ export const emptyOfferDraft = (customerId = ''): OfferDraft => ({
   notes: '',
   photos: [],
   status: 'NEW',
+  latitude: null,
+  longitude: null,
 })
 
 /** Body accepted by the offers API and by the exchange step of a customer request. */
@@ -162,6 +170,85 @@ export function OfferPhotos({ draft, onChange, onBusy }: { draft: OfferDraft; on
   )
 }
 
+/** Map position of the offered property: search by the typed address or click the map. */
+function OfferLocation({ draft, onChange }: { draft: OfferDraft; onChange: <K extends keyof OfferDraft>(key: K, value: OfferDraft[K]) => void }) {
+  const hasPosition = draft.latitude != null && draft.longitude != null
+  const [open, setOpen] = useState(hasPosition)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const position = hasPosition ? { lat: draft.latitude!, lng: draft.longitude! } : null
+
+  const place = (lat: number, lng: number) => {
+    onChange('latitude', lat)
+    onChange('longitude', lng)
+  }
+  async function pick(lat: number, lng: number) {
+    place(lat, lng)
+    setMessage('')
+    // Fill the place fields the advisor left empty; typed values are never overwritten.
+    try {
+      const found = await reverseGeocode(lat, lng)
+      if (!found) return
+      const parsed = parseAddressToForm(found)
+      if (!draft.city && parsed.city) onChange('city', parsed.city)
+      if (!draft.district && parsed.district) onChange('district', parsed.district)
+      if (!draft.neighborhood && parsed.neighborhood) onChange('neighborhood', parsed.neighborhood)
+    } catch {
+      /* The pin is saved even when the address lookup is unavailable. */
+    }
+  }
+  async function find() {
+    const query = [draft.address, draft.neighborhood, draft.district, draft.city].filter(Boolean).join(', ')
+    if (!query) return setMessage('Önce il, ilçe veya adres yazın.')
+    setBusy(true)
+    setMessage('')
+    try {
+      const results = await searchAddress(query, 'tr')
+      if (!results?.length) return setMessage('Adres haritada bulunamadı. Haritaya tıklayarak işaretleyin.')
+      place(parseFloat(results[0].lat), parseFloat(results[0].lon))
+    } catch {
+      setMessage('Adres aranamadı. Haritaya tıklayarak işaretleyin.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="col-12">
+      <div className="d-flex flex-wrap align-items-center gap-2">
+        <Button type="button" size="sm" variant={open ? 'outline-secondary' : 'outline-primary'} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? 'Haritayı gizle' : hasPosition ? 'Haritadaki konumu göster' : 'Haritada konum seç'}
+        </Button>
+        {hasPosition ? <small className="text-success">Konum işaretlendi.</small> : <small className="text-muted">Konum işaretlenirse mülk haritada görünür.</small>}
+      </div>
+      {open && (
+        <div className="mt-2">
+          <div className="d-flex flex-wrap gap-2 mb-2">
+            <Button type="button" size="sm" variant="outline-primary" disabled={busy} onClick={find}>
+              {busy ? 'Aranıyor…' : 'Yazılan adresi haritada bul'}
+            </Button>
+            {hasPosition && (
+              <Button
+                type="button"
+                size="sm"
+                variant="link"
+                onClick={() => {
+                  onChange('latitude', null)
+                  onChange('longitude', null)
+                }}>
+                Konumu kaldır
+              </Button>
+            )}
+          </div>
+          {message && <Alert variant="warning" className="py-2">{message}</Alert>}
+          <PropertyMapOSM center={position ?? { lat: 37.8746, lng: 32.4932 }} markerPosition={position} onMapClick={pick} height={280} />
+          <small className="text-muted">Haritaya tıklayarak mülkün yerini işaretleyin.</small>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
  * Property details. `simple` shows what is needed to record the offer; the rest
  * (parcel, address, currency, description) opens on demand and is never lost.
@@ -195,8 +282,16 @@ export default function PropertyOfferFields({
       <Form.Group className="col-md-6" controlId={`${formId}-type`}>
         <Form.Label>Mülk türü</Form.Label>
         <Form.Select value={draft.propertyType} onChange={(e) => onChange('propertyType', e.target.value)}>
-          {OFFER_TYPES.map((t) => (
-            <option key={t}>{t}</option>
+          {/* Older records use a shorter list; their value stays selectable. */}
+          {!KNOWN_TYPES.includes(draft.propertyType) && (OFFER_TYPES as readonly string[]).includes(draft.propertyType) && <option>{draft.propertyType}</option>}
+          {PROPERTY_CATEGORIES.map((category) => (
+            <optgroup key={category.key} label={category.label}>
+              {category.types.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </Form.Select>
       </Form.Group>
@@ -212,6 +307,7 @@ export default function PropertyOfferFields({
       />
       <Field label="Brüt alan (m²)" type="number" value={draft.area} onChange={(v) => onChange('area', v)} />
       <Field label="Oda sayısı" value={draft.rooms} onChange={(v) => onChange('rooms', v)} maxLength={40} placeholder="Örn. 3+1" />
+      <OfferLocation draft={draft} onChange={onChange} />
       {simple && (
         <div className="col-12">
           <Button type="button" variant="link" className="px-0" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>

@@ -1,6 +1,7 @@
 import { currentAccess } from '@/lib/access-control'
 import { withCustomerOffice } from '@/lib/office-scope'
 import { normalizedPhone } from '@/lib/crm-workflow'
+import { findCustomerByPhone } from '@/lib/customer-phone'
 import { workflowSettings } from '@/lib/crm-automation'
 import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
@@ -69,23 +70,24 @@ export async function POST(req: NextRequest) {
     if (!adSoyad || typeof adSoyad !== 'string' || !adSoyad.trim()) {
       return NextResponse.json({ error: 'Ad soyad gerekli' }, { status: 400 })
     }
-    if (!telefon || typeof telefon !== 'string' || !telefon.trim()) {
-      return NextResponse.json({ error: 'Telefon gerekli' }, { status: 400 })
-    }
+    // Phone and e-mail are optional: a contact can be saved first and completed later.
+    const phoneText = typeof telefon === 'string' ? telefon.trim() : ''
 
     const actor = await currentAccess(req)
     if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
-    const phone = normalizedPhone(telefon)
+    const phone = normalizedPhone(phoneText)
+    const ROLE_NAMES = ['BUYER', 'TENANT', 'OWNER', 'INVESTOR']
+    const requestedRoles = [...new Set([...(Array.isArray(body.roles) ? body.roles.filter((r: unknown): r is string => typeof r === 'string' && ROLE_NAMES.includes(r)) : []), ...(tip === 'Malik' ? ['OWNER'] : [])])]
+    const isOwner = requestedRoles.includes('OWNER')
     const settings = await workflowSettings()
     const customer = await prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(823745)`
         // Phone numbers are unique across the whole network so offices do not register the same person twice.
-        const contacts = await tx.customer.findMany({ select: { id: true, telefon: true, officeId: true } })
-        const duplicate = contacts.find((c) => normalizedPhone(c.telefon) === phone)
+        const duplicate = await findCustomerByPhone(tx, phone)
         if (duplicate) throw new Error((duplicate.officeId ?? actor.officeId) === actor.officeId ? 'DUPLICATE_CUSTOMER' : 'DUPLICATE_OTHER_OFFICE')
         let advisorId = actor.id
-        if (tip !== 'Malik' && settings.autoAssign && settings.advisorIds.length) {
+        if (!isOwner && settings.autoAssign && settings.advisorIds.length) {
           const active = await tx.user.findMany({
             where: { id: { in: settings.advisorIds }, isActive: true, officeId: actor.officeId },
             orderBy: { id: 'asc' },
@@ -106,15 +108,16 @@ export async function POST(req: NextRequest) {
           data: {
             advisorId,
             officeId: actor.officeId,
-            ...(tip === 'Malik' ? { roles: ['OWNER'] } : {}),
-            tip: typeof tip === 'string' ? tip : null,
+            roles: requestedRoles,
+            // Owners are ordinary customers with the OWNER role; the old separate "Malik" type is no longer written.
+            tip: typeof tip === 'string' ? (tip === 'Malik' ? 'Kisi' : tip) : null,
             adSoyad: String(adSoyad).trim(),
             firmaAdi: typeof firmaAdi === 'string' ? firmaAdi.trim() || null : null,
             tcNo: typeof tcNo === 'string' ? tcNo.trim() || null : null,
             vergiNo: typeof vergiNo === 'string' ? vergiNo.trim() || null : null,
             vergiDairesi: typeof vergiDairesi === 'string' ? vergiDairesi.trim() || null : null,
             durum: typeof durum === 'string' ? durum : 'Aktif',
-            telefon: String(telefon).trim(),
+            telefon: phoneText,
             telefon2: typeof telefon2 === 'string' ? telefon2.trim() || null : null,
             email: typeof email === 'string' ? email.trim() : '',
             ulke: typeof ulke === 'string' ? ulke.trim() || null : null,

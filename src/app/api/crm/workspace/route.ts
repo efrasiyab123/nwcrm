@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { canonicalPropertyType, roomCount } from '@/lib/property-taxonomy'
 import { Prisma } from '@prisma/client'
 import { randomBytes, createHash } from 'node:crypto'
 import { prisma } from '@/lib/db'
@@ -127,7 +128,7 @@ export async function POST(req: NextRequest) {
     const b = await req.json()
     const action = text(b.action)
     const permission = ['CREATE', 'FOLLOW_UP', 'SHARE', 'CONVERT'].includes(action) ? 'crm.musteri.ekle' : 'crm.musteri.duzenle'
-    if (!permits(actor, permission) && !(['CLOSE', 'PAYMENT'].includes(action) && permits(actor, 'finans.closing-prim.duzenle')))
+    if (!permits(actor, permission) && !(['CLOSE', 'SELL', 'PAYMENT'].includes(action) && permits(actor, 'finans.closing-prim.duzenle')))
       return NextResponse.json({ error: 'Bu işlem için düzenleme yetkisi gerekli' }, { status: 403 })
     if (action === 'REVOKE_SHARE') {
       // Only selections of customers this office can see may be revoked.
@@ -200,7 +201,7 @@ export async function POST(req: NextRequest) {
               title: offer.title,
               description: offer.description,
               type: offer.transactionType === 'RENT' ? 'Kiralik' : 'Satilik',
-              propertyType: offer.propertyType,
+              propertyType: canonicalPropertyType(offer.propertyType),
               status: 'Passive',
               publishOnWebsite: false,
               ownerCustomerId: offer.customerId,
@@ -213,7 +214,10 @@ export async function POST(req: NextRequest) {
               price: offer.price === null ? null : Number(offer.price),
               currency: offer.currency,
               sqftGross: offer.area,
-              rooms: offer.rooms,
+              rooms: offer.rooms || null,
+              bedrooms: roomCount(offer.rooms),
+              latitude: offer.latitude,
+              longitude: offer.longitude,
               mainimage: offer.photos[0]?.split('/').pop(),
               uploadedById: actor.id,
               portfolioAdvisorId: advisorId,
@@ -273,9 +277,36 @@ export async function POST(req: NextRequest) {
           await tx.crmDealEvent.create({ data: { dealId: deal.id, actorId: actor.id, action, data: {} } })
           return deal
         }
-        const deal = await tx.crmDeal.findUnique({ where: { id: text(b.id) } })
+        // "Satıldı" on a listing: one step that finds (or opens) the buyer's opportunity and closes it below.
+        let dealId = text(b.id)
+        let version: unknown = b.updatedAt
+        let step = action
+        if (action === 'SELL') {
+          if (!wide(actor)) throw new Error('Satış kaydı için yönetici veya finans yetkisi gerekli')
+          const customer = await tx.customer.findFirst({ where: withCustomerOffice(actor, { id: text(b.customerId) }), select: { id: true } })
+          if (!customer) throw new Error('Alıcı müşteriyi seçin')
+          const property = await tx.property.findFirst({ where: { id: text(b.propertyId), deletedAt: null }, select: { id: true, status: true, currency: true, portfolioAdvisorId: true } })
+          if (!property) throw new Error('Mülk bulunamadı veya arşivde')
+          if (property.status === 'Sold') throw new Error('Mülk zaten satılmış')
+          const openDeal =
+            (await tx.crmDeal.findFirst({ where: { customerId: customer.id, propertyId: property.id, stage: { notIn: ['WON', 'LOST'] } } })) ??
+            (await tx.crmDeal.create({
+              data: {
+                customerId: customer.id,
+                propertyId: property.id,
+                advisorId: await activeUser(text(b.closedById) || property.portfolioAdvisorId || actor.id),
+                currency: property.currency,
+                createdById: actor.id,
+                nextAction: '',
+              },
+            }))
+          dealId = openDeal.id
+          version = openDeal.updatedAt.toISOString()
+          step = 'CLOSE'
+        }
+        const deal = await tx.crmDeal.findUnique({ where: { id: dealId } })
         if (!deal || (!wide(actor) && deal.advisorId !== actor.id)) throw new Error('Fırsat bulunamadı veya yetkiniz yok')
-        if (b.updatedAt !== deal.updatedAt.toISOString()) throw new Error('Kayıt değişti. Yenileyip tekrar deneyin')
+        if (version !== deal.updatedAt.toISOString()) throw new Error('Kayıt değişti. Yenileyip tekrar deneyin')
         let updated = deal
         if (action === 'OFFER') {
           if (['WON', 'LOST'].includes(deal.stage)) throw new Error('Kapanmış fırsata teklif eklenemez')
@@ -305,7 +336,7 @@ export async function POST(req: NextRequest) {
               lostReason: text(b.lostReason),
             },
           })
-        } else if (action === 'CLOSE') {
+        } else if (step === 'CLOSE') {
           if (!wide(actor)) throw new Error('Satış kapama için yönetici veya finans yetkisi gerekli')
           if (['WON', 'LOST'].includes(deal.stage)) throw new Error('Fırsat zaten kapanmış')
           const property = await tx.property.findUniqueOrThrow({ where: { id: deal.propertyId } })
@@ -343,7 +374,7 @@ export async function POST(req: NextRequest) {
           updated = await tx.crmDeal.update({ where: { id: deal.id }, data: { paidToAdvisor: { increment: amount } } })
         } else throw new Error('Geçersiz işlem')
         await tx.crmDealEvent.create({
-          data: { dealId: deal.id, actorId: actor.id, action, data: json({ before: deal, after: updated, note: text(b.note) }) },
+          data: { dealId: deal.id, actorId: actor.id, action: step, data: json({ before: deal, after: updated, note: text(b.note) }) },
         })
         return updated
       },

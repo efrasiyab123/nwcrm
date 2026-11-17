@@ -2,6 +2,7 @@ import { maskForeignListing } from '@/lib/office-scope'
 import { withCustomerOffice } from '@/lib/office-scope'
 import { currentAccess } from '@/lib/access-control'
 import { NextRequest, NextResponse } from 'next/server'
+import { canonicalListingKind, canonicalPropertyType, roomCount } from '@/lib/property-taxonomy'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { propertyVideo } from '@/lib/property-media'
@@ -14,6 +15,17 @@ function normalizeUploadRef(value: unknown): string | null {
   const noQuery = raw.split('?')[0].split('#')[0]
   const fileName = noQuery.split('/').pop()
   return fileName || null
+}
+
+
+/** Uploaded listing documents: only files stored by this application are accepted. */
+function listingDocuments(value: unknown): { title: string; url: string }[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  return value
+    .filter((d): d is { title: unknown; url: unknown } => !!d && typeof d === 'object')
+    .map((d) => ({ title: String(d.title || 'Belge').slice(0, 200), url: String(d.url || '') }))
+    .filter((d) => /^\/api\/media\/[A-Za-z0-9_.%-]+$/.test(d.url) || /^\/uploads\/[A-Za-z0-9_.%-]+$/.test(d.url))
+    .slice(0, 30)
 }
 
 export async function GET(req: NextRequest) {
@@ -51,6 +63,8 @@ export async function POST(req: NextRequest) {
       bedrooms,
       bathrooms,
       sqftGross,
+      sqftNet,
+      rooms,
       floor,
       buildingAge,
       totalFloors,
@@ -79,7 +93,7 @@ export async function POST(req: NextRequest) {
     } = body as Record<string, any>
 
     if (!name) {
-      return NextResponse.json({ error: 'Title (name) is required' }, { status: 400 })
+      return NextResponse.json({ error: 'İlan başlığı gerekli' }, { status: 400 })
     }
 
     const urls = Array.isArray(imageUrls) ? imageUrls.map(normalizeUploadRef).filter((u): u is string => Boolean(u)) : []
@@ -117,11 +131,14 @@ export async function POST(req: NextRequest) {
           agentComment: agentComment ? String(agentComment) : null,
           publishOnWebsite: publishOnWebsite === false ? false : true,
           zipCode: zipCode ?? null,
-          type: type ?? 'Sale',
-          propertyType: propertyType ?? 'Daire',
+          type: canonicalListingKind(type),
+          propertyType: canonicalPropertyType(propertyType) || 'Daire',
           status: status ?? 'Active',
           price: typeof price === 'number' ? price : price ? Number(price) : null,
-          bedrooms: typeof bedrooms === 'number' ? bedrooms : bedrooms ? Number(bedrooms) : null,
+          // The form asks for "3+1"; the bedroom count used by matching is derived from it.
+          bedrooms: typeof bedrooms === 'number' && Number.isFinite(bedrooms) ? bedrooms : bedrooms ? Number(bedrooms) : roomCount(rooms),
+          rooms: typeof rooms === 'string' && rooms.trim() ? rooms.trim() : null,
+          sqftNet: typeof sqftNet === 'number' ? sqftNet : sqftNet ? Number(sqftNet) : null,
           bathrooms: typeof bathrooms === 'number' ? bathrooms : bathrooms ? Number(bathrooms) : null,
           sqftGross: typeof sqftGross === 'number' ? sqftGross : sqftGross ? Number(sqftGross) : null,
           floor: typeof floor === 'number' ? floor : floor ? Number(floor) : null,
@@ -145,7 +162,7 @@ export async function POST(req: NextRequest) {
           commissionRate: typeof commissionRate === 'number' ? commissionRate : commissionRate ? Number(commissionRate) : null,
           commissionAmount: typeof commissionAmount === 'number' ? commissionAmount : commissionAmount ? Number(commissionAmount) : null,
           financialNote: financialNote ?? null,
-          currency: currency ?? 'USD',
+          currency: currency ?? 'TRY',
           mainimage: mainImage,
           promoVideo: normalizedPromoVideo,
           extra: mergedExtra === null ? undefined : (mergedExtra as Prisma.InputJsonValue),
@@ -156,6 +173,10 @@ export async function POST(req: NextRequest) {
           data: urls.map((url: string) => ({ propertyId: created.id, url })),
         })
       }
+      // Whoever owns a listing shows up under customers as "mal sahibi".
+      if (ownerCustomerId) await tx.customer.updateMany({ where: { id: ownerCustomerId, NOT: { roles: { has: 'OWNER' } } }, data: { roles: { push: 'OWNER' } } })
+      const documents = listingDocuments(body.documents) ?? []
+      if (documents.length) await tx.propertyDocument.createMany({ data: documents.map((d) => ({ ...d, propertyId: created.id })) })
       return created
     })
 

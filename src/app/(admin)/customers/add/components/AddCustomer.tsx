@@ -76,7 +76,8 @@ const schema = yup.object({
     if (!value?.trim()) return true
     return yup.string().email().isValidSync(value)
   }),
-  telefon: yup.string().required('Telefon giriniz'),
+  // Telefon ve e-posta zorunlu değil; eksikse yalnızca hatırlatma gösterilir.
+  telefon: yup.string(),
 }) as yup.ObjectSchema<FormValues>
 
 const onlyDigits = (v: string) => v.replace(/\D/g, '').slice(0, 11)
@@ -235,6 +236,8 @@ const AddCustomer = ({
         return
       }
       toast.success(isEdit ? 'Müşteri güncellendi.' : 'Müşteri kaydedildi.')
+      const missing = [!data.telefon?.trim() && 'telefon', !data.email?.trim() && 'e-posta'].filter(Boolean)
+      if (missing.length) toast.warning(`Hatırlatma: ${missing.join(' ve ')} girilmedi. Müşteri kartından sonradan ekleyebilirsiniz.`)
       router.push(returnUrl)
       router.refresh()
     } catch {
@@ -323,6 +326,7 @@ const AddCustomer = ({
                       inputMode="numeric"
                     />
                     {fieldState.error?.message && <div className="invalid-feedback">{fieldState.error.message}</div>}
+                    {!field.value?.trim() && <div className="form-text text-warning">Telefon girilmedi. Kayıt yapılır; sonradan eklemeyi unutmayın.</div>}
                   </div>
                 )}
               />
@@ -339,7 +343,7 @@ const AddCustomer = ({
                       value={field.value || ''}
                       onChange={(e) => field.onChange(formatPhone(e.target.value))}
                       onBlur={field.onBlur}
-                      placeholder="Ikinci telefon"
+                      placeholder="İkinci telefon"
                       inputMode="numeric"
                     />
                   </div>
@@ -348,6 +352,7 @@ const AddCustomer = ({
             </Col>
             <Col lg={4}>
               <TextFormInput control={control} name="email" label="E-posta" placeholder="ornek@email.com" />
+              {!email?.trim() && <div className="form-text text-warning">E-posta girilmedi. Kayıt yapılır; sonradan ekleyebilirsiniz.</div>}
             </Col>
 
             <Col lg={3}>
