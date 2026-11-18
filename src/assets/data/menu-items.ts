@@ -34,7 +34,7 @@ export const MENU_ITEMS: MenuItemType[] = [
       { key: 'exchange-matches', label: 'Takas Eşleştirme', url: '/panel/crm/takas-eslesme', parentKey: 'crm-customers' },
       { key: 'dormant-customers', label: 'Uyuyan Müşteriler', url: '/panel/crm/uyuyan-musteriler', parentKey: 'crm-customers' },
       { key: 'bulk-assign', label: 'Toplu Atama / Temizlik', url: '/panel/crm/toplu-atama', parentKey: 'crm-customers' },
-      { key: 'customer-properties', label: 'Müşterinin Sunduğu Mülkler', url: '/panel/crm/sunulan-mulkler', parentKey: 'crm-customers' },
+      { key: 'customer-properties', label: 'Sunulan ve Aranan Mülkler', url: '/panel/crm/sunulan-mulkler', parentKey: 'crm-customers' },
     ],
   },
   {

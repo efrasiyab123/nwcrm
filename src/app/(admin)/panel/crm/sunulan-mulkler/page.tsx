@@ -1,11 +1,14 @@
+import { Suspense } from 'react'
 import PageTitle from '@/components/PageTitle'
-import CustomerPropertyOffers from '@/components/crm/CustomerPropertyOffers'
-export const metadata = { title: 'Müşterilerin sunduğu mülkler' }
+import OffersAndDemands from '@/components/crm/OffersAndDemands'
+export const metadata = { title: 'Müşterilerin sunduğu ve aradığı mülkler' }
 export default function PropertyOffersPage() {
   return (
     <>
-      <PageTitle title="Müşterilerin sunduğu mülkler" subName="CRM" />
-      <CustomerPropertyOffers />
+      <PageTitle title="Müşterilerin sunduğu ve aradığı mülkler" subName="CRM" />
+      <Suspense fallback={null}>
+        <OffersAndDemands />
+      </Suspense>
     </>
   )
 }

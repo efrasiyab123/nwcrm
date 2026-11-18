@@ -1,0 +1,86 @@
+import { NextRequest, NextResponse } from 'next/server'
+import type { Prisma } from '@prisma/client'
+import { prisma } from '@/lib/db'
+import { allRecords, currentAccess } from '@/lib/access-control'
+import { customerOfficeWhere } from '@/lib/office-scope'
+import { crmCurrentMember } from '@/lib/crm-current-member'
+import { activeDemands } from '@/lib/customer-demand-report'
+import { categoryOf, plainText } from '@/lib/property-taxonomy'
+
+// What customers are looking for: every active request ("talep") of the customers the
+// signed-in member may see, as one searchable list. Shown next to the offered properties.
+
+const PAGE_SIZE = 30
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
+const coordinate = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
+
+export async function GET(req: NextRequest) {
+  try {
+    if (!(await crmCurrentMember(req))) return NextResponse.json({ error: 'Aktif üye oturumu gerekli' }, { status: 401 })
+    const actor = await currentAccess(req)
+    if (!actor) return NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 })
+    const params = req.nextUrl.searchParams
+    const q = plainText((params.get('q') || '').slice(0, 200))
+    const kind = plainText(params.get('islemTipi'))
+    const category = categoryOf(params.get('kategori'))
+    const page = Math.max(1, Math.floor(Number(params.get('page')) || 1))
+
+    // Same visibility as the customer list: own office, and own customers for advisors.
+    const where: Prisma.CustomerWhereInput = {
+      AND: [customerOfficeWhere(actor), ...(!allRecords(actor.role) ? [{ advisorId: actor.id }] : [])],
+      durum: { not: 'Pasif' },
+    }
+    const items: Array<Record<string, unknown>> = []
+    let cursor: string | undefined
+    for (;;) {
+      const rows = await prisma.customer.findMany({
+        where,
+        select: { id: true, adSoyad: true, telefon: true, talepler: true, updatedAt: true },
+        orderBy: { id: 'asc' },
+        take: 1000,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      })
+      for (const row of rows) {
+        for (const t of activeDemands(row.talepler)) {
+          if (kind && plainText(text(t.islemTipi)) !== kind) continue
+          if (category && categoryOf(text(t.kategori)) !== category) continue
+          const place = [t.sehir, t.ilce, t.mahalle, t.semtBolge].map(text).filter(Boolean)
+          if (q && !plainText([row.adSoyad, row.telefon, ...place, text(t.kategori), text(t.aciklama), text(t.ozelKriterler)].join(' ')).includes(q)) continue
+          items.push({
+            customerId: row.id,
+            customerName: row.adSoyad,
+            customerPhone: row.telefon,
+            talepId: text(t.id),
+            islemTipi: text(t.islemTipi),
+            kategori: text(t.kategori),
+            place: place.join(' / '),
+            butceMin: text(t.butceMin),
+            butceMax: text(t.butceMax),
+            paraBirimi: text(t.paraBirimi) || 'TRY',
+            odaMin: text(t.odaMin),
+            minM2: text(t.minM2),
+            maxM2: text(t.maxM2),
+            aciliyet: text(t.aciliyet),
+            note: (text(t.aciklama) || text(t.ozelKriterler)).slice(0, 200),
+            latitude: coordinate(t.lat),
+            longitude: coordinate(t.lng),
+            updatedAt: row.updatedAt,
+          })
+        }
+      }
+      if (rows.length < 1000) break
+      cursor = rows[rows.length - 1].id
+    }
+    // Most recently updated customers first.
+    items.sort((a, b) => new Date(b.updatedAt as Date).getTime() - new Date(a.updatedAt as Date).getTime())
+
+    if (params.get('map') === '1') {
+      const located = items.filter((i) => i.latitude != null && i.longitude != null)
+      return NextResponse.json({ points: located.slice(0, 500), located: located.length, total: items.length })
+    }
+    return NextResponse.json({ items: items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: items.length, page, pageSize: PAGE_SIZE })
+  } catch (e) {
+    console.error('Customer demands error:', e)
+    return NextResponse.json({ error: 'Talepler yüklenemedi' }, { status: 500 })
+  }
+}
