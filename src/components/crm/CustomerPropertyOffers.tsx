@@ -15,6 +15,8 @@ type Offer = OfferInput & {
   createdAt: string
   convertedPropertyId?: string | null
   customer: CustomerOption
+  /** The same customer's active requests; `takas` marks one that gives this property in exchange. */
+  customerDemands?: Array<{ id: string; summary: string; takas: boolean }>
   createdBy: { firstName: string | null; lastName: string | null; email: string }
 }
 type Draft = OfferDraft
@@ -314,9 +316,27 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
                             .filter(Boolean)
                             .join(' · ')}
                         </p>
-                        <Link href={`/customers/details?id=${o.customer.id}`} className="small mb-3">
+                        <Link href={`/customers/details?id=${o.customer.id}`} className="small mb-2">
                           Sunan: {o.customer.adSoyad}
                         </Link>
+                        {!!o.customerDemands?.length && (
+                          <div className="border border-info-subtle bg-info-subtle rounded p-2 small mb-3">
+                            <div className="fw-semibold mb-1">
+                              {o.customerDemands.some((d) => d.takas) ? 'Takas: karşılığında arıyor' : 'Bu müşteri ayrıca arıyor'}
+                            </div>
+                            <ul className="mb-0 ps-3">
+                              {o.customerDemands.slice(0, 3).map((d) => (
+                                <li key={d.id || d.summary}>
+                                  {d.summary || 'Talep'}
+                                  {d.takas && <Badge bg="warning" text="dark" className="ms-1">takas</Badge>}
+                                </li>
+                              ))}
+                            </ul>
+                            {o.customerDemands.length > 3 && (
+                              <Link href={`/customers/details?id=${o.customer.id}`}>+{o.customerDemands.length - 3} talep daha</Link>
+                            )}
+                          </div>
+                        )}
                         <div className="mt-auto d-grid gap-2">
                           <Button variant="outline-primary" onClick={() => start(o)}>
                             Detay / düzenle

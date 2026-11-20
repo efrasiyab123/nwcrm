@@ -5,6 +5,9 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { crmCurrentMember } from '@/lib/crm-current-member'
 import { OFFER_STATUSES, validatePropertyOffer } from '@/lib/customer-property-offers'
+import { activeDemands } from '@/lib/customer-demand-report'
+import { talepSummary } from '@/lib/talep-summary'
+import type { TalepItem } from '@/app/(admin)/customers/add/types/talep'
 export async function GET(req: NextRequest) {
   try {
     if (!(await crmCurrentMember(req))) return NextResponse.json({ error: 'Aktif üye oturumu gerekli' }, { status: 401 })
@@ -40,14 +43,24 @@ export async function GET(req: NextRequest) {
     const [items, total] = await Promise.all([
       prisma.customerPropertyOffer.findMany({
         where,
-        include: { customer: { select: { id: true, adSoyad: true } }, createdBy: { select: { firstName: true, lastName: true, email: true } } },
+        include: { customer: { select: { id: true, adSoyad: true, talepler: true } }, createdBy: { select: { firstName: true, lastName: true, email: true } } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * 24,
         take: 24,
       }),
       prisma.customerPropertyOffer.count({ where }),
     ])
-    return NextResponse.json({ items, total, page, pages: Math.max(1, Math.ceil(total / 24)) })
+    // Many owners also want something in return ("bunu sat, şunu arıyorum"): show their active requests on the card.
+    const withDemands = items.map(({ customer: { talepler, ...customer }, ...offer }) => ({
+      ...offer,
+      customer,
+      customerDemands: activeDemands(talepler).map((t) => ({
+        id: typeof t.id === 'string' ? t.id : '',
+        summary: talepSummary(t as Partial<TalepItem>),
+        takas: t.takasTeklifId === offer.id,
+      })),
+    }))
+    return NextResponse.json({ items: withDemands, total, page, pages: Math.max(1, Math.ceil(total / 24)) })
   } catch (e) {
     console.error('Property offers GET', e)
     return NextResponse.json({ error: 'Sunulan mülkler yüklenemedi' }, { status: 500 })

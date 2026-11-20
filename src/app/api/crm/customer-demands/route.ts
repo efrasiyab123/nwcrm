@@ -108,9 +108,29 @@ export async function GET(req: NextRequest) {
         .map((p) => ({ id: p.id, title: p.title, score: Math.round(scoreTalepWithProperty(talep, p, rates).score) }))
         .filter((m) => m.score >= MIN_MATCH_SCORE)
         .sort((a, b) => b.score - a.score)
-      return { ...item, matchCount: fits.length, topMatches: fits.slice(0, 5) }
+      return { ...item, customerId: String(item.customerId), takasOfferId: text(raw.takasTeklifId), matchCount: fits.length, topMatches: fits.slice(0, 5) }
     })
-    return NextResponse.json({ items: withMatches, total: items.length, page, pageSize: PAGE_SIZE })
+    // "Şunu arıyorum ama şu mülkümü de satabilirsiniz": properties the same customers offered us.
+    const offers = await prisma.customerPropertyOffer.findMany({
+      where: { customerId: { in: [...new Set(withMatches.map((i) => i.customerId))] }, status: { notIn: ['DECLINED', 'ARCHIVED'] } },
+      select: { id: true, customerId: true, title: true, transactionType: true, price: true, currency: true, convertedPropertyId: true },
+      orderBy: { createdAt: 'desc' },
+    })
+    const withOffers = withMatches.map((item) => ({
+      ...item,
+      customerOffers: offers
+        .filter((o) => o.customerId === item.customerId)
+        .map((o) => ({
+          id: o.id,
+          title: o.title,
+          transactionType: o.transactionType,
+          price: o.price == null ? null : Number(o.price),
+          currency: o.currency,
+          convertedPropertyId: o.convertedPropertyId,
+          takas: o.id === item.takasOfferId,
+        })),
+    }))
+    return NextResponse.json({ items: withOffers, total: items.length, page, pageSize: PAGE_SIZE })
   } catch (e) {
     console.error('Customer demands error:', e)
     return NextResponse.json({ error: 'Talepler yüklenemedi' }, { status: 500 })

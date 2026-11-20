@@ -25,6 +25,7 @@ type Demand = {
   note: string
   latitude: number | null
   longitude: number | null
+  customerOffers?: Array<{ id: string; title: string; transactionType: string; price: number | null; currency: string; convertedPropertyId: string | null; takas: boolean }>
   matchCount?: number
   topMatches?: Array<{ id: string; title: string; score: number }>
 }
@@ -168,6 +169,7 @@ export default function CustomerDemands() {
                   <th>Oda</th>
                   <th>m²</th>
                   <th>Not</th>
+                  <th>Sattığı mülk</th>
                   <th>Uyan ilanlar</th>
                   <th className="text-end">İşlem</th>
                 </tr>
@@ -195,6 +197,29 @@ export default function CustomerDemands() {
                     <td className="text-nowrap">{span(d.minM2, d.maxM2, 'm²')}</td>
                     <td className="small text-muted" style={{ maxWidth: 260 }}>
                       {d.note || '—'}
+                    </td>
+                    <td style={{ minWidth: 180 }}>
+                      {!d.customerOffers?.length ? (
+                        <span className="small text-muted">—</span>
+                      ) : (
+                        <ul className="list-unstyled small mb-0">
+                          {d.customerOffers.slice(0, 3).map((o) => (
+                            <li key={o.id} className="mb-1">
+                              <Link href={o.convertedPropertyId ? `/property/details/${o.convertedPropertyId}` : '/panel/crm/sunulan-mulkler'}>{o.title}</Link>
+                              <div className="text-muted">
+                                {o.transactionType === 'RENT' ? 'Kiralık' : 'Satılık'}
+                                {o.price != null && ` · ${o.price.toLocaleString('tr-TR')} ${currencySign(o.currency)}`}
+                                {o.takas && (
+                                  <Badge bg="warning" text="dark" className="ms-1">
+                                    takas
+                                  </Badge>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                          {d.customerOffers.length > 3 && <li className="text-muted">+{d.customerOffers.length - 3} mülk daha</li>}
+                        </ul>
+                      )}
                     </td>
                     <td style={{ minWidth: 170 }}>
                       {!d.matchCount ? (
