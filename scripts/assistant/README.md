@@ -7,6 +7,16 @@ Prisma migrations before replacing the CRM container. This release requires
 `20260928170000_assistant_workspace` (attachment order and private preferences).
 Do not start the new application against the old schema.
 
+The assistant's language model is selected by `CRM_AI_PROVIDER`: `claude` calls
+the Claude API with `ANTHROPIC_API_KEY` (`CRM_CLAUDE_MODEL`, default
+`claude-haiku-5-5`, with one bounded retry on `CRM_CLAUDE_FALLBACK_MODEL`, default
+`claude-sonnet-5-5`); `ollama` keeps the on-server models. When the variable is
+empty, a present key selects Claude. Set `CRM_AI_PROVIDER=ollama` to roll back
+without removing the key. With Claude active, the message, recent conversation and
+the open record's context leave the private network; permissions, signed drafts
+and the commit boundary are unchanged. Keep the key only in the server environment
+and set a monthly spend cap in the Claude Console.
+
 The existing `CRM_AI_URL` and model configuration remain valid. `CRM_AUDIO_URL`
 can explicitly configure the private extraction service; otherwise the app uses
 the AI host with port 11436 (local development AI port 11435 also maps to 11436).

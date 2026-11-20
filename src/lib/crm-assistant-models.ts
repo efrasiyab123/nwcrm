@@ -1,5 +1,6 @@
-import { AssistantInputError, modelIntentSchema, parseIntent, type AssistantIntent } from './crm-assistant-rules'
-import { assistantPrompt } from './crm-assistant-prompt'
+import { AssistantInputError, claudeIntentSchema, modelIntentSchema, parseIntent, type AssistantIntent } from './crm-assistant-rules'
+import { assistantSystemPrompt } from './crm-assistant-prompt'
+import { assistantModel, assistantProvider, requestModelJson, type ModelTier } from './crm-assistant-provider'
 
 type Message = { role: string; content: string }
 export function needsReview(intent: AssistantIntent, message: string) {
@@ -15,27 +16,21 @@ export function needsReview(intent: AssistantIntent, message: string) {
 
 // Interpret first, then execute exactly once in the route. No write is retried by model routing.
 export async function resolveModelIntent(endpoint: string, message: string, history: Message[], fetcher: typeof fetch = fetch, signal?: AbortSignal) {
-  const fast = process.env.CRM_AI_MODEL || 'nwcrm:fast'
-  const strong = process.env.CRM_AI_FALLBACK_MODEL || 'nwcrm:30b'
-  const messages = [{ role: 'system', content: assistantPrompt }, { role: 'system', content: `Şimdi İstanbul zamanı: ${new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Istanbul' })}.` }, ...history, { role: 'user', content: message }]
-  const request = async (model: string, timeout: number, review: boolean) => {
-    const response = await fetcher(`${endpoint.replace(/\/$/, '')}/api/chat`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
-      body: JSON.stringify({ model, stream: false, format: modelIntentSchema, keep_alive: '30m', options: { temperature: 0, num_ctx: message.length > 4000 ? 8192 : 4096, num_predict: 600 }, messages: review ? [messages[0], { role: 'system', content: 'Review the original request carefully. The small model could not resolve it. Answer directly for casual conversation. For CRM use the correct operation. Ask only genuinely missing facts. Never invent a time, contact detail or record.' }, ...messages.slice(1)] : messages }),
-    })
-    if (!response.ok) throw new AssistantInputError('Asistan modeli yanıt veremedi.', 503)
-    const body = await response.json()
-    return parseIntent(JSON.parse(body.message?.content || '{}'))
-  }
+  const messages = [{ role: 'system', content: assistantSystemPrompt(assistantProvider()) }, { role: 'system', content: `Şimdi İstanbul zamanı: ${new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Istanbul' })}.` }, ...history, { role: 'user', content: message }]
+  const request = async (tier: ModelTier, timeout: number, review: boolean) =>
+    parseIntent(await requestModelJson({
+      tier, endpoint, timeout, signal, fetcher, schema: modelIntentSchema, claudeSchema: claudeIntentSchema, maxTokens: 600, contextTokens: message.length > 4000 ? 8192 : 4096, failure: 'Asistan modeli yanıt veremedi.',
+      messages: review ? [messages[0], { role: 'system', content: 'Review the original request carefully. The small model could not resolve it. Answer directly for casual conversation. For CRM use the correct operation. Ask only genuinely missing facts. Never invent a time, contact detail or record.' }, ...messages.slice(1)] : messages,
+    }))
   let first: AssistantIntent | undefined
   try {
-    first = await request(fast, 45000, false)
+    first = await request('fast', 45000, false)
     if (!needsReview(first, message)) return first
   } catch { /* One bounded fallback; no business operation has run yet. */ }
   signal?.throwIfAborted()
-  if (strong !== fast) {
+  if (assistantModel('strong') !== assistantModel('fast')) {
     try {
-      const reviewed = await request(strong, 95000, true)
+      const reviewed = await request('strong', 95000, true)
       if (reviewed.action === 'chat' && needsReview(reviewed, message)) throw new Error('Repeated response')
       return reviewed
     } catch { /* Preserve a useful clarification if the large model is unavailable. */ }

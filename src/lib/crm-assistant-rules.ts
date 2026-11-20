@@ -61,6 +61,9 @@ export const modelIntentSchema = {
     required: ['action', ...fields],
   })),
 }
+// Claude structured outputs need one flat object with every field present;
+// unused fields come back as empty strings and parseIntent treats them as absent.
+export const claudeIntentSchema = { ...intentSchema, required: Object.keys(intentSchema.properties) }
 export function parseIntent(value: unknown): AssistantIntent {
   if (!value || typeof value !== 'object') throw new AssistantInputError('Asistan yanıtı okunamadı. İsteğinizi tekrar yazın.')
   const b = { query: '', title: '', date: '', time: '', customerQuery: '', participantName: '', kind: 'meeting', question: '', name: '', phone: '', email: '', note: '', city: '', district: '', category: '', transaction: '', price: '', currency: '', rooms: '', area: '', netArea: '', neighborhood: '', address: '', ...value } as Record<string, unknown>

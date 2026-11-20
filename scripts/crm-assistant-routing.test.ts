@@ -4,6 +4,8 @@ import { resolveModelIntent } from '../src/lib/crm-assistant-models'
 import { resolveMeetingTime } from '../src/lib/crm-assistant-time'
 import { quickIntent } from '../src/lib/crm-assistant-fast'
 
+// These cases describe the on-server (Ollama) route; Claude routing is covered in crm-assistant-provider.test.ts.
+process.env.CRM_AI_PROVIDER = 'ollama'
 const fake = (answers: unknown[], models: string[]): typeof fetch => async (_url, init) => {
   models.push(JSON.parse(String(init?.body)).model)
   const answer = answers.shift()

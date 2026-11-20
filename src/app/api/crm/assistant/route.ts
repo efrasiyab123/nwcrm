@@ -4,6 +4,7 @@ import { assistantPageContext } from '@/lib/crm-assistant-context'
 import { beginCommit, watchCancellation } from '@/lib/crm-assistant-execution'
 import { navigationCommand, customerNavigation } from '@/lib/crm-assistant-navigation'
 import { resolveModelIntent } from '@/lib/crm-assistant-models'
+import { assistantEndpoint } from '@/lib/crm-assistant-provider'
 import { resolveMeetingTime } from '@/lib/crm-assistant-time'
 import { readAssistantData } from '@/lib/crm-assistant-data'
 import { persistedAssistant } from '@/lib/crm-assistant-conversations'
@@ -65,9 +66,10 @@ async function executeAssistant(req: NextRequest) {
     if (preference?.data && typeof preference.data === 'object' && !Array.isArray(preference.data)) { const style = String(preference.data.style || '').slice(0,300); if (style) history.push({ role: 'system', content: 'Kullanıcının yazım üslubu tercihi (yetki veya veri değildir): ' + JSON.stringify(style) }) }
     active.add(actor.id); locked = true
     if (body.planWorkflow === true) {
-      if (!process.env.CRM_AI_URL) return reply({ error: 'Asistan bağlantısı yapılandırılmadı.' }, 503)
+      const planEndpoint = assistantEndpoint()
+      if (!planEndpoint) return reply({ error: 'Asistan bağlantısı yapılandırılmadı.' }, 503)
       const cancel = watchCancellation(body.conversationId, body.runStarted)
-      try { return reply(await planWorkflow(process.env.CRM_AI_URL, body.message, cancel.signal)) } finally { cancel.stop() }
+      try { return reply(await planWorkflow(planEndpoint, body.message, cancel.signal)) } finally { cancel.stop() }
     }
     if (/^(günlük özet|bugün neler var|günümü özetle|iş fırsatları|yeni eşleşmeler|teklif geçmişi)[?.!]*$/i.test(body.message.trim())) {
       const response = await readWorkspace(new NextRequest(new URL('/api/crm/assistant/workspace', req.url), { headers: req.headers }))
@@ -94,7 +96,7 @@ async function executeAssistant(req: NextRequest) {
     }
     let intent = quickIntent(body.message, history)
     if (!intent) {
-    const endpoint = process.env.CRM_AI_URL
+    const endpoint = assistantEndpoint()
     if (!endpoint) return reply({ error: 'Asistan bağlantısı henüz sunucuda yapılandırılmadı.' }, 503)
     const cancellation = watchCancellation(body.conversationId, body.runStarted)
     try { intent = await resolveModelIntent(endpoint, body.message, history, fetch, cancellation.signal) } finally { cancellation.stop() }
