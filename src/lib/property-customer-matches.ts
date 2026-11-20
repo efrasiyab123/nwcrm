@@ -68,3 +68,30 @@ export async function findCustomersForProperty(member: Member, property: Propert
   matches.sort((a, b) => b.score - a.score)
   return { matches: matches.slice(0, 50), total: matches.length, otherOffices }
 }
+
+/**
+ * How many visible customers fit each property, for many properties at once (one customer load).
+ * Uses the same visibility and scoring as findCustomersForProperty, so the badge and the list agree.
+ */
+export async function countCustomersForProperties(
+  member: Member,
+  items: Array<{ id: string; property: PropertyLike; excludeCustomerId?: string }>,
+): Promise<Map<string, number>> {
+  const counts = new Map(items.map((i) => [i.id, 0]))
+  if (!items.length) return counts
+  const visible = await prisma.customer.findMany({
+    where: withCustomerOffice(member, { OR: [{ durum: null }, { durum: { not: 'Pasif' } }], NOT: { talepler: { equals: [] } } }),
+    select: { id: true, advisorId: true, talepler: true },
+  })
+  const rates = await loadMatchRates()
+  for (const c of visible) {
+    if (!allRecords(member.role) && c.advisorId && c.advisorId !== member.id) continue
+    const talepler = ((Array.isArray(c.talepler) ? c.talepler : []) as TalepLike[]).filter((t) => t && typeof t === 'object' && isActiveTalep(t))
+    if (!talepler.length) continue
+    for (const item of items) {
+      if (item.excludeCustomerId === c.id) continue
+      if (talepler.some((t) => scoreTalepWithProperty(t, item.property, rates).score >= MIN_MATCH_SCORE)) counts.set(item.id, (counts.get(item.id) ?? 0) + 1)
+    }
+  }
+  return counts
+}

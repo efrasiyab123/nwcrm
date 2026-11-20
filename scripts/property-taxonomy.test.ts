@@ -49,7 +49,25 @@ test('a TRY budget is compared with a USD listing through the stored rate', () =
   assert.equal(scoreTalepWithProperty(talep, listing).score, 0, 'no rate: cannot compare')
   const withRate = scoreTalepWithProperty(talep, listing, { TRY: 1, USD: 40 })
   assert.equal(withRate.parts.find((p) => p.key === 'butce')?.matched, true)
-  assert.equal(scoreTalepWithProperty(talep, listing, { TRY: 1, USD: 60 }).parts.find((p) => p.key === 'butce')?.matched, false)
+  // 3–5 million with the 20% margin is 2.4–6 million: 6.4 million is out, and so is the listing.
+  assert.equal(scoreTalepWithProperty(talep, listing, { TRY: 1, USD: 64 }).parts.find((p) => p.key === 'butce')?.matched, false)
+  assert.equal(scoreTalepWithProperty(talep, listing, { TRY: 1, USD: 64 }).score, 0)
+})
+
+test('matching rules: budget ±20%, location and category are required', () => {
+  const base = { id: 'p', type: 'Satilik', propertyType: 'Daire', status: 'Active', city: 'Konya', district: 'Selçuklu', neighborhood: null, price: 5000000, currency: 'TRY', sqftGross: 120, bedrooms: 3, bathrooms: 1 }
+  const talep = { durum: 'Aktif', islemTipi: 'Satılık', kategori: 'Konut', sehir: 'Konya', ilce: 'Selçuklu', paraBirimi: 'TRY', butceMax: '5.000.000' }
+  assert.ok(scoreTalepWithProperty(talep, base).score >= 50)
+  assert.ok(scoreTalepWithProperty(talep, { ...base, price: 4200000 }).score >= 50, '4.2M is within 20% of 5M')
+  assert.equal(scoreTalepWithProperty(talep, { ...base, price: 2000000 }).score, 0, 'a 5M budget is not shown a 2M listing')
+  assert.equal(scoreTalepWithProperty(talep, { ...base, price: 6500000 }).score, 0)
+  assert.equal(scoreTalepWithProperty(talep, { ...base, district: 'Meram' }).score, 0, 'other district')
+  assert.ok(scoreTalepWithProperty({ ...talep, ilce: 'Meram, Selçuklu' }, base).score >= 50, 'any listed district')
+  assert.equal(scoreTalepWithProperty({ ...talep, ilce: '' }, { ...base, city: 'Ankara' }).score, 0, 'other city')
+  const land = { ...talep, kategori: 'Arsa' }
+  assert.equal(scoreTalepWithProperty(land, { ...base, propertyType: 'Sanayi Sitesi' }).score, 0, 'land request, industrial unit')
+  assert.equal(scoreTalepWithProperty(land, base).score, 0, 'land request, flat')
+  assert.ok(scoreTalepWithProperty(land, { ...base, propertyType: 'Konut Imarli Arsa' }).score >= 50)
 })
 
 test('offered property accepts taxonomy types and an optional map position', () => {

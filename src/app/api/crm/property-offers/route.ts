@@ -8,6 +8,8 @@ import { OFFER_STATUSES, validatePropertyOffer } from '@/lib/customer-property-o
 import { activeDemands } from '@/lib/customer-demand-report'
 import { talepSummary } from '@/lib/talep-summary'
 import type { TalepItem } from '@/app/(admin)/customers/add/types/talep'
+import { countCustomersForProperties } from '@/lib/property-customer-matches'
+import { offerForMatching } from '@/lib/offer-access'
 export async function GET(req: NextRequest) {
   try {
     if (!(await crmCurrentMember(req))) return NextResponse.json({ error: 'Aktif üye oturumu gerekli' }, { status: 401 })
@@ -60,7 +62,13 @@ export async function GET(req: NextRequest) {
         takas: t.takasTeklifId === offer.id,
       })),
     }))
-    return NextResponse.json({ items: withDemands, total, page, pages: Math.max(1, Math.ceil(total / 24)) })
+    // "Arayan müşteriler" badge: how many of our customers are looking for something like this.
+    const buyerCounts = await countCustomersForProperties(
+      actor,
+      withDemands.map((o) => ({ id: o.id, property: offerForMatching(o), excludeCustomerId: o.customerId })),
+    )
+    const withCounts = withDemands.map((o) => ({ ...o, buyerCount: buyerCounts.get(o.id) ?? 0 }))
+    return NextResponse.json({ items: withCounts, total, page, pages: Math.max(1, Math.ceil(total / 24)) })
   } catch (e) {
     console.error('Property offers GET', e)
     return NextResponse.json({ error: 'Sunulan mülkler yüklenemedi' }, { status: 500 })

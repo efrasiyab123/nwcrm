@@ -17,9 +17,53 @@ type Offer = OfferInput & {
   customer: CustomerOption
   /** The same customer's active requests; `takas` marks one that gives this property in exchange. */
   customerDemands?: Array<{ id: string; summary: string; takas: boolean }>
+  /** Our customers whose active request fits this property. */
+  buyerCount?: number
   createdBy: { firstName: string | null; lastName: string | null; email: string }
 }
 type Draft = OfferDraft
+
+const offerPrice = (o: Offer) =>
+  o.price == null
+    ? 'Fiyat görüşülecek'
+    : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: o.currency, maximumFractionDigits: 0 }).format(Number(o.price)) +
+      (o.transactionType === 'RENT' ? ' / ay' : '')
+const statusColor = (status: Offer['status']) =>
+  status === 'AGREED' ? 'success' : status === 'DECLINED' || status === 'ARCHIVED' ? 'secondary' : 'primary'
+
+/** "Arayan müşteriler" with the number of fitting customers; it pulses when there is someone to call. */
+function BuyersButton({ count, onClick, compact = false }: { count?: number; onClick: () => void; compact?: boolean }) {
+  const has = (count ?? 0) > 0
+  return (
+    <Button
+      variant={has ? 'success' : 'soft-secondary'}
+      size="sm"
+      className={has ? 'nw-buyers-pulse' : undefined}
+      title={has ? `${count} müşterinin talebi bu mülke uyuyor` : 'Şu an uyan talep yok'}
+      onClick={onClick}>
+      {compact ? 'Arayan' : 'Arayan müşteriler'}
+      <Badge bg={has ? 'light' : 'secondary'} text={has ? 'success' : undefined} pill className="ms-2">
+        {count ?? 0}
+      </Badge>
+    </Button>
+  )
+}
+
+function ConvertLink({ offer, grow = false }: { offer: Offer; grow?: boolean }) {
+  return offer.convertedPropertyId ? (
+    <Link href={`/property/details/${offer.convertedPropertyId}`} className={`btn btn-soft-secondary btn-sm${grow ? ' flex-fill' : ''}`}>
+      İlanı aç
+    </Link>
+  ) : (
+    <Link href={`/property/add?fromOffer=${encodeURIComponent(offer.id)}`} className={`btn btn-soft-primary btn-sm${grow ? ' flex-fill' : ''}`}>
+      İlana çevir
+    </Link>
+  )
+}
+
+const PULSE_CSS = `@keyframes nwBuyersPulse{0%{box-shadow:0 0 0 0 rgba(25,135,84,.55)}70%{box-shadow:0 0 0 9px rgba(25,135,84,0)}100%{box-shadow:0 0 0 0 rgba(25,135,84,0)}}
+.nw-buyers-pulse{animation:nwBuyersPulse 1.6s ease-out infinite}
+@media (prefers-reduced-motion:reduce){.nw-buyers-pulse{animation:none}}`
 const empty = emptyOfferDraft
 async function request(url: string, init?: RequestInit) {
   const r = await fetch(url, { cache: 'no-store', ...init })
@@ -111,7 +155,7 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
     [success, setSuccess] = useState('')
   const formId = useId()
   const [buyersFor, setBuyersFor] = useState<{ id: string; title: string } | null>(null)
-  const [view, setView] = useState<'list' | 'map'>('list'),
+  const [view, setView] = useState<'list' | 'map' | 'cards'>('cards'),
     [points, setPoints] = useState<MapPoint[]>([]),
     [mapNote, setMapNote] = useState('')
   useEffect(() => {
@@ -194,6 +238,7 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
   const busy = saving || uploading
   return (
     <Card className="my-4 customer-property-offers">
+      <style>{PULSE_CSS}</style>
       <Card.Header className="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
           <h4 className="mb-1">Müşterinin sunduğu mülkler</h4>
@@ -211,6 +256,9 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
             </Button>
             <Button variant={view === 'map' ? 'primary' : 'outline-primary'} onClick={() => setView('map')}>
               Harita
+            </Button>
+            <Button variant={view === 'cards' ? 'primary' : 'outline-primary'} onClick={() => setView('cards')}>
+              Kutu
             </Button>
           </div>
           <Button onClick={() => start()}>＋ Sunulan mülk ekle</Button>
@@ -274,49 +322,97 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
                 <p className="text-muted mb-0">Müşterinin satmak veya kiraya vermek istediği yerin bilgilerini ve varsa fotoğraflarını ekleyin.</p>
               </div>
             ) : (
+              view === 'list' ? (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 64 }} />
+                        <th>Mülk</th>
+                        <th>Bölge</th>
+                        <th>Fiyat</th>
+                        <th>Sunan / ne arıyor</th>
+                        <th>Durum</th>
+                        <th className="text-end">İşlem</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((o) => (
+                        <tr key={o.id}>
+                          <td>
+                            {o.photos[0] ? (
+                              <img src={o.photos[0]} alt="" className="rounded" style={{ width: 56, height: 42, objectFit: 'cover' }} />
+                            ) : (
+                              <div className="rounded bg-light-subtle" style={{ width: 56, height: 42 }} />
+                            )}
+                          </td>
+                          <td>
+                            <button type="button" className="btn btn-link p-0 text-start fw-medium text-dark" onClick={() => start(o)}>
+                              {o.title}
+                            </button>
+                            <div className="small text-muted">
+                              {o.transactionType === 'SALE' ? 'Satılık' : 'Kiralık'} · {propertyTypeLabel(o.propertyType)}
+                              {o.area ? ` · ${o.area.toLocaleString('tr-TR')} m²` : ''}
+                              {o.rooms ? ` · ${o.rooms}` : ''}
+                            </div>
+                          </td>
+                          <td className="small">{[o.city, o.district, o.neighborhood].filter(Boolean).join(' / ')}</td>
+                          <td className="text-nowrap">{offerPrice(o)}</td>
+                          <td className="small" style={{ maxWidth: 260 }}>
+                            <Link href={`/customers/details?id=${o.customer.id}`}>{o.customer.adSoyad}</Link>
+                            {!!o.customerDemands?.length && (
+                              <div className="text-muted text-truncate" title={o.customerDemands.map((d) => d.summary).join('\n')}>
+                                {o.customerDemands.some((d) => d.takas) ? <Badge bg="warning" text="dark" className="me-1">takas</Badge> : 'Arıyor: '}
+                                {o.customerDemands[0].summary}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <Badge bg={statusColor(o.status)}>{OFFER_STATUSES[o.status]}</Badge>
+                          </td>
+                          <td className="text-end text-nowrap">
+                            <div className="d-inline-flex gap-1">
+                              <BuyersButton count={o.buyerCount} onClick={() => setBuyersFor({ id: o.id, title: o.title })} compact />
+                              <ConvertLink offer={o} />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
               <div className="row g-3">
                 {items.map((o) => (
                   <div key={o.id} className="col-md-6 col-xl-4">
-                    <article className="border rounded overflow-hidden h-100 d-flex flex-column">
+                    <article className="border rounded overflow-hidden h-100 d-flex flex-column bg-body">
                       {o.photos[0] ? (
                         <button type="button" className="border-0 p-0 bg-transparent" aria-label={`${o.title} detayını aç`} onClick={() => start(o)}>
-                          <img src={o.photos[0]} alt={o.title} className="w-100" style={{ height: 180, objectFit: 'cover' }} />
+                          <img src={o.photos[0]} alt={o.title} className="w-100" style={{ height: 170, objectFit: 'cover' }} />
                         </button>
                       ) : (
-                        <div className="d-flex align-items-center justify-content-center bg-light-subtle text-muted" style={{ height: 100 }}>
+                        <div className="d-flex align-items-center justify-content-center bg-light-subtle text-muted small" style={{ height: 170 }}>
                           Fotoğraf eklenmedi
                         </div>
                       )}
                       <div className="p-3 d-flex flex-column flex-grow-1">
-                        <div className="d-flex flex-wrap gap-2 mb-2">
+                        <div className="d-flex flex-wrap justify-content-between gap-2 mb-2">
                           <Badge bg="primary-subtle" text="primary">
                             {o.transactionType === 'SALE' ? 'Satılık' : 'Kiralık'} · {propertyTypeLabel(o.propertyType)}
                           </Badge>
-                          <Badge
-                            bg={o.status === 'AGREED' ? 'success' : o.status === 'DECLINED' || o.status === 'ARCHIVED' ? 'secondary' : 'primary'}>
-                            {OFFER_STATUSES[o.status]}
-                          </Badge>
+                          <Badge bg={statusColor(o.status)}>{OFFER_STATUSES[o.status]}</Badge>
                         </div>
-                        <h5>{o.title}</h5>
-                        <p className="small text-muted mb-2">{[o.city, o.district, o.neighborhood].filter(Boolean).join(' / ')}</p>
-                        <strong className="fs-18">
-                          {o.price == null
-                            ? 'Fiyat görüşülecek'
-                            : new Intl.NumberFormat('tr-TR', { style: 'currency', currency: o.currency, maximumFractionDigits: 2 }).format(
-                                Number(o.price),
-                              )}
-                          {o.transactionType === 'RENT' && o.price != null ? ' / ay' : ''}
-                        </strong>
-                        <p className="small mt-2">
-                          {[
-                            o.area ? `${o.area.toLocaleString('tr-TR')} m²` : '',
-                            o.rooms ? `${o.rooms} oda` : '',
-                            o.parcel ? `Ada/parsel: ${o.parcel}` : '',
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                        <Link href={`/customers/details?id=${o.customer.id}`} className="small mb-2">
+                        <h5 className="mb-1 text-truncate" title={o.title}>
+                          {o.title}
+                        </h5>
+                        <p className="small text-muted mb-2 text-truncate">{[o.city, o.district, o.neighborhood].filter(Boolean).join(' / ') || '—'}</p>
+                        <div className="d-flex justify-content-between align-items-baseline mb-2">
+                          <strong className="fs-18">{offerPrice(o)}</strong>
+                          <span className="small text-muted">
+                            {[o.area ? `${o.area.toLocaleString('tr-TR')} m²` : '', o.rooms ? o.rooms : ''].filter(Boolean).join(' · ')}
+                          </span>
+                        </div>
+                        <Link href={`/customers/details?id=${o.customer.id}`} className="small mb-2 text-truncate">
                           Sunan: {o.customer.adSoyad}
                         </Link>
                         {!!o.customerDemands?.length && (
@@ -325,35 +421,25 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
                               {o.customerDemands.some((d) => d.takas) ? 'Takas: karşılığında arıyor' : 'Bu müşteri ayrıca arıyor'}
                             </div>
                             <ul className="mb-0 ps-3">
-                              {o.customerDemands.slice(0, 3).map((d) => (
+                              {o.customerDemands.slice(0, 2).map((d) => (
                                 <li key={d.id || d.summary}>
                                   {d.summary || 'Talep'}
                                   {d.takas && <Badge bg="warning" text="dark" className="ms-1">takas</Badge>}
                                 </li>
                               ))}
                             </ul>
-                            {o.customerDemands.length > 3 && (
-                              <Link href={`/customers/details?id=${o.customer.id}`}>+{o.customerDemands.length - 3} talep daha</Link>
+                            {o.customerDemands.length > 2 && (
+                              <Link href={`/customers/details?id=${o.customer.id}`}>+{o.customerDemands.length - 2} talep daha</Link>
                             )}
                           </div>
                         )}
                         <div className="mt-auto d-grid gap-2">
-                          <Button variant="outline-primary" onClick={() => start(o)}>
-                            Detay / düzenle
-                          </Button>
+                          <BuyersButton count={o.buyerCount} onClick={() => setBuyersFor({ id: o.id, title: o.title })} />
                           <div className="d-flex gap-2">
-                            <Button variant="soft-success" size="sm" className="flex-fill" onClick={() => setBuyersFor({ id: o.id, title: o.title })}>
-                              Arayan müşteriler
+                            <Button variant="outline-primary" size="sm" className="flex-fill" onClick={() => start(o)}>
+                              Detay / düzenle
                             </Button>
-                            {o.convertedPropertyId ? (
-                              <Link href={`/property/details/${o.convertedPropertyId}`} className="btn btn-soft-secondary btn-sm flex-fill">
-                                İlanı aç
-                              </Link>
-                            ) : (
-                              <Link href={`/property/add?fromOffer=${encodeURIComponent(o.id)}`} className="btn btn-soft-primary btn-sm flex-fill">
-                                İlana çevir
-                              </Link>
-                            )}
+                            <ConvertLink offer={o} grow />
                           </div>
                         </div>
                       </div>
@@ -361,6 +447,7 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
                   </div>
                 ))}
               </div>
+              )
             )}
             {pages > 1 && (
               <div className="d-flex align-items-center justify-content-center gap-3 mt-4">

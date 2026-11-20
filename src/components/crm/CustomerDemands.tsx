@@ -45,7 +45,7 @@ export default function CustomerDemands() {
   const [search, setSearch] = useState('')
   const [kind, setKind] = useState('')
   const [category, setCategory] = useState('')
-  const [view, setView] = useState<'list' | 'map'>('list')
+  const [view, setView] = useState<'list' | 'map' | 'cards'>('list')
   const [points, setPoints] = useState<MapPoint[]>([])
   const [mapNote, setMapNote] = useState('')
   const [loading, setLoading] = useState(true)
@@ -96,6 +96,9 @@ export default function CustomerDemands() {
             </Button>
             <Button variant={view === 'map' ? 'primary' : 'outline-primary'} onClick={() => setView('map')}>
               Harita
+            </Button>
+            <Button variant={view === 'cards' ? 'primary' : 'outline-primary'} onClick={() => setView('cards')}>
+              Kutu
             </Button>
           </div>
         </div>
@@ -156,6 +159,74 @@ export default function CustomerDemands() {
           <div className="text-center py-5">
             <h3 className="h5">{search || kind || category ? 'Bu aramaya uyan talep yok' : 'Henüz kayıtlı aktif talep yok'}</h3>
             <p className="text-muted mb-0">Talepler müşteri kartındaki “Talepler” bölümünden eklenir.</p>
+          </div>
+        ) : view === 'cards' ? (
+          <div className="row g-3">
+            {items.map((d) => (
+              <div key={`${d.customerId}-${d.talepId}`} className="col-md-6 col-xl-4">
+                <article className="border rounded h-100 d-flex flex-column p-3 bg-body">
+                  <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <Badge bg="primary-subtle" text="primary">
+                      {need(d)}
+                    </Badge>
+                    {d.aciliyet && d.aciliyet !== 'Normal' && d.aciliyet !== 'normal' && (
+                      <Badge bg="warning" text="dark">
+                        {d.aciliyet}
+                      </Badge>
+                    )}
+                  </div>
+                  <Link href={`/customers/details?id=${d.customerId}`} className="fw-semibold text-dark text-truncate">
+                    {d.customerName}
+                  </Link>
+                  {d.customerPhone && <div className="small text-muted">{d.customerPhone}</div>}
+                  <div className="small mt-2 text-truncate" title={d.place}>
+                    📍 {d.place || 'Bölge belirtilmemiş'}
+                  </div>
+                  <div className="d-flex justify-content-between small mt-1">
+                    <span className="fw-semibold">{span(d.butceMin, d.butceMax, currencySign(d.paraBirimi))}</span>
+                    <span className="text-muted">
+                      {[d.odaMin ? `${d.odaMin}+ oda` : '', d.minM2 || d.maxM2 ? span(d.minM2, d.maxM2, 'm²') : ''].filter(Boolean).join(' · ')}
+                    </span>
+                  </div>
+                  {d.note && <p className="small text-muted mt-2 mb-0 text-truncate" title={d.note}>{d.note}</p>}
+                  {!!d.customerOffers?.length && (
+                    <div className="border border-warning-subtle bg-warning-subtle rounded p-2 small mt-2">
+                      <div className="fw-semibold">{d.customerOffers.some((o) => o.takas) ? 'Takas: karşılığında veriyor' : 'Ayrıca satıyor'}</div>
+                      {d.customerOffers.slice(0, 2).map((o) => (
+                        <div key={o.id} className="text-truncate">
+                          <Link href={o.convertedPropertyId ? `/property/details/${o.convertedPropertyId}` : '/panel/crm/sunulan-mulkler'}>{o.title}</Link>
+                          {o.price != null && <span className="text-muted"> · {o.price.toLocaleString('tr-TR')} {currencySign(o.currency)}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-auto pt-3 d-flex justify-content-between align-items-center gap-2">
+                    {d.matchCount ? (
+                      <details className="small">
+                        <summary className="fw-semibold text-success" style={{ cursor: 'pointer' }}>
+                          {d.matchCount} ilan uyuyor
+                        </summary>
+                        <ul className="list-unstyled mb-0 mt-1">
+                          {(d.topMatches ?? []).map((m) => (
+                            <li key={m.id}>
+                              <Link href={`/property/details/${m.id}`} target="_blank">
+                                {m.title}
+                              </Link>{' '}
+                              <span className="text-muted">%{m.score}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : (
+                      <span className="small text-muted">Uyan ilan yok</span>
+                    )}
+                    <Link href={`/customers/details?id=${d.customerId}`} className="btn btn-sm btn-outline-primary text-nowrap">
+                      Müşteriyi aç
+                    </Link>
+                  </div>
+                </article>
+              </div>
+            ))}
           </div>
         ) : (
           <div className="table-responsive">
@@ -260,7 +331,7 @@ export default function CustomerDemands() {
             </Table>
           </div>
         )}
-        {view === 'list' && pages > 1 && (
+        {view !== 'map' && pages > 1 && (
           <div className="d-flex justify-content-between align-items-center mt-3">
             <Button variant="outline-secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
               Önceki

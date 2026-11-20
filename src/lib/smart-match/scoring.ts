@@ -32,6 +32,31 @@ function priceInCurrency(price: number, from: string, to: string, rates?: FxRate
   return (price * fromRate) / toRate
 }
 
+/** How far a listing price may be from the customer's budget. */
+export const BUDGET_TOLERANCE = 0.2
+
+/**
+ * Price window for a request: from 20% under the lower bound to 20% over the upper bound.
+ * A single figure ("5 milyon") is treated as the target, so it becomes 4–6 million.
+ */
+export function budgetRange(min: number | null, max: number | null): { min: number; max: number } | null {
+  const low = min != null && min > 0 ? min : null
+  const high = max != null && max > 0 ? max : null
+  if (low == null && high == null) return null
+  const from = low ?? high!
+  const to = high ?? low!
+  return { min: Math.min(from, to) * (1 - BUDGET_TOLERANCE), max: Math.max(from, to) * (1 + BUDGET_TOLERANCE) }
+}
+
+/** A request may name several places ("Selçuklu, Meram"); any one of them is enough. */
+function anyPlaceMatches(wanted: string | null | undefined, actual: string | null | undefined) {
+  return String(wanted || '')
+    .split(/[,;/]|\s+(?:veya|ya da)\s+/i)
+    .map((w) => w.trim())
+    .filter(Boolean)
+    .some((w) => eqIgnoreCase(w, actual))
+}
+
 export function isActiveTalep(talep: TalepLike): boolean {
   const durum = String(talep.durum || '').toLocaleLowerCase('tr-TR')
   return ['aktif', 'yeni', 'incelemede'].includes(durum)
@@ -45,6 +70,7 @@ export function scoreTalepWithProperty(talep: TalepLike, property: PropertyLike,
     parts.push({ key: 'radius', label: 'Arama bölgesi', score: 0, matched, reason: distance === null ? 'Mülk konumu bilinmiyor' : `${distance.toFixed(1)} km / ${talep.radiusKm} km yarıçap` })
     if (!matched) return { score: 0, parts }
   }
+  const insideRadius = parts.some((p) => p.key === 'radius' && p.matched)
 
   const talepType = String(talep.islemTipi || '').toLocaleLowerCase('tr-TR')
   const propertyType = String(property.type || '').toLocaleLowerCase('tr-TR')
@@ -77,10 +103,12 @@ export function scoreTalepWithProperty(talep: TalepLike, property: PropertyLike,
     matched: kategoriMatch,
     reason: kategoriMatch ? 'Kategori eşleşti' : 'Kategori farklı',
   })
+  // Hard rule: someone looking for land is never offered an industrial unit or a flat.
+  if (String(talep.kategori || '').trim() && !kategoriMatch) return { score: 0, parts }
 
-  const cityMatch = eqIgnoreCase(talep.sehir, property.city)
-  const districtMatch = eqIgnoreCase(talep.ilce, property.district)
-  const neighborhoodMatch = eqIgnoreCase(talep.mahalle, property.neighborhood)
+  const cityMatch = anyPlaceMatches(talep.sehir, property.city)
+  const districtMatch = anyPlaceMatches(talep.ilce, property.district)
+  const neighborhoodMatch = anyPlaceMatches(talep.mahalle, property.neighborhood)
   parts.push({
     key: 'sehir',
     label: 'Şehir',
@@ -99,16 +127,25 @@ export function scoreTalepWithProperty(talep: TalepLike, property: PropertyLike,
     score: neighborhoodMatch ? 8 : 0,
     matched: neighborhoodMatch,
   })
+  // Hard rule: location decides. A stated district (or, without one, a stated city) must match,
+  // unless the request was drawn as a radius on the map and the listing is inside it.
+  if (!insideRadius) {
+    if (String(talep.ilce || '').trim() && !districtMatch) return { score: 0, parts }
+    if (!String(talep.ilce || '').trim() && String(talep.sehir || '').trim() && !cityMatch) return { score: 0, parts }
+  }
 
-  const minBudget = toNumber(talep.butceMin)
-  const maxBudget = toNumber(talep.butceMax)
-  const budgetMatch = comparablePrice != null ? inRange(comparablePrice, minBudget, maxBudget) : false
+  const range = budgetRange(toNumber(talep.butceMin), toNumber(talep.butceMax))
+  // No budget stated: any priced listing fits, as before.
+  const budgetMatch = comparablePrice != null && (range ? inRange(comparablePrice, range.min, range.max) : true)
   parts.push({
     key: 'butce',
     label: 'Bütçe',
     score: budgetMatch ? 15 : 0,
     matched: budgetMatch,
+    reason: range ? `Bütçe ±%${Math.round(BUDGET_TOLERANCE * 100)}: ${Math.round(range.min).toLocaleString('tr-TR')} – ${Math.round(range.max).toLocaleString('tr-TR')}` : undefined,
   })
+  // Hard rule: a 5 million budget is not shown a 2 million listing (nor a 9 million one).
+  if (range && comparablePrice != null && !budgetMatch) return { score: 0, parts }
 
   const minM2 = toNumber(talep.minM2)
   const maxM2 = toNumber(talep.maxM2)
