@@ -5,6 +5,7 @@ export type NominatimAddress = {
   display_name: string
   address?: {
     country?: string
+    province?: string
     state?: string
     state_district?: string
     county?: string
@@ -15,6 +16,7 @@ export type NominatimAddress = {
     town?: string
     village?: string
     suburb?: string
+    quarter?: string
     neighbourhood?: string
     road?: string
     postcode?: string
@@ -58,11 +60,16 @@ export function parseAddressToForm(addr: NominatimAddress): {
   neighborhood?: string
 } {
   const a = addr.address ?? {}
-  // İl: state (Türkiye'de il), city/town/village yedek
-  const city = a.state ?? a.city ?? a.town ?? a.village
-  // İlçe: county, state_district, district, municipality (Nominatim farklı bölgelerde farklı anahtar kullanıyor)
-  const district = a.county ?? a.city_district ?? a.district ?? a.state_district ?? a.municipality
-  const neighborhood = a.suburb ?? a.neighbourhood
+  const clean = (v?: string) => v?.replace(/\s+(İli|ili|İlçesi|ilçesi|Büyükşehir Belediyesi|Belediyesi)$/u, '').trim() || undefined
+  // İl: Türkiye'de Nominatim ili "province" olarak verir; bazı kayıtlarda "state" gelir.
+  // city/town alanları Türkiye'de genelde İLÇEYİ taşır (ör. town: "Selçuklu"), o yüzden il için yalnız son çare.
+  const province = clean(a.province ?? a.state)
+  const city = province ?? clean(a.city ?? a.town ?? a.village)
+  // İlçe: ilden farklı olan ilk aday. Türkiye'de çoğu zaman town/city, bazen county/city_district gelir.
+  const district = [a.county, a.city_district, a.district, a.town, a.city, a.municipality, a.state_district]
+    .map(clean)
+    .find((v) => v && v.toLocaleLowerCase('tr') !== (city ?? '').toLocaleLowerCase('tr'))
+  const neighborhood = a.suburb ?? a.quarter ?? a.neighbourhood ?? (a.village && a.village !== district ? a.village : undefined)
   return {
     address: addr.display_name ?? '',
     country: a.country,

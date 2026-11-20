@@ -1,5 +1,6 @@
 'use client'
 
+import DuplicatePhoneHint from '@/components/crm/DuplicatePhoneHint'
 import ChoicesFormInput from '@/components/from/ChoicesFormInput'
 import TextAreaFormInput from '@/components/from/TextAreaFormInput'
 import TextFormInput from '@/components/from/TextFormInput'
@@ -327,6 +328,7 @@ const AddCustomer = ({
                     />
                     {fieldState.error?.message && <div className="invalid-feedback">{fieldState.error.message}</div>}
                     {!field.value?.trim() && <div className="form-text text-warning">Telefon girilmedi. Kayıt yapılır; sonradan eklemeyi unutmayın.</div>}
+                    <DuplicatePhoneHint phone={field.value || ''} exceptId={editId} />
                   </div>
                 )}
               />

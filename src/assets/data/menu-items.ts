@@ -28,7 +28,6 @@ export const MENU_ITEMS: MenuItemType[] = [
     children: [
       { key: 'customer-list', label: 'Müşteriler', url: '/customers/list-view', parentKey: 'crm-customers' },
       { key: 'customer-add', label: 'Yeni Müşteri Ekle', url: '/customers/add', parentKey: 'crm-customers' },
-      { key: 'customer-owners', label: 'Mal Sahipleri', url: '/customers/list-view?rol=OWNER', parentKey: 'crm-customers' },
       { key: 'smart-match', label: 'Akıllı Eşleşme', url: '/panel/crm/akilli-eslesme', parentKey: 'crm-customers' },
       { key: 'network-demands', label: 'Ağdaki Talepler', url: '/panel/crm/ag-talepleri', parentKey: 'crm-customers' },
       { key: 'exchange-matches', label: 'Takas Eşleştirme', url: '/panel/crm/takas-eslesme', parentKey: 'crm-customers' },

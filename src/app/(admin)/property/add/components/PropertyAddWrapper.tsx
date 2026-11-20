@@ -28,8 +28,24 @@ const PropertyAddWrapper = () => {
   const [copied, setCopied] = useState<PropertyForForm | null>(null)
   const [copyLoading, setCopyLoading] = useState(true)
   const [copyError, setCopyError] = useState('')
+  const [sourceOfferId, setSourceOfferId] = useState<string | null>(null)
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('copyFrom')
+    const search = new URLSearchParams(window.location.search)
+    const offerId = search.get('fromOffer')
+    if (offerId) {
+      // "İlana çevir": the listing form is filled from a property a customer offered us.
+      fetch(`/api/crm/property-offers/${encodeURIComponent(offerId)}/listing-draft`, { cache: 'no-store' })
+        .then(async (r) => {
+          const d = await r.json()
+          if (!r.ok) throw new Error(d.error || 'Sunulan mülk yüklenemedi')
+          setCopied(d.property)
+          setSourceOfferId(d.offerId)
+        })
+        .catch((e) => setCopyError(e.message))
+        .finally(() => setCopyLoading(false))
+      return
+    }
+    const id = search.get('copyFrom')
     if (!id) { setCopyLoading(false); return }
     fetch(`/api/properties/${encodeURIComponent(id)}`).then(async r => { const p = await r.json(); if (!r.ok) throw new Error(p.error || 'İlan yüklenemedi'); setCopied({...p, title: `${p.title} — Yeni ilan`, status: 'Draft', publishOnWebsite: false, mainimage: null, images: [], promoVideo: null, ownerCustomerId: null, ownerName: null, ownerPhone: null, ownerEmail: null, legalNotes: null, financialNote: null, documents: [], extra: null}) }).catch(e=>setCopyError(e.message)).finally(()=>setCopyLoading(false))
   }, [])
@@ -58,7 +74,13 @@ const PropertyAddWrapper = () => {
         status={preview.status}
       />
       <Col xl={9} lg={8}>
-        {copyError && <div className="alert alert-danger">{copyError}</div>}{copyLoading ? <p>İlan formu hazırlanıyor…</p> : <PropertyAdd initialData={copied} onPreviewChange={setPreview} />}
+        {copyError && <div className="alert alert-danger">{copyError}</div>}
+        {sourceOfferId && !copyLoading && (
+          <div className="alert alert-info">
+            Form, müşterinin sunduğu mülkten dolduruldu; mal sahibi ve fotoğraflar bağlandı. Eksikleri tamamlayıp kaydedin — ilan <strong>taslak</strong> olarak açılır, sunulan mülk de &quot;Anlaşıldı&quot; olarak işaretlenir.
+          </div>
+        )}
+        {copyLoading ? <p>İlan formu hazırlanıyor…</p> : <PropertyAdd initialData={copied} sourceOfferId={sourceOfferId} onPreviewChange={setPreview} />}
       </Col>
     </Row>
   )

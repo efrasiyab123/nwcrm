@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Button, Modal, Form, Alert } from 'react-bootstrap'
+import DuplicatePhoneHint from '@/components/crm/DuplicatePhoneHint'
 
 type Owner = { id: string; adSoyad: string; telefon: string; email: string }
 export default function QuickPropertyOwner({ name, phone, onSelect }: { name: string; phone: string; onSelect: (owner: Owner) => void }) {
@@ -78,6 +79,14 @@ export default function QuickPropertyOwner({ name, phone, onSelect }: { name: st
           <Form.Group className="mb-3" controlId="quick-owner-phone">
             <Form.Label>Telefon (isteğe bağlı)</Form.Label>
             <Form.Control type="tel" value={draft.telefon} disabled={busy} onChange={(e) => setDraft({ ...draft, telefon: e.target.value })} />
+            <DuplicatePhoneHint
+              phone={draft.telefon}
+              useLabel="Mal sahibi olarak bu kaydı seç"
+              onUseExisting={(c) => {
+                onSelect({ id: c.id, adSoyad: c.adSoyad, telefon: c.telefon, email: c.email })
+                setShow(false)
+              }}
+            />
           </Form.Group>
           <Form.Group controlId="quick-owner-email">
             <Form.Label>E-posta (isteğe bağlı)</Form.Label>

@@ -25,6 +25,8 @@ type Demand = {
   note: string
   latitude: number | null
   longitude: number | null
+  matchCount?: number
+  topMatches?: Array<{ id: string; title: string; score: number }>
 }
 
 const CATEGORY_LABELS: Record<string, string> = { Ticari: 'İş Yeri', Arsa: 'Arsa / Tarla', Turistik: 'Turistik Tesis', Devremulk: 'Devremülk' }
@@ -166,6 +168,7 @@ export default function CustomerDemands() {
                   <th>Oda</th>
                   <th>m²</th>
                   <th>Not</th>
+                  <th>Uyan ilanlar</th>
                   <th className="text-end">İşlem</th>
                 </tr>
               </thead>
@@ -192,6 +195,34 @@ export default function CustomerDemands() {
                     <td className="text-nowrap">{span(d.minM2, d.maxM2, 'm²')}</td>
                     <td className="small text-muted" style={{ maxWidth: 260 }}>
                       {d.note || '—'}
+                    </td>
+                    <td style={{ minWidth: 170 }}>
+                      {!d.matchCount ? (
+                        <span className="small text-muted">Uyan ilan yok</span>
+                      ) : (
+                        <details>
+                          <summary className="fw-semibold text-success" style={{ cursor: 'pointer' }}>
+                            {d.matchCount} ilan uyuyor
+                          </summary>
+                          <ul className="list-unstyled small mb-0 mt-1">
+                            {(d.topMatches ?? []).map((m) => (
+                              <li key={m.id} className="mb-1">
+                                <Link href={`/property/details/${m.id}`} target="_blank">
+                                  {m.title}
+                                </Link>
+                                <Badge bg={m.score >= 80 ? 'success' : 'warning'} text={m.score >= 80 ? undefined : 'dark'} className="ms-1">
+                                  %{m.score}
+                                </Badge>
+                              </li>
+                            ))}
+                            {d.matchCount > (d.topMatches?.length ?? 0) && (
+                              <li>
+                                <Link href="/panel/crm/akilli-eslesme">+{d.matchCount - (d.topMatches?.length ?? 0)} ilan daha</Link>
+                              </li>
+                            )}
+                          </ul>
+                        </details>
+                      )}
                     </td>
                     <td className="text-end text-nowrap">
                       <Link href={`/customers/details?id=${d.customerId}`} className="btn btn-sm btn-outline-primary">

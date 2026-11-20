@@ -224,9 +224,11 @@ type PropertyAddProps = {
   initialData?: PropertyForForm | null
   propertyId?: string | null
   latestInspection?: InspectionSummary
+  /** Property a customer offered us that this new listing is created from ("İlana çevir"). */
+  sourceOfferId?: string | null
 }
 
-const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspection = null }: PropertyAddProps) => {
+const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspection = null, sourceOfferId = null }: PropertyAddProps) => {
   const router = useRouter()
   const { data: session } = useSession()
   const [draftAvailable, setDraftAvailable] = useState(false)
@@ -403,9 +405,15 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
   const applyAddressToForm = (address: string, city?: string, district?: string, neighborhood?: string, country?: string) => {
     setValue('address', address, { shouldDirty: true })
     if (address) setAddressQuery(address)
-    if (city) setValue('city', city, { shouldDirty: true })
-    if (district) setValue('district', district, { shouldDirty: true })
-    if (neighborhood) setValue('neighborhood', neighborhood, { shouldDirty: true })
+    if (city) {
+      // A new map point replaces the whole location, so an old district/neighbourhood must not linger.
+      setValue('city', city, { shouldDirty: true })
+      setValue('district', district ?? '', { shouldDirty: true })
+      setValue('neighborhood', neighborhood ?? '', { shouldDirty: true })
+    } else {
+      if (district) setValue('district', district, { shouldDirty: true })
+      if (neighborhood) setValue('neighborhood', neighborhood, { shouldDirty: true })
+    }
     if (country) setValue('country', country, { shouldDirty: true })
   }
 
@@ -538,6 +546,7 @@ const PropertyAdd = ({ onPreviewChange, initialData, propertyId, latestInspectio
               promoVideo: promoVideo || null,
               ownerCustomerId,
               documents,
+              ...(!isEdit && sourceOfferId ? { sourceOfferId } : {}),
               extra: {
                 ...rest,
                 coverPhotoName: coverName,

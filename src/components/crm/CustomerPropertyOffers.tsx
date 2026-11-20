@@ -6,12 +6,14 @@ import { OFFER_STATUSES, type OfferInput } from '@/lib/customer-property-offers'
 import PropertyOfferFields, { Field, OfferPhotos, emptyOfferDraft, offerPayload, type OfferDraft } from './PropertyOfferFields'
 import PropertyResultsMap, { type MapPoint } from '@/app/(admin)/property/components/PropertyResultsMap'
 import { propertyTypeLabel } from '@/lib/property-taxonomy'
+import OfferBuyersModal from './OfferBuyersModal'
 
 type CustomerOption = { id: string; adSoyad: string }
 type Offer = OfferInput & {
   id: string
   updatedAt: string
   createdAt: string
+  convertedPropertyId?: string | null
   customer: CustomerOption
   createdBy: { firstName: string | null; lastName: string | null; email: string }
 }
@@ -106,6 +108,7 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
     [formError, setFormError] = useState(''),
     [success, setSuccess] = useState('')
   const formId = useId()
+  const [buyersFor, setBuyersFor] = useState<{ id: string; title: string } | null>(null)
   const [view, setView] = useState<'list' | 'map'>('list'),
     [points, setPoints] = useState<MapPoint[]>([]),
     [mapNote, setMapNote] = useState('')
@@ -314,9 +317,25 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
                         <Link href={`/customers/details?id=${o.customer.id}`} className="small mb-3">
                           Sunan: {o.customer.adSoyad}
                         </Link>
-                        <Button variant="outline-primary" className="mt-auto" onClick={() => start(o)}>
-                          Detay / düzenle
-                        </Button>
+                        <div className="mt-auto d-grid gap-2">
+                          <Button variant="outline-primary" onClick={() => start(o)}>
+                            Detay / düzenle
+                          </Button>
+                          <div className="d-flex gap-2">
+                            <Button variant="soft-success" size="sm" className="flex-fill" onClick={() => setBuyersFor({ id: o.id, title: o.title })}>
+                              Arayan müşteriler
+                            </Button>
+                            {o.convertedPropertyId ? (
+                              <Link href={`/property/details/${o.convertedPropertyId}`} className="btn btn-soft-secondary btn-sm flex-fill">
+                                İlanı aç
+                              </Link>
+                            ) : (
+                              <Link href={`/property/add?fromOffer=${encodeURIComponent(o.id)}`} className="btn btn-soft-primary btn-sm flex-fill">
+                                İlana çevir
+                              </Link>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </article>
                   </div>
@@ -339,6 +358,7 @@ export default function CustomerPropertyOffers({ customerId, customerName }: { c
           </>
         )}
       </Card.Body>
+      <OfferBuyersModal offerId={buyersFor?.id ?? null} title={buyersFor?.title ?? ''} onHide={() => setBuyersFor(null)} />
       <Modal show={open} onHide={() => !busy && setOpen(false)} size="xl" centered scrollable backdrop="static">
         <Modal.Header closeButton={!busy}>
           <Modal.Title>{editing ? 'Sunulan mülk · Detay ve düzenleme' : 'Müşterinin sunduğu yeni mülk'}</Modal.Title>

@@ -11,7 +11,9 @@ export function buildCustomerListWhere(
   if (tip) where.tip = tip === 'Kişi' ? 'Kisi' : tip
   const rol = typeof params.rol === 'string' ? params.rol.trim().toUpperCase() : ''
   // Owners created before the merge carry tip "Malik" instead of the role.
-  if (rol === 'OWNER') where.OR = [{ roles: { has: 'OWNER' } }, { tip: 'Malik' }]
+  // A customer who owns a listing or has offered us a property is an owner too, even without the role.
+  if (rol === 'OWNER')
+    where.OR = [{ roles: { has: 'OWNER' } }, { tip: 'Malik' }, { ownedProperties: { some: {} } }, { propertyOffers: { some: {} } }]
   else if (['BUYER', 'TENANT', 'INVESTOR'].includes(rol)) where.roles = { has: rol }
   const durum = typeof params.durum === 'string' ? params.durum.trim() : ''
   if (durum) where.durum = durum

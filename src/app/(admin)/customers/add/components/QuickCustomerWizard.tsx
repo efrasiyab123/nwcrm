@@ -1,5 +1,6 @@
 'use client'
 
+import DuplicatePhoneHint from '@/components/crm/DuplicatePhoneHint'
 import { useId, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -72,6 +73,7 @@ export default function QuickCustomerWizard() {
                 <Form.Group controlId={`${formId}-phone`}>
                   <Form.Label>Telefon</Form.Label>
                   <Form.Control type="tel" inputMode="tel" value={telefon} maxLength={30} placeholder="0532 000 00 00" onChange={(e) => { setTelefon(e.target.value); setError('') }} />
+                  <DuplicatePhoneHint phone={telefon} />
                 </Form.Group>
               </Col>
               <Col md={6}>

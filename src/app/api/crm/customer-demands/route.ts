@@ -6,6 +6,10 @@ import { customerOfficeWhere } from '@/lib/office-scope'
 import { crmCurrentMember } from '@/lib/crm-current-member'
 import { activeDemands } from '@/lib/customer-demand-report'
 import { categoryOf, plainText } from '@/lib/property-taxonomy'
+import { scoreTalepWithProperty } from '@/lib/smart-match/scoring'
+import { loadMatchRates } from '@/lib/smart-match/rates'
+import { MIN_MATCH_SCORE } from '@/lib/property-customer-matches'
+import type { TalepLike } from '@/lib/smart-match/types'
 
 // What customers are looking for: every active request ("talep") of the customers the
 // signed-in member may see, as one searchable list. Shown next to the offered properties.
@@ -31,6 +35,8 @@ export async function GET(req: NextRequest) {
       durum: { not: 'Pasif' },
     }
     const items: Array<Record<string, unknown>> = []
+    // The request itself, kept beside each row so the listing match can be scored for the shown page.
+    const talepOf = new Map<Record<string, unknown>, Record<string, unknown>>()
     let cursor: string | undefined
     for (;;) {
       const rows = await prisma.customer.findMany({
@@ -46,7 +52,7 @@ export async function GET(req: NextRequest) {
           if (category && categoryOf(text(t.kategori)) !== category) continue
           const place = [t.sehir, t.ilce, t.mahalle, t.semtBolge].map(text).filter(Boolean)
           if (q && !plainText([row.adSoyad, row.telefon, ...place, text(t.kategori), text(t.aciklama), text(t.ozelKriterler)].join(' ')).includes(q)) continue
-          items.push({
+          const item: Record<string, unknown> = {
             customerId: row.id,
             customerName: row.adSoyad,
             customerPhone: row.telefon,
@@ -65,7 +71,9 @@ export async function GET(req: NextRequest) {
             latitude: coordinate(t.lat),
             longitude: coordinate(t.lng),
             updatedAt: row.updatedAt,
-          })
+          }
+          items.push(item)
+          talepOf.set(item, t)
         }
       }
       if (rows.length < 1000) break
@@ -78,7 +86,31 @@ export async function GET(req: NextRequest) {
       const located = items.filter((i) => i.latitude != null && i.longitude != null)
       return NextResponse.json({ points: located.slice(0, 500), located: located.length, total: items.length })
     }
-    return NextResponse.json({ items: items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: items.length, page, pageSize: PAGE_SIZE })
+    const pageItems = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+
+    // Active listings that fit each request on this page, scored with the "Akıllı Eşleşme" rules.
+    const [properties, rates] = await Promise.all([
+      prisma.property.findMany({
+        where: { deletedAt: null, status: { in: ['Active', 'Aktif'] } },
+        select: {
+          id: true, title: true, type: true, propertyType: true, status: true, city: true, district: true, neighborhood: true,
+          price: true, currency: true, latitude: true, longitude: true, sqftGross: true, bedrooms: true, bathrooms: true, rooms: true,
+        },
+      }),
+      loadMatchRates(),
+    ])
+    const listings = properties.map((p) => ({ ...p, price: p.price == null ? null : Number(p.price) }))
+    const withMatches = pageItems.map((item) => {
+      const raw = talepOf.get(item) ?? {}
+      // Requests without a status count as active in this list; the scoring rules expect it spelled out.
+      const talep = { ...raw, durum: text(raw.durum) || 'Aktif' } as TalepLike
+      const fits = listings
+        .map((p) => ({ id: p.id, title: p.title, score: Math.round(scoreTalepWithProperty(talep, p, rates).score) }))
+        .filter((m) => m.score >= MIN_MATCH_SCORE)
+        .sort((a, b) => b.score - a.score)
+      return { ...item, matchCount: fits.length, topMatches: fits.slice(0, 5) }
+    })
+    return NextResponse.json({ items: withMatches, total: items.length, page, pageSize: PAGE_SIZE })
   } catch (e) {
     console.error('Customer demands error:', e)
     return NextResponse.json({ error: 'Talepler yüklenemedi' }, { status: 500 })

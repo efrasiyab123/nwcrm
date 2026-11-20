@@ -1,6 +1,6 @@
 'use client'
 import { useId, useState } from 'react'
-import { Alert, Button, Form } from 'react-bootstrap'
+import { Alert, Button, Form, InputGroup } from 'react-bootstrap'
 import dynamic from 'next/dynamic'
 import { OFFER_TYPES, type OfferInput } from '@/lib/customer-property-offers'
 import { PROPERTY_CATEGORIES } from '@/lib/property-taxonomy'
@@ -81,6 +81,69 @@ export function Field({
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
       />
+    </Form.Group>
+  )
+}
+
+const CURRENCY_SIGN: Record<string, string> = { TRY: '₺', USD: '$', EUR: '€', GBP: '£' }
+
+/** "2500000" → "2,5 milyon ₺" so a missing or extra zero is obvious while typing. */
+function moneyInWords(n: number, currency: string) {
+  const sign = CURRENCY_SIGN[currency] ?? currency
+  const fmt = (v: number) => v.toLocaleString('tr-TR', { maximumFractionDigits: 2 })
+  if (n >= 1_000_000_000) return `${fmt(n / 1_000_000_000)} milyar ${sign}`
+  if (n >= 1_000_000) return `${fmt(n / 1_000_000)} milyon ${sign}`
+  if (n >= 1_000) return `${fmt(n / 1_000)} bin ${sign}`
+  return `${fmt(n)} ${sign}`
+}
+
+/**
+ * Price input that shows thousands separators (1.250.000) while typing.
+ * The draft keeps plain digits ("1250000"), which is what the API expects.
+ */
+export function MoneyField({
+  label,
+  value,
+  currency,
+  onChange,
+  onCurrencyChange,
+  placeholder = '',
+}: {
+  label: string
+  value: string
+  currency: string
+  onChange: (v: string) => void
+  onCurrencyChange: (v: string) => void
+  placeholder?: string
+}) {
+  const id = useId()
+  // Stored values may come back from the database as "2500000.00"; read them as numbers, not digit strings.
+  const amount = value === '' ? null : Math.round(Number(value))
+  const shown = amount != null && Number.isFinite(amount) ? amount.toLocaleString('tr-TR') : ''
+  return (
+    <Form.Group controlId={id} className="col-md-6">
+      <Form.Label>{label}</Form.Label>
+      <InputGroup>
+        <Form.Control
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          value={shown}
+          placeholder={placeholder}
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 15)
+            onChange(digits)
+          }}
+        />
+        <Form.Select aria-label="Para birimi" value={currency} onChange={(e) => onCurrencyChange(e.target.value)} style={{ maxWidth: 100 }}>
+          {['TRY', 'USD', 'EUR', 'GBP'].map((c) => (
+            <option key={c} value={c}>
+              {CURRENCY_SIGN[c]} {c}
+            </option>
+          ))}
+        </Form.Select>
+      </InputGroup>
+      {amount != null && amount > 0 && <Form.Text className="text-muted">{moneyInWords(amount, currency)}</Form.Text>}
     </Form.Group>
   )
 }
@@ -265,7 +328,7 @@ export default function PropertyOfferFields({
   allowExchangeType?: boolean
 }) {
   const formId = useId()
-  const hasExtra = Boolean(draft.parcel || draft.address || draft.description || draft.currency !== 'TRY')
+  const hasExtra = Boolean(draft.parcel || draft.address || draft.description)
   const [showMore, setShowMore] = useState(!simple || hasExtra)
   return (
     <div className="row g-3">
@@ -298,12 +361,13 @@ export default function PropertyOfferFields({
       <Field label="İl / bölge" required value={draft.city} onChange={(v) => onChange('city', v)} maxLength={100} />
       <Field label="İlçe" value={draft.district} onChange={(v) => onChange('district', v)} maxLength={100} />
       <Field label="Mahalle / mevki" value={draft.neighborhood} onChange={(v) => onChange('neighborhood', v)} maxLength={150} />
-      <Field
+      <MoneyField
         label={draft.transactionType === 'RENT' ? 'İstenen aylık kira' : 'İstenen fiyat / değeri'}
-        type="number"
         value={draft.price}
+        currency={draft.currency}
         onChange={(v) => onChange('price', v)}
-        placeholder="Bilinmiyorsa boş bırakın"
+        onCurrencyChange={(v) => onChange('currency', v)}
+        placeholder="Örn. 2.500.000 — bilinmiyorsa boş"
       />
       <Field label="Brüt alan (m²)" type="number" value={draft.area} onChange={(v) => onChange('area', v)} />
       <Field label="Oda sayısı" value={draft.rooms} onChange={(v) => onChange('rooms', v)} maxLength={40} placeholder="Örn. 3+1" />
@@ -311,21 +375,13 @@ export default function PropertyOfferFields({
       {simple && (
         <div className="col-12">
           <Button type="button" variant="link" className="px-0" aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
-            {showMore ? 'Ek bilgileri gizle' : 'Ada/parsel, açık adres, para birimi, özellikler…'}
+            {showMore ? 'Ek bilgileri gizle' : 'Ada/parsel, açık adres, özellikler…'}
           </Button>
         </div>
       )}
       {showMore && (
         <>
           <Field label="Ada / parsel" value={draft.parcel} onChange={(v) => onChange('parcel', v)} maxLength={100} />
-          <Form.Group className="col-md-6" controlId={`${formId}-currency`}>
-            <Form.Label>Para birimi</Form.Label>
-            <Form.Select value={draft.currency} onChange={(e) => onChange('currency', e.target.value)}>
-              {['TRY', 'USD', 'EUR', 'GBP'].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Form.Select>
-          </Form.Group>
           <Field label="Açık adres" wide value={draft.address} onChange={(v) => onChange('address', v)} maxLength={1000} />
           <Field
             label="Mülkün özellikleri"

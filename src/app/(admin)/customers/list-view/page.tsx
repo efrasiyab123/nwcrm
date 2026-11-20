@@ -38,6 +38,7 @@ const CustomersListPage = async ({ searchParams }: { searchParams: SearchParams 
     orderBy: { createdAt: 'desc' },
     skip,
     take: pageSize,
+    include: { _count: { select: { ownedProperties: true, propertyOffers: true } } },
   })
 
   const serialized = customerData.map((c) => ({

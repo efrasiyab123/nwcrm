@@ -51,8 +51,19 @@ type CustomerRow = {
   ozelNot: string | null
   talepler: unknown
   timeline: unknown
+  roles?: string[]
+  _count?: { ownedProperties: number; propertyOffers: number }
   createdAt: Date
   updatedAt: Date
+}
+
+/** Owners live in the customer list; this decides the "Mal sahibi" badge. */
+function ownerInfo(item: CustomerRow) {
+  const listings = item._count?.ownedProperties ?? 0
+  const offers = item._count?.propertyOffers ?? 0
+  const isOwner = (item.roles ?? []).includes('OWNER') || item.tip === 'Malik' || listings > 0 || offers > 0
+  const detail = [listings ? `${listings} ilan` : '', offers ? `${offers} sunulan mülk` : ''].filter(Boolean).join(', ')
+  return { isOwner, detail }
 }
 
 type TalepLike = {
@@ -524,6 +535,18 @@ export default function CustomerListTable({
                                 <Link href={`/customers/details?id=${item.id}`} className="text-dark fw-medium fs-15">
                                   {item.adSoyad}
                                 </Link>
+                                {(() => {
+                                  const owner = ownerInfo(item)
+                                  return owner.isOwner ? (
+                                    <span
+                                      className="badge bg-warning-subtle text-warning ms-2 align-middle"
+                                      title={owner.detail ? `Mal sahibi: ${owner.detail}` : 'Mal sahibi'}
+                                    >
+                                      <IconifyIcon icon="ri:key-2-line" className="me-1" />
+                                      Mal sahibi
+                                    </span>
+                                  ) : null
+                                })()}
                                 {item.firmaAdi ? <div className="small text-muted">{item.firmaAdi}</div> : null}
                               </div>
                             </div>

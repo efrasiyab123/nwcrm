@@ -7,6 +7,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
 import { propertyVideo } from '@/lib/property-media'
 import { logPersonnelAction } from '@/lib/personnel-action-log'
+import { visibleOfferWhere } from '@/lib/offer-access'
 
 function normalizeUploadRef(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -171,6 +172,13 @@ export async function POST(req: NextRequest) {
       if (urls.length > 0) {
         await tx.propertyImage.createMany({
           data: urls.map((url: string) => ({ propertyId: created.id, url })),
+        })
+      }
+      // "İlana çevir": the offered property now has a listing; it is marked agreed and linked once.
+      if (typeof body.sourceOfferId === 'string' && body.sourceOfferId.trim()) {
+        await tx.customerPropertyOffer.updateMany({
+          where: { AND: [visibleOfferWhere(actor, body.sourceOfferId.trim()), { convertedPropertyId: null }] },
+          data: { convertedPropertyId: created.id, status: 'AGREED' },
         })
       }
       // Whoever owns a listing shows up under customers as "mal sahibi".
