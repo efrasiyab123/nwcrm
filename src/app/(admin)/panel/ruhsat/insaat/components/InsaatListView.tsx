@@ -1,7 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Badge, Button, Card, Col, Form, Modal, Row, Table } from 'react-bootstrap'
+import { useRouter } from 'next/navigation'
+import { Badge, Button, Card, Col, Form, Row, Table } from 'react-bootstrap'
+import { BUILDING_STAGES, BUILDING_STAGE_KEYS, BUILDING_STATUSES, FINAL_STAGE, buildingStatus, daysUntil, permitDeadlines, stageIndex } from '@/lib/building-permit'
+import InsaatFormModal, { EMPTY_INSAAT_FORM, type InsaatForm } from './InsaatFormModal'
 
 type BuildingProject = {
   id: string
@@ -11,7 +14,6 @@ type BuildingProject = {
   neighborhood: string | null
   block: string | null
   parcel: string | null
-  municipality: string | null
   ownerName: string | null
   contractorName: string | null
   floorCount: number | null
@@ -20,67 +22,37 @@ type BuildingProject = {
   permitNo: string | null
   permitDate: string | null
   status: string
+  stage: string
+  progress: number
+  constructionStartDate: string | null
+  occupancyPermitDate: string | null
+  missingDocCount: number
+  requiredDocCount: number
+  documentCount: number
   updatedAt: string
-}
-
-const STATUS: Record<string, { label: string; bg: string }> = {
-  HAZIRLIK: { label: 'Hazırlık', bg: 'secondary' },
-  BASVURU: { label: 'Başvuruda', bg: 'info' },
-  EKSIK: { label: 'Eksik Belge', bg: 'danger' },
-  ONAYLANDI: { label: 'Ruhsat Alındı', bg: 'primary' },
-  INSAATTA: { label: 'İnşaatta', bg: 'warning' },
-  ISKAN: { label: 'İskân Aşamasında', bg: 'info' },
-  TAMAMLANDI: { label: 'Tamamlandı', bg: 'success' },
-  IPTAL: { label: 'İptal', bg: 'dark' },
-}
-
-const BUILDING_CLASSES = ['1A', '1B', '2A', '2B', '2C', '3A', '3B', '3C', '4A', '4B', '4C', '5A', '5B', '5C', '5D']
-
-const EMPTY_FORM = {
-  name: '',
-  status: 'HAZIRLIK',
-  city: 'Konya',
-  district: '',
-  neighborhood: '',
-  block: '',
-  parcel: '',
-  municipality: '',
-  address: '',
-  ownerName: '',
-  contractorName: '',
-  inspectionFirm: '',
-  buildingClass: '',
-  floorCount: '',
-  unitCount: '',
-  constructionArea: '',
-  permitNo: '',
-  applicationDate: '',
-  permitDate: '',
-  note: '',
 }
 
 const dateText = (v?: string | null) => (v ? new Date(v).toLocaleDateString('tr-TR') : '—')
 const join = (...parts: (string | null)[]) => parts.filter(Boolean).join(' / ') || '—'
 
 export default function InsaatListView() {
+  const router = useRouter()
   const [list, setList] = useState<BuildingProject[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
-
+  const [stage, setStage] = useState('')
   const [showCreate, setShowCreate] = useState(false)
-  const [form, setForm] = useState(EMPTY_FORM)
-  const [saving, setSaving] = useState(false)
-  const [formError, setFormError] = useState('')
 
-  const load = useCallback(async (query: string, st: string) => {
+  const load = useCallback(async (query: string, st: string, sg: string) => {
     setLoading(true)
     setError('')
     try {
       const params = new URLSearchParams()
       if (query) params.set('q', query)
       if (st) params.set('status', st)
+      if (sg) params.set('stage', sg)
       const res = await fetch(`/api/ruhsat/insaat?${params.toString()}`, { cache: 'no-store' })
       const data = await res.json()
       if (!res.ok) throw new Error(data?.error || 'Liste alınamadı')
@@ -93,43 +65,24 @@ export default function InsaatListView() {
   }, [])
 
   useEffect(() => {
-    const t = setTimeout(() => load(q.trim(), status), 300)
+    const t = setTimeout(() => load(q.trim(), status, stage), 300)
     return () => clearTimeout(t)
-  }, [q, status, load])
+  }, [q, status, stage, load])
 
-  const set = (key: keyof typeof EMPTY_FORM) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-    setForm((f) => ({ ...f, [key]: e.target.value }))
-
-  const openCreate = () => {
-    setForm(EMPTY_FORM)
-    setFormError('')
-    setShowCreate(true)
+  const create = async (form: InsaatForm) => {
+    const res = await fetch('/api/ruhsat/insaat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(form),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(data?.error || 'Kaydedilemedi')
+    setShowCreate(false)
+    // Straight into the new file so documents can be added right away.
+    router.push(`/panel/ruhsat/insaat/${data.id}`)
   }
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!form.name.trim()) {
-      setFormError('İnşaat adı zorunlu')
-      return
-    }
-    setSaving(true)
-    setFormError('')
-    try {
-      const res = await fetch('/api/ruhsat/insaat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data?.error || 'Kaydedilemedi')
-      setShowCreate(false)
-      await load(q.trim(), status)
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Kaydedilemedi')
-    } finally {
-      setSaving(false)
-    }
-  }
+  const open = (id: string) => router.push(`/panel/ruhsat/insaat/${id}`)
 
   return (
     <>
@@ -139,13 +92,13 @@ export default function InsaatListView() {
             <h4 className="card-title mb-0">İnşaatlar</h4>
             <p className="small text-muted mb-0">Yapı ruhsatı ve iskân sürecindeki inşaatlar</p>
           </div>
-          <Button variant="primary" onClick={openCreate}>
+          <Button variant="primary" onClick={() => setShowCreate(true)}>
             + İnşaat Ekle
           </Button>
         </Card.Header>
         <Card.Body className="border-bottom">
           <Row className="g-2">
-            <Col md={6}>
+            <Col md={6} lg={5}>
               <Form.Control
                 size="sm"
                 value={q}
@@ -154,11 +107,21 @@ export default function InsaatListView() {
               />
             </Col>
             <Col md={3}>
+              <Form.Select size="sm" value={stage} onChange={(e) => setStage(e.target.value)}>
+                <option value="">Tüm aşamalar</option>
+                {[...BUILDING_STAGES, FINAL_STAGE].map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </Form.Select>
+            </Col>
+            <Col md={3}>
               <Form.Select size="sm" value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="">Tüm durumlar</option>
-                {Object.entries(STATUS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v.label}
+                {BUILDING_STATUSES.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
                   </option>
                 ))}
               </Form.Select>
@@ -179,28 +142,29 @@ export default function InsaatListView() {
                   <th className="text-center">B.B.</th>
                   <th className="text-end">İnşaat Alanı</th>
                   <th>Ruhsat No</th>
-                  <th>Ruhsat Tarihi</th>
+                  <th>Aşama</th>
+                  <th className="text-center">Belgeler</th>
                   <th>Durum</th>
                 </tr>
               </thead>
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={11} className="text-muted p-3">
+                    <td colSpan={12} className="text-muted p-3">
                       Yükleniyor...
                     </td>
                   </tr>
                 )}
                 {!loading && error && (
                   <tr>
-                    <td colSpan={11} className="text-danger p-3">
+                    <td colSpan={12} className="text-danger p-3">
                       {error}
                     </td>
                   </tr>
                 )}
                 {!loading && !error && list.length === 0 && (
                   <tr>
-                    <td colSpan={11} className="text-muted p-3">
+                    <td colSpan={12} className="text-muted p-3">
                       Henüz inşaat eklenmemiş. Sağ üstteki “İnşaat Ekle” ile başlayın.
                     </td>
                   </tr>
@@ -208,9 +172,14 @@ export default function InsaatListView() {
                 {!loading &&
                   !error &&
                   list.map((r) => {
-                    const st = STATUS[r.status] || { label: r.status, bg: 'secondary' }
+                    const st = buildingStatus(r.status, r.stage)
+                    const idx = stageIndex(r.stage)
+                    const done = r.stage === FINAL_STAGE.key
+                    const deadlines = permitDeadlines(r)
+                    const nextDeadline = [deadlines?.startBy, deadlines?.finishBy].filter((d): d is Date => !!d).sort((a, b) => +a - +b)[0]
+                    const left = nextDeadline ? daysUntil(nextDeadline) : null
                     return (
-                      <tr key={r.id}>
+                      <tr key={r.id} role="button" onClick={() => open(r.id)}>
                         <td className="fw-semibold">{r.name}</td>
                         <td>{join(r.city, r.district, r.neighborhood)}</td>
                         <td>{r.block || r.parcel ? `${r.block || '—'} / ${r.parcel || '—'}` : '—'}</td>
@@ -219,10 +188,46 @@ export default function InsaatListView() {
                         <td className="text-center">{r.floorCount ?? '—'}</td>
                         <td className="text-center">{r.unitCount ?? '—'}</td>
                         <td className="text-end">{r.constructionArea != null ? `${r.constructionArea.toLocaleString('tr-TR')} m²` : '—'}</td>
-                        <td>{r.permitNo || '—'}</td>
-                        <td>{dateText(r.permitDate)}</td>
                         <td>
-                          <Badge bg={st.bg}>{st.label}</Badge>
+                          {r.permitNo || '—'}
+                          {r.permitDate && <div className="small text-muted">{dateText(r.permitDate)}</div>}
+                        </td>
+                        <td style={{ minWidth: 150 }}>
+                          <div className="small fw-semibold">
+                            {done ? 'Tamamlandı' : `${idx + 1}/${BUILDING_STAGE_KEYS.length - 1} · ${BUILDING_STAGES[idx]?.short}`}
+                            {r.stage === 'INSAAT' && ` · %${r.progress}`}
+                          </div>
+                          <div className="d-flex gap-1 mt-1">
+                            {BUILDING_STAGES.map((s, i) => (
+                              <span
+                                key={s.key}
+                                title={s.label}
+                                className={`rounded-pill flex-fill ${i < idx || done ? 'bg-success' : i === idx ? 'bg-primary' : 'bg-secondary bg-opacity-25'}`}
+                                style={{ height: 4 }}
+                              />
+                            ))}
+                          </div>
+                          {left !== null && left <= 180 && (
+                            <div className={`small mt-1 ${left < 0 ? 'text-danger fw-semibold' : left <= 90 ? 'text-danger' : 'text-warning'}`}>
+                              {left < 0 ? `Yasal süre ${-left} gün geçti` : `Yasal süreye ${left} gün`}
+                            </div>
+                          )}
+                        </td>
+                        <td className="text-center">
+                          {done || r.stage === 'INSAAT' ? (
+                            <span className="text-muted">—</span>
+                          ) : r.missingDocCount > 0 ? (
+                            <Badge bg="danger-subtle" text="danger" title="Eksik belge sayısı">
+                              {r.missingDocCount} eksik
+                            </Badge>
+                          ) : (
+                            <Badge bg="success-subtle" text="success">
+                              Tamam
+                            </Badge>
+                          )}
+                        </td>
+                        <td>
+                          <Badge bg={done ? 'success' : st.bg}>{done ? 'Tamamlandı' : st.label}</Badge>
                         </td>
                       </tr>
                     )
@@ -231,141 +236,10 @@ export default function InsaatListView() {
             </Table>
           </div>
         </Card.Body>
-        {!loading && !error && list.length > 0 && (
-          <Card.Footer className="small text-muted">Toplam {list.length} inşaat</Card.Footer>
-        )}
+        {!loading && !error && list.length > 0 && <Card.Footer className="small text-muted">Toplam {list.length} inşaat</Card.Footer>}
       </Card>
 
-      <Modal show={showCreate} onHide={() => !saving && setShowCreate(false)} size="lg" centered>
-        <Form onSubmit={save}>
-          <Modal.Header closeButton>
-            <Modal.Title>İnşaat Ekle</Modal.Title>
-          </Modal.Header>
-          <Modal.Body>
-            {formError && <div className="alert alert-danger py-2">{formError}</div>}
-
-            <h6 className="text-muted text-uppercase small mb-2">Genel</h6>
-            <Row className="g-2 mb-3">
-              <Col md={8}>
-                <Form.Label className="small">İnşaat Adı *</Form.Label>
-                <Form.Control value={form.name} onChange={set('name')} placeholder="Örn. Hocacihan Konutları" autoFocus />
-              </Col>
-              <Col md={4}>
-                <Form.Label className="small">Durum</Form.Label>
-                <Form.Select value={form.status} onChange={set('status')}>
-                  {Object.entries(STATUS).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v.label}
-                    </option>
-                  ))}
-                </Form.Select>
-              </Col>
-            </Row>
-
-            <h6 className="text-muted text-uppercase small mb-2">Konum ve Tapu</h6>
-            <Row className="g-2 mb-3">
-              <Col md={4}>
-                <Form.Label className="small">İl</Form.Label>
-                <Form.Control value={form.city} onChange={set('city')} />
-              </Col>
-              <Col md={4}>
-                <Form.Label className="small">İlçe</Form.Label>
-                <Form.Control value={form.district} onChange={set('district')} />
-              </Col>
-              <Col md={4}>
-                <Form.Label className="small">Mahalle</Form.Label>
-                <Form.Control value={form.neighborhood} onChange={set('neighborhood')} />
-              </Col>
-              <Col md={3}>
-                <Form.Label className="small">Ada</Form.Label>
-                <Form.Control value={form.block} onChange={set('block')} />
-              </Col>
-              <Col md={3}>
-                <Form.Label className="small">Parsel</Form.Label>
-                <Form.Control value={form.parcel} onChange={set('parcel')} />
-              </Col>
-              <Col md={6}>
-                <Form.Label className="small">Belediye</Form.Label>
-                <Form.Control value={form.municipality} onChange={set('municipality')} placeholder="Örn. Selçuklu Belediyesi" />
-              </Col>
-              <Col md={12}>
-                <Form.Label className="small">Adres</Form.Label>
-                <Form.Control value={form.address} onChange={set('address')} />
-              </Col>
-            </Row>
-
-            <h6 className="text-muted text-uppercase small mb-2">Taraflar</h6>
-            <Row className="g-2 mb-3">
-              <Col md={4}>
-                <Form.Label className="small">Yapı Sahibi</Form.Label>
-                <Form.Control value={form.ownerName} onChange={set('ownerName')} />
-              </Col>
-              <Col md={4}>
-                <Form.Label className="small">Müteahhit</Form.Label>
-                <Form.Control value={form.contractorName} onChange={set('contractorName')} />
-              </Col>
-              <Col md={4}>
-                <Form.Label className="small">Yapı Denetim Firması</Form.Label>
-                <Form.Control value={form.inspectionFirm} onChange={set('inspectionFirm')} />
-              </Col>
-            </Row>
-
-            <h6 className="text-muted text-uppercase small mb-2">Yapı Bilgileri</h6>
-            <Row className="g-2 mb-3">
-              <Col md={3}>
-                <Form.Label className="small">Yapı Sınıfı</Form.Label>
-                <Form.Select value={form.buildingClass} onChange={set('buildingClass')}>
-                  <option value="">Seçiniz</option>
-                  {BUILDING_CLASSES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </Form.Select>
-              </Col>
-              <Col md={3}>
-                <Form.Label className="small">Kat Adedi</Form.Label>
-                <Form.Control type="number" min={0} value={form.floorCount} onChange={set('floorCount')} />
-              </Col>
-              <Col md={3}>
-                <Form.Label className="small">Bağımsız Bölüm</Form.Label>
-                <Form.Control type="number" min={0} value={form.unitCount} onChange={set('unitCount')} />
-              </Col>
-              <Col md={3}>
-                <Form.Label className="small">İnşaat Alanı (m²)</Form.Label>
-                <Form.Control inputMode="decimal" value={form.constructionArea} onChange={set('constructionArea')} />
-              </Col>
-            </Row>
-
-            <h6 className="text-muted text-uppercase small mb-2">Ruhsat</h6>
-            <Row className="g-2 mb-3">
-              <Col md={4}>
-                <Form.Label className="small">Ruhsat No</Form.Label>
-                <Form.Control value={form.permitNo} onChange={set('permitNo')} />
-              </Col>
-              <Col md={4}>
-                <Form.Label className="small">Başvuru Tarihi</Form.Label>
-                <Form.Control type="date" value={form.applicationDate} onChange={set('applicationDate')} />
-              </Col>
-              <Col md={4}>
-                <Form.Label className="small">Ruhsat Tarihi</Form.Label>
-                <Form.Control type="date" value={form.permitDate} onChange={set('permitDate')} />
-              </Col>
-            </Row>
-
-            <Form.Label className="small">Not</Form.Label>
-            <Form.Control as="textarea" rows={2} value={form.note} onChange={set('note')} />
-          </Modal.Body>
-          <Modal.Footer>
-            <Button variant="light" onClick={() => setShowCreate(false)} disabled={saving}>
-              Vazgeç
-            </Button>
-            <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? 'Kaydediliyor...' : 'Kaydet'}
-            </Button>
-          </Modal.Footer>
-        </Form>
-      </Modal>
+      <InsaatFormModal show={showCreate} title="İnşaat Ekle" initial={EMPTY_INSAAT_FORM} onHide={() => setShowCreate(false)} onSubmit={create} />
     </>
   )
 }

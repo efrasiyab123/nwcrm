@@ -1369,15 +1369,61 @@ model BuildingProject {
   permitNo         String?
   applicationDate  DateTime?
   permitDate       DateTime?
-  status           String    @default("HAZIRLIK") // HAZIRLIK, BASVURU, EKSIK, ONAYLANDI, INSAATTA, ISKAN, TAMAMLANDI, IPTAL
+  stage            String    @default("RUHSAT") // RUHSAT, KAT_IRTIFAKI, INSAAT, ISKAN, KAT_MULKIYETI, TAMAMLANDI
+  stageStartedAt   DateTime  @default(now())
+  status           String    @default("HAZIRLIK") // aşama içi durum: HAZIRLIK, BEKLIYOR, HAZIR, BASVURU, EKSIK, DEVAM, DURDU, IPTAL
+  progress         Int       @default(0) // inşaat ilerlemesi %
+  constructionStartDate DateTime?
+  constructionEndDate   DateTime?
+  easementDate          DateTime? // kat irtifakı tescil
+  occupancyPermitNo     String? // iskân belge no
+  occupancyPermitDate   DateTime?
+  condominiumDate       DateTime? // kat mülkiyeti tescil
   note             String?   @db.Text
+  notRequiredDocs  String[]  @default([]) // belge kalemleri: "gerekli değil" işaretlenenler
   createdById      String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
+  documents BuildingProjectDocument[]
+  events    BuildingProjectEvent[]
+
+  @@index([stage, status])
   @@index([status])
   @@index([city, district])
   @@index([permitDate])
+}
+
+// Ruhsat dosyasına yüklenen belgeler; içerik private-media ile şifreli saklanır.
+model BuildingProjectDocument {
+  id               String          @id @default(cuid())
+  projectId        String
+  project          BuildingProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  docType          String // src/lib/building-permit.ts PERMIT_DOCS anahtarı
+  originalFileName String
+  mimeType         String
+  fileSize         Int
+  fileData         Bytes
+  uploadedById     String?
+  uploadedByName   String?
+  uploadedAt       DateTime        @default(now())
+
+  @@index([projectId, docType])
+}
+
+model BuildingProjectEvent {
+  id         String          @id @default(cuid())
+  projectId  String
+  project    BuildingProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  eventType  String // CREATED, UPDATED, STATUS, STAGE, PROGRESS, NOTE, UPLOAD, DOC_DELETE, DOC_NOT_REQUIRED, DOC_REQUIRED
+  note       String?         @db.Text
+  fromStatus String?
+  toStatus   String?
+  actorId    String?
+  actorName  String?
+  createdAt  DateTime        @default(now())
+
+  @@index([projectId, createdAt])
 }
 
 enum FieldInspectionStatus {

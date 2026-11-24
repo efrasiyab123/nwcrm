@@ -1,36 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-import { currentAccess } from '@/lib/access-control'
+import { BUILDING_STAGE_KEYS, BUILDING_STATUS_VALUES, missingPermitDocs, requiredDocCount } from '@/lib/building-permit'
+import { addBuildingEvent, buildingProjectFields, permitActor, serializeBuildingProject } from '@/lib/building-permit-server'
 
 // Access is enforced by proxy.ts as ruhsat.insaat.<action>.
-
-const STATUSES = ['HAZIRLIK', 'BASVURU', 'EKSIK', 'ONAYLANDI', 'INSAATTA', 'ISKAN', 'TAMAMLANDI', 'IPTAL']
-
-const text = (v: unknown) => {
-  const s = typeof v === 'string' ? v.trim() : ''
-  return s ? s : null
-}
-const int = (v: unknown) => {
-  if (v === '' || v === null || v === undefined) return null
-  const n = Number(v)
-  return Number.isInteger(n) && n >= 0 ? n : null
-}
-const decimal = (v: unknown) => {
-  if (v === '' || v === null || v === undefined) return null
-  const n = Number(String(v).replace(',', '.'))
-  return Number.isFinite(n) && n >= 0 ? n : null
-}
-const date = (v: unknown) => {
-  if (typeof v !== 'string' || !v) return null
-  const d = new Date(v)
-  return Number.isNaN(d.getTime()) ? null : d
-}
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
     const q = (searchParams.get('q') || '').trim()
     const status = (searchParams.get('status') || '').trim()
+    const stage = (searchParams.get('stage') || '').trim()
 
     const where: Record<string, unknown> = {}
     if (q) {
@@ -38,11 +18,22 @@ export async function GET(req: NextRequest) {
         [f]: { contains: q, mode: 'insensitive' },
       }))
     }
-    if (STATUSES.includes(status)) where.status = status
+    if (BUILDING_STATUS_VALUES.includes(status)) where.status = status
+    if (BUILDING_STAGE_KEYS.includes(stage)) where.stage = stage
 
-    const rows = await prisma.buildingProject.findMany({ where, orderBy: [{ updatedAt: 'desc' }], take: 500 })
+    const rows = await prisma.buildingProject.findMany({
+      where,
+      orderBy: [{ updatedAt: 'desc' }],
+      take: 500,
+      include: { documents: { select: { docType: true } } },
+    })
     return NextResponse.json({
-      list: rows.map((r) => ({ ...r, constructionArea: r.constructionArea === null ? null : Number(r.constructionArea) })),
+      list: rows.map(({ documents, ...r }) => ({
+        ...serializeBuildingProject(r),
+        missingDocCount: missingPermitDocs(r.stage, documents.map((d) => d.docType), r.notRequiredDocs).length,
+        requiredDocCount: requiredDocCount(r.stage, r.notRequiredDocs),
+        documentCount: documents.length,
+      })),
       total: rows.length,
     })
   } catch (error) {
@@ -53,38 +44,15 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const actor = await currentAccess(req)
+    const actor = await permitActor(req)
     const body = await req.json().catch(() => ({}))
-    const name = text(body?.name)
-    if (!name) return NextResponse.json({ error: 'İnşaat adı zorunlu' }, { status: 400 })
-    const status = STATUSES.includes(body?.status) ? body.status : 'HAZIRLIK'
+    const fields = buildingProjectFields(body)
+    if (!fields.name) return NextResponse.json({ error: 'İnşaat adı zorunlu' }, { status: 400 })
+    const status = ['HAZIRLIK', 'BEKLIYOR'].includes(body?.status) ? body.status : 'HAZIRLIK'
 
-    const created = await prisma.buildingProject.create({
-      data: {
-        name,
-        city: text(body.city),
-        district: text(body.district),
-        neighborhood: text(body.neighborhood),
-        block: text(body.block),
-        parcel: text(body.parcel),
-        address: text(body.address),
-        municipality: text(body.municipality),
-        ownerName: text(body.ownerName),
-        contractorName: text(body.contractorName),
-        inspectionFirm: text(body.inspectionFirm),
-        buildingClass: text(body.buildingClass),
-        floorCount: int(body.floorCount),
-        unitCount: int(body.unitCount),
-        constructionArea: decimal(body.constructionArea),
-        permitNo: text(body.permitNo),
-        applicationDate: date(body.applicationDate),
-        permitDate: date(body.permitDate),
-        status,
-        note: text(body.note),
-        createdById: actor?.id ?? null,
-      },
-    })
-    return NextResponse.json({ ...created, constructionArea: created.constructionArea === null ? null : Number(created.constructionArea) }, { status: 201 })
+    const created = await prisma.buildingProject.create({ data: { ...fields, status, createdById: actor?.id ?? null } })
+    await addBuildingEvent({ projectId: created.id, eventType: 'CREATED', toStatus: status, note: 'İnşaat kaydı oluşturuldu — Yapı Ruhsatı aşaması başladı', actor })
+    return NextResponse.json(serializeBuildingProject(created), { status: 201 })
   } catch (error) {
     console.error('Building project create error:', error)
     return NextResponse.json({ error: 'İnşaat kaydı oluşturulamadı' }, { status: 500 })
