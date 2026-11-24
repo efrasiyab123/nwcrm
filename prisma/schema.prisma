@@ -1348,6 +1348,38 @@ model ContractorProjectEvent {
   @@index([projectId, eventDate])
 }
 
+// --- İnşaat / Yapı Ruhsatı Takibi ---
+model BuildingProject {
+  id               String    @id @default(cuid())
+  name             String
+  city             String?
+  district         String?
+  neighborhood     String?
+  block            String? // ada
+  parcel           String? // parsel
+  address          String?   @db.Text
+  municipality     String?
+  ownerName        String? // yapı sahibi
+  contractorName   String? // müteahhit
+  inspectionFirm   String? // yapı denetim firması
+  buildingClass    String? // yapı sınıfı (1A..5D)
+  floorCount       Int?
+  unitCount        Int? // bağımsız bölüm sayısı
+  constructionArea Decimal?  @db.Decimal(12, 2) // toplam inşaat alanı m²
+  permitNo         String?
+  applicationDate  DateTime?
+  permitDate       DateTime?
+  status           String    @default("HAZIRLIK") // HAZIRLIK, BASVURU, EKSIK, ONAYLANDI, INSAATTA, ISKAN, TAMAMLANDI, IPTAL
+  note             String?   @db.Text
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status])
+  @@index([city, district])
+  @@index([permitDate])
+}
+
 enum FieldInspectionStatus {
   NOT_REQUESTED
   REQUESTED

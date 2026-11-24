@@ -50,6 +50,12 @@ export const MENU_ITEMS: MenuItemType[] = [
       { key: 'bank-valuation', label: 'Banka Değerleme', url: '/panel/ekspertiz/banka', parentKey: 'valuations' },
     ],
   },
+  {
+    key: 'construction', label: 'İnşaat', icon: 'ri:building-2-line',
+    children: [
+      { key: 'construction-permits', label: 'Ruhsat', url: '/panel/ruhsat/insaat', parentKey: 'construction' },
+    ],
+  },
   { key: 'field-checklist', label: 'Saha Kontrolü', icon: 'ri:checkbox-multiple-line', url: '/panel/saha/kontrol' },
   {
     key: 'staff-earnings', label: 'Kazançlar ve Primler', icon: 'ri:wallet-3-line',
